@@ -2,6 +2,7 @@ package airouter
 
 import (
 	"context"
+	"errors"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -778,5 +779,376 @@ func TestManagedAgentTargetInjectsSkillsContextOnlyWhenToolsEnabled(t *testing.T
 				t.Fatalf("hasSkills=%v, want %v (msgs=%+v)", hasSkills, tc.wantSys, gotMsgs)
 			}
 		})
+	}
+}
+
+func TestManagedAgentTargetInjectsSystemExtra(t *testing.T) {
+	prov := &agentStubProvider{}
+	var gotMsgs []blm.ChatMessage
+	prov.onRun = func(_ context.Context, r *blm.ChatRequest, emit func(blm.ChatChunk)) error {
+		gotMsgs = append([]blm.ChatMessage(nil), r.Messages...)
+		emit(blm.ChatChunk{Type: "delta", Content: "ok"})
+		return nil
+	}
+	toolReg := tools.NewInMemory()
+	toolReg.Register(tools.Definition{Name: "skill_load"})
+	chat := facade.NewChat(facade.Deps{
+		LLM:   func() facade.Registry { return stubLLMRegistry{prov} },
+		Tools: func() tools.Registry { return toolReg },
+		Emit:  func(string, *u.Obj) {},
+	})
+	h := New(Options{
+		Chat:          chat,
+		SkillsContext: func() string { return "SKILLS" },
+		ManagedConfig: func(string) ManagedAPIConfig { return ManagedAPIConfig{PermissionMode: "auto"} },
+	})
+	target, err := h.ManagedAgentTarget("c-extra")
+	if err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan struct{})
+	req := cr.RuntimeRequest{
+		Token:           cr.AttemptToken{ConversationID: "c-extra", AttemptID: "att-extra", Generation: 1},
+		NativeSessionID: "api-agent-extra",
+		Plan:            cr.Plan{ID: "p-extra", Payload: "hello"},
+		SystemExtra:     "PERSONA\n\nCUSTOM",
+	}
+	target.Runtime.Start(context.Background(), req, func(e cr.Event) error {
+		if e.Kind == cr.EventCompleted || e.Kind == cr.EventFailed {
+			close(done)
+		}
+		return nil
+	})
+	select {
+	case <-done:
+	case <-time.After(2 * time.Second):
+		t.Fatal("timed out")
+	}
+	if len(gotMsgs) < 2 {
+		t.Fatalf("messages = %+v", gotMsgs)
+	}
+	sys := gotMsgs[0]
+	if sys.Role != "system" || !strings.Contains(sys.Content, "PERSONA") || !strings.Contains(sys.Content, "CUSTOM") || !strings.Contains(sys.Content, "SKILLS") {
+		t.Fatalf("system = %+v", sys)
+	}
+	user := gotMsgs[len(gotMsgs)-1]
+	if user.Role != "user" || user.Content != "hello" {
+		t.Fatalf("user = %+v", user)
+	}
+}
+
+func TestManagedAgentTargetAppliesPerTurnModelOverride(t *testing.T) {
+	prov := &agentStubProvider{}
+	var gotReq *blm.ChatRequest
+	prov.onRun = func(_ context.Context, r *blm.ChatRequest, emit func(blm.ChatChunk)) error {
+		cp := *r
+		gotReq = &cp
+		emit(blm.ChatChunk{Type: "delta", Content: "ok"})
+		return nil
+	}
+	chat := facade.NewChat(facade.Deps{
+		LLM:  func() facade.Registry { return stubLLMRegistry{prov} },
+		Emit: func(string, *u.Obj) {},
+	})
+	var prepared []map[string]any
+	h := New(Options{
+		Chat: chat,
+		ManagedConfig: func(string) ManagedAPIConfig {
+			return ManagedAPIConfig{Model: "session-model", PermissionMode: "deny"}
+		},
+		PrepareChat: func(options map[string]any, method string, _ <-chan struct{}) error {
+			cp := map[string]any{}
+			for k, v := range options {
+				cp[k] = v
+			}
+			prepared = append(prepared, cp)
+			return nil
+		},
+	})
+	target, err := h.ManagedAgentTarget("c-model")
+	if err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan struct{})
+	temp := 0.15
+	maxTok := 2048
+	req := cr.RuntimeRequest{
+		Token:           cr.AttemptToken{ConversationID: "c-model", AttemptID: "att-model", Generation: 1},
+		NativeSessionID: "api-agent-model",
+		Plan:            cr.Plan{ID: "p-model", Payload: "hello"},
+		ModelOverride: cr.ModelOverride{
+			ProviderID:  "openai",
+			ModelID:     "gpt-4o-mini",
+			Temperature: &temp,
+			MaxTokens:   &maxTok,
+		},
+	}
+	target.Runtime.Start(context.Background(), req, func(e cr.Event) error {
+		if e.Kind == cr.EventCompleted || e.Kind == cr.EventFailed {
+			close(done)
+		}
+		return nil
+	})
+	select {
+	case <-done:
+	case <-time.After(2 * time.Second):
+		t.Fatal("timed out")
+	}
+	if len(prepared) != 1 {
+		t.Fatalf("prepared = %d", len(prepared))
+	}
+	if prepared[0]["provider"] != "openai" {
+		t.Fatalf("provider = %#v", prepared[0]["provider"])
+	}
+	if prepared[0]["model"] != "gpt-4o-mini" {
+		t.Fatalf("model = %#v (session model must not win for this turn)", prepared[0]["model"])
+	}
+	if prepared[0]["temperature"] != 0.15 {
+		t.Fatalf("temperature = %#v", prepared[0]["temperature"])
+	}
+	if prepared[0]["maxTokens"] != float64(2048) {
+		t.Fatalf("maxTokens = %#v", prepared[0]["maxTokens"])
+	}
+	if gotReq == nil {
+		t.Fatal("provider never called")
+	}
+	if gotReq.Model != "gpt-4o-mini" {
+		t.Fatalf("request model = %q", gotReq.Model)
+	}
+}
+
+func TestManagedAgentRetriesWithResolvedFallbackOnPrimaryFailure(t *testing.T) {
+	prov := &agentStubProvider{}
+	var models []string
+	prov.onRun = func(_ context.Context, r *blm.ChatRequest, emit func(blm.ChatChunk)) error {
+		models = append(models, r.Model)
+		if r.Model == "primary-model" {
+			return errors.New("primary down")
+		}
+		emit(blm.ChatChunk{Type: "delta", Content: "fallback-ok"})
+		return nil
+	}
+	chat := facade.NewChat(facade.Deps{
+		LLM:  func() facade.Registry { return stubLLMRegistry{prov} },
+		Emit: func(string, *u.Obj) {},
+	})
+	var prepared []map[string]any
+	h := New(Options{
+		Chat: chat,
+		ManagedConfig: func(string) ManagedAPIConfig {
+			return ManagedAPIConfig{Model: "session-model", PermissionMode: "deny"}
+		},
+		PrepareChat: func(options map[string]any, method string, _ <-chan struct{}) error {
+			cp := map[string]any{}
+			for k, v := range options {
+				cp[k] = v
+			}
+			prepared = append(prepared, cp)
+			return nil
+		},
+	})
+	target, err := h.ManagedAgentTarget("c-fb")
+	if err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan struct{})
+	req := cr.RuntimeRequest{
+		Token:           cr.AttemptToken{ConversationID: "c-fb", AttemptID: "att-fb", Generation: 1},
+		NativeSessionID: "api-agent-fb",
+		Plan:            cr.Plan{ID: "p-fb", Payload: "hello"},
+		ModelOverride: cr.ModelOverride{
+			ProviderID:         "openai",
+			ModelID:            "primary-model",
+			FallbackProviderID: "openai",
+			FallbackModelID:    "fallback-model",
+		},
+	}
+	var failed bool
+	target.Runtime.Start(context.Background(), req, func(e cr.Event) error {
+		if e.Kind == cr.EventFailed {
+			failed = true
+			close(done)
+		}
+		if e.Kind == cr.EventCompleted {
+			close(done)
+		}
+		return nil
+	})
+	select {
+	case <-done:
+	case <-time.After(2 * time.Second):
+		t.Fatal("timed out")
+	}
+	if failed {
+		t.Fatal("expected fallback success, got failed")
+	}
+	if len(models) < 2 || models[0] != "primary-model" || models[len(models)-1] != "fallback-model" {
+		t.Fatalf("models = %#v", models)
+	}
+	if len(prepared) < 2 {
+		t.Fatalf("prepared attempts = %d", len(prepared))
+	}
+	if prepared[len(prepared)-1]["model"] != "fallback-model" {
+		t.Fatalf("last prepared model = %#v", prepared[len(prepared)-1]["model"])
+	}
+}
+
+func TestManagedAgentLeavesUnresolvableFallbackUnused(t *testing.T) {
+	// Unresolvable chain ids never become Fallback* fields; primary-only override still applies.
+	prov := &agentStubProvider{}
+	prov.onRun = func(_ context.Context, r *blm.ChatRequest, emit func(blm.ChatChunk)) error {
+		emit(blm.ChatChunk{Type: "delta", Content: "ok"})
+		return nil
+	}
+	chat := facade.NewChat(facade.Deps{
+		LLM:  func() facade.Registry { return stubLLMRegistry{prov} },
+		Emit: func(string, *u.Obj) {},
+	})
+	var prepared []map[string]any
+	h := New(Options{
+		Chat: chat,
+		ManagedConfig: func(string) ManagedAPIConfig {
+			return ManagedAPIConfig{Model: "session-model", PermissionMode: "deny"}
+		},
+		PrepareChat: func(options map[string]any, method string, _ <-chan struct{}) error {
+			cp := map[string]any{}
+			for k, v := range options {
+				cp[k] = v
+			}
+			prepared = append(prepared, cp)
+			return nil
+		},
+	})
+	target, err := h.ManagedAgentTarget("c-nofb")
+	if err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan struct{})
+	req := cr.RuntimeRequest{
+		Token:           cr.AttemptToken{ConversationID: "c-nofb", AttemptID: "att-nofb", Generation: 1},
+		NativeSessionID: "api-agent-nofb",
+		Plan:            cr.Plan{ID: "p-nofb", Payload: "hello"},
+		ModelOverride: cr.ModelOverride{
+			ProviderID: "openai",
+			ModelID:    "primary-model",
+			// no Fallback* — simulates unresolved fallbackChainId like "missing-chain"
+		},
+	}
+	target.Runtime.Start(context.Background(), req, func(e cr.Event) error {
+		if e.Kind == cr.EventCompleted || e.Kind == cr.EventFailed {
+			close(done)
+		}
+		return nil
+	})
+	select {
+	case <-done:
+	case <-time.After(2 * time.Second):
+		t.Fatal("timed out")
+	}
+	if len(prepared) != 1 {
+		t.Fatalf("prepared = %d (no fallback retry expected)", len(prepared))
+	}
+}
+
+func TestManagedAgentFallbackUsesCleanMessagesAndSkipsWhenCanceled(t *testing.T) {
+	// 1) 模拟 PrepareChat 向 messages 原地追加系统提示；验证 fallback attempt 拿到的是干净副本（不会重复注入）
+	prov := &agentStubProvider{}
+	var seenMsgCounts []int
+	prov.onRun = func(_ context.Context, r *blm.ChatRequest, emit func(blm.ChatChunk)) error {
+		seenMsgCounts = append(seenMsgCounts, len(r.Messages))
+		if r.Model == "primary-model" {
+			return errors.New("primary error")
+		}
+		emit(blm.ChatChunk{Type: "delta", Content: "ok"})
+		return nil
+	}
+	h := New(Options{
+		Chat: facade.NewChat(facade.Deps{
+			LLM:  func() facade.Registry { return stubLLMRegistry{prov} },
+			Emit: func(string, *u.Obj) {},
+		}),
+		ManagedConfig: func(string) ManagedAPIConfig {
+			return ManagedAPIConfig{Model: "session-model", PermissionMode: "deny"}
+		},
+		PrepareChat: func(options map[string]any, _ string, _ <-chan struct{}) error {
+			msgs, _ := options["messages"].([]any)
+			options["messages"] = append([]any{map[string]any{"role": "system", "content": "INJECTED"}}, msgs...)
+			return nil
+		},
+	})
+	target, err := h.ManagedAgentTarget("c-clean")
+	if err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan struct{})
+	target.Runtime.Start(context.Background(), cr.RuntimeRequest{
+		Token:           cr.AttemptToken{ConversationID: "c-clean", AttemptID: "att-clean", Generation: 1},
+		NativeSessionID: "api-clean",
+		Plan:            cr.Plan{ID: "p-clean", Payload: "hello"},
+		ModelOverride: cr.ModelOverride{
+			ProviderID:         "openai",
+			ModelID:            "primary-model",
+			FallbackProviderID: "anthropic",
+			FallbackModelID:    "fallback-model",
+		},
+	}, func(e cr.Event) error {
+		if e.Kind == cr.EventCompleted || e.Kind == cr.EventFailed {
+			close(done)
+		}
+		return nil
+	})
+	select {
+	case <-done:
+	case <-time.After(2 * time.Second):
+		t.Fatal("timed out")
+	}
+	if len(seenMsgCounts) != 2 || seenMsgCounts[0] != 2 || seenMsgCounts[1] != 2 {
+		t.Fatalf("expected clean 2-msg snapshot on both attempts (no duplicated system prompt), got %v", seenMsgCounts)
+	}
+
+	// 2) 当 ctx 已被取消时，禁止触发 fallback
+	provCancel := &agentStubProvider{}
+	var cancelModels []string
+	provCancel.onRun = func(runCtx context.Context, r *blm.ChatRequest, _ func(blm.ChatChunk)) error {
+		cancelModels = append(cancelModels, r.Model)
+		return runCtx.Err()
+	}
+	hCancel := New(Options{
+		Chat: facade.NewChat(facade.Deps{LLM: func() facade.Registry { return stubLLMRegistry{provCancel} }}),
+		ManagedConfig: func(string) ManagedAPIConfig {
+			return ManagedAPIConfig{Model: "session-model", PermissionMode: "deny"}
+		},
+		PrepareChat: func(map[string]any, string, <-chan struct{}) error { return nil },
+	})
+	tCancel, err := hCancel.ManagedAgentTarget("c-canceled")
+	if err != nil {
+		t.Fatal(err)
+	}
+	canceledCtx, cancelFn := context.WithCancel(context.Background())
+	cancelFn()
+	doneCancel := make(chan struct{})
+	tCancel.Runtime.Start(canceledCtx, cr.RuntimeRequest{
+		Token:           cr.AttemptToken{ConversationID: "c-canceled", AttemptID: "att-canceled", Generation: 1},
+		NativeSessionID: "api-canceled",
+		Plan:            cr.Plan{ID: "p-canceled", Payload: "hello"},
+		ModelOverride: cr.ModelOverride{
+			ProviderID:         "openai",
+			ModelID:            "primary-model",
+			FallbackProviderID: "anthropic",
+			FallbackModelID:    "fallback-model",
+		},
+	}, func(e cr.Event) error {
+		if e.Kind == cr.EventCompleted || e.Kind == cr.EventFailed {
+			close(doneCancel)
+		}
+		return nil
+	})
+	select {
+	case <-doneCancel:
+	case <-time.After(2 * time.Second):
+		t.Fatal("timed out waiting for canceled attempt")
+	}
+	if len(cancelModels) != 0 {
+		t.Fatalf("expected canceled request not to run or fallback, got models=%v", cancelModels)
 	}
 }

@@ -30,6 +30,7 @@ import {
   addSideChatQuote,
   createSideChat,
   discardSideChat,
+  discardSideChatsInScope,
   importSideChat,
   importSideChatDraft,
   migrateSideChatsScope,
@@ -77,7 +78,9 @@ import {
   openNewTab,
   openSideChatPage,
   openTerminalTab,
+  openPluginStudioTab,
   openTraceTab,
+  type PluginStudioTarget,
   pageKey,
   pruneAgents,
   readSideTabsStore,
@@ -99,7 +102,7 @@ import type { TerminalPaneNode } from '../utils/terminalSplit';
 
 import { useHarnessTabs } from './HarnessTabsContext';
 
-export type { SideTraceSpec, SubagentTarget };
+export type { PluginStudioTarget, SideTraceSpec, SubagentTarget };
 
 /** 标签上显示的名字和状态（由各子任务面板报上来） */
 export interface SideTabMeta {
@@ -194,6 +197,8 @@ interface SubagentPaneValue {
     spec: SideTraceSpec,
     opts?: { dedupeKey?: string; replace?: string; title?: string },
   ) => string;
+  /** 打开（或聚焦已打开的）插件化 Studio 产物工作台标签 */
+  openPluginStudio: (target: PluginStudioTarget, opts?: { replace?: string }) => void;
 }
 
 const Ctx = createContext<SubagentPaneValue | null>(null);
@@ -333,6 +338,10 @@ export const SubagentPaneProvider: React.FC<{
       return cur;
     });
   }, [scope, isolated]);
+  const revealPaneRef = useRef(revealPane);
+  useEffect(() => {
+    revealPaneRef.current = revealPane;
+  }, [revealPane]);
   const open = useCallback(
     (target: SubagentTarget) => {
       const key = agentKey(target);
@@ -500,7 +509,7 @@ export const SubagentPaneProvider: React.FC<{
               if (p.scope) writeSideTabsStore(out);
               return out;
             });
-            if (p.scope === scopeRef.current) revealPane();
+            if (p.scope === scopeRef.current) revealPaneRef.current();
             void detachedWindows.dockAck(id, transferId, true);
           })
           .catch(() => {
@@ -522,10 +531,10 @@ export const SubagentPaneProvider: React.FC<{
           return out;
         });
       }
-      if (p.scope === scopeRef.current) revealPane();
+      if (p.scope === scopeRef.current) revealPaneRef.current();
       void detachedWindows.dockAck(id, transferId, true);
     });
-  }, [skipDetachedHost, revealPane]);
+  }, [skipDetachedHost]);
   // 弹出去的侧边聊天直接关窗口（非两阶段放回）：收下交接内容并恢复页面；没有内容（窗口里关掉了）就关标签。
   // 按宿主的整份 id 列表比较（切换会话不算「回来」）
   const prevIds = useRef(detachedIds);
@@ -684,6 +693,13 @@ export const SubagentPaneProvider: React.FC<{
     },
     [update, revealPane],
   );
+  const addPluginStudio = useCallback(
+    (target: PluginStudioTarget, opts?: { replace?: string }) => {
+      revealPane();
+      update((s) => openPluginStudioTab(s, target, opts));
+    },
+    [update, revealPane],
+  );
   const focusTerminal = useCallback(
     (pageId: string) => {
       if (!pageId) return;
@@ -749,6 +765,7 @@ export const SubagentPaneProvider: React.FC<{
       const toClosePanes = new Set<string>();
       for (const s of targets) {
         discardSideTracesInScope(s);
+        discardSideChatsInScope(s);
         const cur = snapshot[s];
         if (!cur) continue;
         for (const p of cur.pages) {
@@ -936,6 +953,7 @@ export const SubagentPaneProvider: React.FC<{
       registerHost,
       setHostSuspended,
       openTrace,
+      openPluginStudio: addPluginStudio,
     }),
     [
       openSideChat,
@@ -954,6 +972,7 @@ export const SubagentPaneProvider: React.FC<{
       registerHost,
       setHostSuspended,
       openTrace,
+      addPluginStudio,
       paneVisible,
       panePref,
       showPane,

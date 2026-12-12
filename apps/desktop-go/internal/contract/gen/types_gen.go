@@ -2225,6 +2225,4712 @@ const (
 	AppIconSetOutputSunset AppIconSetOutput = "sunset"
 )
 
+type BlackboardsCreateInputAcl struct {
+	Readers []string `json:"readers,omitempty"`
+	Writers []string `json:"writers,omitempty"`
+}
+
+type BlackboardsCreateInput struct {
+	Id          *string                    `json:"id,omitempty"`
+	Name        string                     `json:"name"`
+	Description *string                    `json:"description,omitempty"`
+	Scope       string                     `json:"scope"`
+	Schema      any                        `json:"schema,omitempty"`
+	Acl         BlackboardsCreateInputAcl  `json:"acl"`
+	CreatedAt   *float64                   `json:"createdAt,omitempty"`
+	UpdatedAt   *float64                   `json:"updatedAt,omitempty"`
+	Extra       map[string]json.RawMessage `json:"-"`
+}
+
+func (x *BlackboardsCreateInput) UnmarshalJSON(data []byte) error {
+	if bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		return nil
+	}
+	type plain BlackboardsCreateInput
+	var p plain
+	if err := json.Unmarshal(data, &p); err != nil {
+		return err
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err == nil {
+		for k := range raw {
+			switch k {
+			case "id", "name", "description", "scope", "schema", "acl", "createdAt", "updatedAt":
+				delete(raw, k)
+			}
+		}
+		if len(raw) > 0 {
+			p.Extra = raw
+		}
+	}
+	*x = BlackboardsCreateInput(p)
+	return nil
+}
+
+func (x BlackboardsCreateInput) MarshalJSON() ([]byte, error) {
+	type plain BlackboardsCreateInput
+	b, err := json.Marshal(plain(x))
+	if err != nil || len(x.Extra) == 0 {
+		return b, err
+	}
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(b, &m); err != nil {
+		return nil, err
+	}
+	if m == nil {
+		m = make(map[string]json.RawMessage, len(x.Extra))
+	}
+	for k, v := range x.Extra {
+		if _, exists := m[k]; !exists {
+			m[k] = v
+		}
+	}
+	return json.Marshal(m)
+}
+
+type BlackboardsCreateOutputAcl struct {
+	Readers []string `json:"readers,omitempty"`
+	Writers []string `json:"writers,omitempty"`
+}
+
+type BlackboardsCreateOutput struct {
+	Id          *string                    `json:"id,omitempty"`
+	Name        string                     `json:"name"`
+	Description *string                    `json:"description,omitempty"`
+	Scope       string                     `json:"scope"`
+	Schema      any                        `json:"schema,omitempty"`
+	Acl         BlackboardsCreateOutputAcl `json:"acl"`
+	CreatedAt   *float64                   `json:"createdAt,omitempty"`
+	UpdatedAt   *float64                   `json:"updatedAt,omitempty"`
+	Extra       map[string]json.RawMessage `json:"-"`
+}
+
+func (x *BlackboardsCreateOutput) UnmarshalJSON(data []byte) error {
+	if bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		return nil
+	}
+	type plain BlackboardsCreateOutput
+	var p plain
+	if err := json.Unmarshal(data, &p); err != nil {
+		return err
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err == nil {
+		for k := range raw {
+			switch k {
+			case "id", "name", "description", "scope", "schema", "acl", "createdAt", "updatedAt":
+				delete(raw, k)
+			}
+		}
+		if len(raw) > 0 {
+			p.Extra = raw
+		}
+	}
+	*x = BlackboardsCreateOutput(p)
+	return nil
+}
+
+func (x BlackboardsCreateOutput) MarshalJSON() ([]byte, error) {
+	type plain BlackboardsCreateOutput
+	b, err := json.Marshal(plain(x))
+	if err != nil || len(x.Extra) == 0 {
+		return b, err
+	}
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(b, &m); err != nil {
+		return nil, err
+	}
+	if m == nil {
+		m = make(map[string]json.RawMessage, len(x.Extra))
+	}
+	for k, v := range x.Extra {
+		if _, exists := m[k]; !exists {
+			m[k] = v
+		}
+	}
+	return json.Marshal(m)
+}
+
+type BlackboardsDeleteInput struct {
+	Id string `json:"id"`
+}
+
+type BlackboardsDeleteEntryInput struct {
+	BoardId string `json:"boardId"`
+	Key     string `json:"key"`
+}
+
+type BlackboardsGetInput struct {
+	Id string `json:"id"`
+}
+
+type BlackboardsGetOutputAcl struct {
+	Readers []string `json:"readers,omitempty"`
+	Writers []string `json:"writers,omitempty"`
+}
+
+type BlackboardsGetOutput struct {
+	Id          *string                    `json:"id,omitempty"`
+	Name        string                     `json:"name"`
+	Description *string                    `json:"description,omitempty"`
+	Scope       string                     `json:"scope"`
+	Schema      any                        `json:"schema,omitempty"`
+	Acl         BlackboardsGetOutputAcl    `json:"acl"`
+	CreatedAt   *float64                   `json:"createdAt,omitempty"`
+	UpdatedAt   *float64                   `json:"updatedAt,omitempty"`
+	Extra       map[string]json.RawMessage `json:"-"`
+}
+
+func (x *BlackboardsGetOutput) UnmarshalJSON(data []byte) error {
+	if bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		return nil
+	}
+	type plain BlackboardsGetOutput
+	var p plain
+	if err := json.Unmarshal(data, &p); err != nil {
+		return err
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err == nil {
+		for k := range raw {
+			switch k {
+			case "id", "name", "description", "scope", "schema", "acl", "createdAt", "updatedAt":
+				delete(raw, k)
+			}
+		}
+		if len(raw) > 0 {
+			p.Extra = raw
+		}
+	}
+	*x = BlackboardsGetOutput(p)
+	return nil
+}
+
+func (x BlackboardsGetOutput) MarshalJSON() ([]byte, error) {
+	type plain BlackboardsGetOutput
+	b, err := json.Marshal(plain(x))
+	if err != nil || len(x.Extra) == 0 {
+		return b, err
+	}
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(b, &m); err != nil {
+		return nil, err
+	}
+	if m == nil {
+		m = make(map[string]json.RawMessage, len(x.Extra))
+	}
+	for k, v := range x.Extra {
+		if _, exists := m[k]; !exists {
+			m[k] = v
+		}
+	}
+	return json.Marshal(m)
+}
+
+type BlackboardsListOutputItemAcl struct {
+	Readers []string `json:"readers,omitempty"`
+	Writers []string `json:"writers,omitempty"`
+}
+
+type BlackboardsListOutputItem struct {
+	Id          *string                      `json:"id,omitempty"`
+	Name        string                       `json:"name"`
+	Description *string                      `json:"description,omitempty"`
+	Scope       string                       `json:"scope"`
+	Schema      any                          `json:"schema,omitempty"`
+	Acl         BlackboardsListOutputItemAcl `json:"acl"`
+	CreatedAt   *float64                     `json:"createdAt,omitempty"`
+	UpdatedAt   *float64                     `json:"updatedAt,omitempty"`
+	Extra       map[string]json.RawMessage   `json:"-"`
+}
+
+func (x *BlackboardsListOutputItem) UnmarshalJSON(data []byte) error {
+	if bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		return nil
+	}
+	type plain BlackboardsListOutputItem
+	var p plain
+	if err := json.Unmarshal(data, &p); err != nil {
+		return err
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err == nil {
+		for k := range raw {
+			switch k {
+			case "id", "name", "description", "scope", "schema", "acl", "createdAt", "updatedAt":
+				delete(raw, k)
+			}
+		}
+		if len(raw) > 0 {
+			p.Extra = raw
+		}
+	}
+	*x = BlackboardsListOutputItem(p)
+	return nil
+}
+
+func (x BlackboardsListOutputItem) MarshalJSON() ([]byte, error) {
+	type plain BlackboardsListOutputItem
+	b, err := json.Marshal(plain(x))
+	if err != nil || len(x.Extra) == 0 {
+		return b, err
+	}
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(b, &m); err != nil {
+		return nil, err
+	}
+	if m == nil {
+		m = make(map[string]json.RawMessage, len(x.Extra))
+	}
+	for k, v := range x.Extra {
+		if _, exists := m[k]; !exists {
+			m[k] = v
+		}
+	}
+	return json.Marshal(m)
+}
+
+type BlackboardsListEntriesInput struct {
+	BoardId string  `json:"boardId"`
+	Prefix  *string `json:"prefix,omitempty"`
+	Kind    *string `json:"kind,omitempty"`
+	Limit   *int64  `json:"limit,omitempty"`
+}
+
+type BlackboardsListEntriesOutputItem struct {
+	BoardId     string                     `json:"boardId"`
+	Key         string                     `json:"key"`
+	Kind        string                     `json:"kind"`
+	Value       any                        `json:"value,omitempty"`
+	Version     int64                      `json:"version"`
+	AuthorBotId *string                    `json:"authorBotId,omitempty"`
+	AuthorRunId *string                    `json:"authorRunId,omitempty"`
+	CausationId *string                    `json:"causationId,omitempty"`
+	HopCount    int64                      `json:"hopCount"`
+	Tainted     bool                       `json:"tainted"`
+	Tags        []string                   `json:"tags,omitempty"`
+	ExpiresAt   *float64                   `json:"expiresAt,omitempty"`
+	UpdatedAt   float64                    `json:"updatedAt"`
+	Extra       map[string]json.RawMessage `json:"-"`
+}
+
+func (x *BlackboardsListEntriesOutputItem) UnmarshalJSON(data []byte) error {
+	if bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		return nil
+	}
+	type plain BlackboardsListEntriesOutputItem
+	var p plain
+	if err := json.Unmarshal(data, &p); err != nil {
+		return err
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err == nil {
+		for k := range raw {
+			switch k {
+			case "boardId", "key", "kind", "value", "version", "authorBotId", "authorRunId", "causationId", "hopCount", "tainted", "tags", "expiresAt", "updatedAt":
+				delete(raw, k)
+			}
+		}
+		if len(raw) > 0 {
+			p.Extra = raw
+		}
+	}
+	*x = BlackboardsListEntriesOutputItem(p)
+	return nil
+}
+
+func (x BlackboardsListEntriesOutputItem) MarshalJSON() ([]byte, error) {
+	type plain BlackboardsListEntriesOutputItem
+	b, err := json.Marshal(plain(x))
+	if err != nil || len(x.Extra) == 0 {
+		return b, err
+	}
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(b, &m); err != nil {
+		return nil, err
+	}
+	if m == nil {
+		m = make(map[string]json.RawMessage, len(x.Extra))
+	}
+	for k, v := range x.Extra {
+		if _, exists := m[k]; !exists {
+			m[k] = v
+		}
+	}
+	return json.Marshal(m)
+}
+
+type BlackboardsListLeasesInput struct {
+	BoardId string `json:"boardId"`
+}
+
+type BlackboardsListLeasesOutputItem struct {
+	BoardId   string                     `json:"boardId"`
+	Key       string                     `json:"key"`
+	BotId     string                     `json:"botId"`
+	RunId     string                     `json:"runId"`
+	Token     string                     `json:"token"`
+	ExpiresAt float64                    `json:"expiresAt"`
+	CreatedAt float64                    `json:"createdAt"`
+	Extra     map[string]json.RawMessage `json:"-"`
+}
+
+func (x *BlackboardsListLeasesOutputItem) UnmarshalJSON(data []byte) error {
+	if bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		return nil
+	}
+	type plain BlackboardsListLeasesOutputItem
+	var p plain
+	if err := json.Unmarshal(data, &p); err != nil {
+		return err
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err == nil {
+		for k := range raw {
+			switch k {
+			case "boardId", "key", "botId", "runId", "token", "expiresAt", "createdAt":
+				delete(raw, k)
+			}
+		}
+		if len(raw) > 0 {
+			p.Extra = raw
+		}
+	}
+	*x = BlackboardsListLeasesOutputItem(p)
+	return nil
+}
+
+func (x BlackboardsListLeasesOutputItem) MarshalJSON() ([]byte, error) {
+	type plain BlackboardsListLeasesOutputItem
+	b, err := json.Marshal(plain(x))
+	if err != nil || len(x.Extra) == 0 {
+		return b, err
+	}
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(b, &m); err != nil {
+		return nil, err
+	}
+	if m == nil {
+		m = make(map[string]json.RawMessage, len(x.Extra))
+	}
+	for k, v := range x.Extra {
+		if _, exists := m[k]; !exists {
+			m[k] = v
+		}
+	}
+	return json.Marshal(m)
+}
+
+type BlackboardsListRevisionsInput struct {
+	BoardId string  `json:"boardId"`
+	Key     *string `json:"key,omitempty"`
+	Limit   *int64  `json:"limit,omitempty"`
+}
+
+type BlackboardsListRevisionsOutputItem struct {
+	Id          string                     `json:"id"`
+	BoardId     string                     `json:"boardId"`
+	Key         string                     `json:"key"`
+	PrevVersion int64                      `json:"prevVersion"`
+	NewVersion  int64                      `json:"newVersion"`
+	Value       any                        `json:"value,omitempty"`
+	AuthorType  string                     `json:"authorType"`
+	AuthorId    string                     `json:"authorId"`
+	RunId       *string                    `json:"runId,omitempty"`
+	Reason      *string                    `json:"reason,omitempty"`
+	CreatedAt   float64                    `json:"createdAt"`
+	Extra       map[string]json.RawMessage `json:"-"`
+}
+
+func (x *BlackboardsListRevisionsOutputItem) UnmarshalJSON(data []byte) error {
+	if bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		return nil
+	}
+	type plain BlackboardsListRevisionsOutputItem
+	var p plain
+	if err := json.Unmarshal(data, &p); err != nil {
+		return err
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err == nil {
+		for k := range raw {
+			switch k {
+			case "id", "boardId", "key", "prevVersion", "newVersion", "value", "authorType", "authorId", "runId", "reason", "createdAt":
+				delete(raw, k)
+			}
+		}
+		if len(raw) > 0 {
+			p.Extra = raw
+		}
+	}
+	*x = BlackboardsListRevisionsOutputItem(p)
+	return nil
+}
+
+func (x BlackboardsListRevisionsOutputItem) MarshalJSON() ([]byte, error) {
+	type plain BlackboardsListRevisionsOutputItem
+	b, err := json.Marshal(plain(x))
+	if err != nil || len(x.Extra) == 0 {
+		return b, err
+	}
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(b, &m); err != nil {
+		return nil, err
+	}
+	if m == nil {
+		m = make(map[string]json.RawMessage, len(x.Extra))
+	}
+	for k, v := range x.Extra {
+		if _, exists := m[k]; !exists {
+			m[k] = v
+		}
+	}
+	return json.Marshal(m)
+}
+
+type BlackboardsPutEntryInput struct {
+	BoardId         string   `json:"boardId"`
+	Key             string   `json:"key"`
+	Kind            *string  `json:"kind,omitempty"`
+	Value           any      `json:"value,omitempty"`
+	ExpectedVersion *int64   `json:"expectedVersion,omitempty"`
+	Reason          *string  `json:"reason,omitempty"`
+	Tags            []string `json:"tags,omitempty"`
+}
+
+type BlackboardsPutEntryOutput struct {
+	BoardId     string                     `json:"boardId"`
+	Key         string                     `json:"key"`
+	Kind        string                     `json:"kind"`
+	Value       any                        `json:"value,omitempty"`
+	Version     int64                      `json:"version"`
+	AuthorBotId *string                    `json:"authorBotId,omitempty"`
+	AuthorRunId *string                    `json:"authorRunId,omitempty"`
+	CausationId *string                    `json:"causationId,omitempty"`
+	HopCount    int64                      `json:"hopCount"`
+	Tainted     bool                       `json:"tainted"`
+	Tags        []string                   `json:"tags,omitempty"`
+	ExpiresAt   *float64                   `json:"expiresAt,omitempty"`
+	UpdatedAt   float64                    `json:"updatedAt"`
+	Extra       map[string]json.RawMessage `json:"-"`
+}
+
+func (x *BlackboardsPutEntryOutput) UnmarshalJSON(data []byte) error {
+	if bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		return nil
+	}
+	type plain BlackboardsPutEntryOutput
+	var p plain
+	if err := json.Unmarshal(data, &p); err != nil {
+		return err
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err == nil {
+		for k := range raw {
+			switch k {
+			case "boardId", "key", "kind", "value", "version", "authorBotId", "authorRunId", "causationId", "hopCount", "tainted", "tags", "expiresAt", "updatedAt":
+				delete(raw, k)
+			}
+		}
+		if len(raw) > 0 {
+			p.Extra = raw
+		}
+	}
+	*x = BlackboardsPutEntryOutput(p)
+	return nil
+}
+
+func (x BlackboardsPutEntryOutput) MarshalJSON() ([]byte, error) {
+	type plain BlackboardsPutEntryOutput
+	b, err := json.Marshal(plain(x))
+	if err != nil || len(x.Extra) == 0 {
+		return b, err
+	}
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(b, &m); err != nil {
+		return nil, err
+	}
+	if m == nil {
+		m = make(map[string]json.RawMessage, len(x.Extra))
+	}
+	for k, v := range x.Extra {
+		if _, exists := m[k]; !exists {
+			m[k] = v
+		}
+	}
+	return json.Marshal(m)
+}
+
+type BlackboardsReleaseLeaseInput struct {
+	BoardId string `json:"boardId"`
+	Key     string `json:"key"`
+}
+
+type BlackboardsUpdateInputAcl struct {
+	Readers []string `json:"readers,omitempty"`
+	Writers []string `json:"writers,omitempty"`
+}
+
+type BlackboardsUpdateInput struct {
+	Id          *string                    `json:"id,omitempty"`
+	Name        string                     `json:"name"`
+	Description *string                    `json:"description,omitempty"`
+	Scope       string                     `json:"scope"`
+	Schema      any                        `json:"schema,omitempty"`
+	Acl         BlackboardsUpdateInputAcl  `json:"acl"`
+	CreatedAt   *float64                   `json:"createdAt,omitempty"`
+	UpdatedAt   *float64                   `json:"updatedAt,omitempty"`
+	Extra       map[string]json.RawMessage `json:"-"`
+}
+
+func (x *BlackboardsUpdateInput) UnmarshalJSON(data []byte) error {
+	if bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		return nil
+	}
+	type plain BlackboardsUpdateInput
+	var p plain
+	if err := json.Unmarshal(data, &p); err != nil {
+		return err
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err == nil {
+		for k := range raw {
+			switch k {
+			case "id", "name", "description", "scope", "schema", "acl", "createdAt", "updatedAt":
+				delete(raw, k)
+			}
+		}
+		if len(raw) > 0 {
+			p.Extra = raw
+		}
+	}
+	*x = BlackboardsUpdateInput(p)
+	return nil
+}
+
+func (x BlackboardsUpdateInput) MarshalJSON() ([]byte, error) {
+	type plain BlackboardsUpdateInput
+	b, err := json.Marshal(plain(x))
+	if err != nil || len(x.Extra) == 0 {
+		return b, err
+	}
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(b, &m); err != nil {
+		return nil, err
+	}
+	if m == nil {
+		m = make(map[string]json.RawMessage, len(x.Extra))
+	}
+	for k, v := range x.Extra {
+		if _, exists := m[k]; !exists {
+			m[k] = v
+		}
+	}
+	return json.Marshal(m)
+}
+
+type BlackboardsUpdateOutputAcl struct {
+	Readers []string `json:"readers,omitempty"`
+	Writers []string `json:"writers,omitempty"`
+}
+
+type BlackboardsUpdateOutput struct {
+	Id          *string                    `json:"id,omitempty"`
+	Name        string                     `json:"name"`
+	Description *string                    `json:"description,omitempty"`
+	Scope       string                     `json:"scope"`
+	Schema      any                        `json:"schema,omitempty"`
+	Acl         BlackboardsUpdateOutputAcl `json:"acl"`
+	CreatedAt   *float64                   `json:"createdAt,omitempty"`
+	UpdatedAt   *float64                   `json:"updatedAt,omitempty"`
+	Extra       map[string]json.RawMessage `json:"-"`
+}
+
+func (x *BlackboardsUpdateOutput) UnmarshalJSON(data []byte) error {
+	if bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		return nil
+	}
+	type plain BlackboardsUpdateOutput
+	var p plain
+	if err := json.Unmarshal(data, &p); err != nil {
+		return err
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err == nil {
+		for k := range raw {
+			switch k {
+			case "id", "name", "description", "scope", "schema", "acl", "createdAt", "updatedAt":
+				delete(raw, k)
+			}
+		}
+		if len(raw) > 0 {
+			p.Extra = raw
+		}
+	}
+	*x = BlackboardsUpdateOutput(p)
+	return nil
+}
+
+func (x BlackboardsUpdateOutput) MarshalJSON() ([]byte, error) {
+	type plain BlackboardsUpdateOutput
+	b, err := json.Marshal(plain(x))
+	if err != nil || len(x.Extra) == 0 {
+		return b, err
+	}
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(b, &m); err != nil {
+		return nil, err
+	}
+	if m == nil {
+		m = make(map[string]json.RawMessage, len(x.Extra))
+	}
+	for k, v := range x.Extra {
+		if _, exists := m[k]; !exists {
+			m[k] = v
+		}
+	}
+	return json.Marshal(m)
+}
+
+type BotsCancelRunInput struct {
+	Id string `json:"id"`
+}
+
+type BotsCancelRunOutputUsage struct {
+	InputTokens  int64                      `json:"inputTokens"`
+	OutputTokens int64                      `json:"outputTokens"`
+	TotalTokens  int64                      `json:"totalTokens"`
+	CostUsd      float64                    `json:"costUsd"`
+	Extra        map[string]json.RawMessage `json:"-"`
+}
+
+func (x *BotsCancelRunOutputUsage) UnmarshalJSON(data []byte) error {
+	if bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		return nil
+	}
+	type plain BotsCancelRunOutputUsage
+	var p plain
+	if err := json.Unmarshal(data, &p); err != nil {
+		return err
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err == nil {
+		for k := range raw {
+			switch k {
+			case "inputTokens", "outputTokens", "totalTokens", "costUsd":
+				delete(raw, k)
+			}
+		}
+		if len(raw) > 0 {
+			p.Extra = raw
+		}
+	}
+	*x = BotsCancelRunOutputUsage(p)
+	return nil
+}
+
+func (x BotsCancelRunOutputUsage) MarshalJSON() ([]byte, error) {
+	type plain BotsCancelRunOutputUsage
+	b, err := json.Marshal(plain(x))
+	if err != nil || len(x.Extra) == 0 {
+		return b, err
+	}
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(b, &m); err != nil {
+		return nil, err
+	}
+	if m == nil {
+		m = make(map[string]json.RawMessage, len(x.Extra))
+	}
+	for k, v := range x.Extra {
+		if _, exists := m[k]; !exists {
+			m[k] = v
+		}
+	}
+	return json.Marshal(m)
+}
+
+type BotsCancelRunOutput struct {
+	WorkflowId          *string                    `json:"workflowId,omitempty"`
+	WorkflowName        *string                    `json:"workflowName,omitempty"`
+	Id                  string                     `json:"id"`
+	BotId               string                     `json:"botId"`
+	Status              string                     `json:"status"`
+	TriggerKind         string                     `json:"triggerKind"`
+	TriggerPayload      any                        `json:"triggerPayload,omitempty"`
+	CausationId         *string                    `json:"causationId,omitempty"`
+	CorrelationId       *string                    `json:"correlationId,omitempty"`
+	HopCount            int64                      `json:"hopCount"`
+	TaintedFromExternal bool                       `json:"taintedFromExternal"`
+	Usage               BotsCancelRunOutputUsage   `json:"usage"`
+	StartedAt           float64                    `json:"startedAt"`
+	FinishedAt          *float64                   `json:"finishedAt,omitempty"`
+	Error               *string                    `json:"error,omitempty"`
+	Extra               map[string]json.RawMessage `json:"-"`
+}
+
+func (x *BotsCancelRunOutput) UnmarshalJSON(data []byte) error {
+	if bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		return nil
+	}
+	type plain BotsCancelRunOutput
+	var p plain
+	if err := json.Unmarshal(data, &p); err != nil {
+		return err
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err == nil {
+		for k := range raw {
+			switch k {
+			case "workflowId", "workflowName", "id", "botId", "status", "triggerKind", "triggerPayload", "causationId", "correlationId", "hopCount", "taintedFromExternal", "usage", "startedAt", "finishedAt", "error":
+				delete(raw, k)
+			}
+		}
+		if len(raw) > 0 {
+			p.Extra = raw
+		}
+	}
+	*x = BotsCancelRunOutput(p)
+	return nil
+}
+
+func (x BotsCancelRunOutput) MarshalJSON() ([]byte, error) {
+	type plain BotsCancelRunOutput
+	b, err := json.Marshal(plain(x))
+	if err != nil || len(x.Extra) == 0 {
+		return b, err
+	}
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(b, &m); err != nil {
+		return nil, err
+	}
+	if m == nil {
+		m = make(map[string]json.RawMessage, len(x.Extra))
+	}
+	for k, v := range x.Extra {
+		if _, exists := m[k]; !exists {
+			m[k] = v
+		}
+	}
+	return json.Marshal(m)
+}
+
+type BotsChatInput struct {
+	BotId    string `json:"botId"`
+	Message  string `json:"message"`
+	ChatOnly bool   `json:"chatOnly"`
+}
+
+type BotsChatOutput struct {
+	Id         string  `json:"id"`
+	Message    string  `json:"message"`
+	Reply      string  `json:"reply"`
+	CreatedAt  float64 `json:"createdAt"`
+	WorkflowId *string `json:"workflowId,omitempty"`
+}
+
+type BotsCreateInputWorkflowsItemPlaybookNodesItemPosition struct {
+	X float64 `json:"x"`
+	Y float64 `json:"y"`
+}
+
+type BotsCreateInputWorkflowsItemPlaybookNodesItem struct {
+	Id       string                                                `json:"id"`
+	Type     string                                                `json:"type"`
+	Label    string                                                `json:"label"`
+	Position BotsCreateInputWorkflowsItemPlaybookNodesItemPosition `json:"position"`
+	Config   map[string]any                                        `json:"config,omitempty"`
+}
+
+type BotsCreateInputWorkflowsItemPlaybookEdgesItem struct {
+	Id           string  `json:"id"`
+	Source       string  `json:"source"`
+	SourceHandle *string `json:"sourceHandle,omitempty"`
+	Target       string  `json:"target"`
+	TargetHandle *string `json:"targetHandle,omitempty"`
+	Label        *string `json:"label,omitempty"`
+}
+
+type BotsCreateInputWorkflowsItemPlaybookViewport struct {
+	X    float64 `json:"x"`
+	Y    float64 `json:"y"`
+	Zoom float64 `json:"zoom"`
+}
+
+type BotsCreateInputWorkflowsItemPlaybook struct {
+	SchemaVersion *int64                                          `json:"schemaVersion,omitempty"`
+	Nodes         []BotsCreateInputWorkflowsItemPlaybookNodesItem `json:"nodes"`
+	Edges         []BotsCreateInputWorkflowsItemPlaybookEdgesItem `json:"edges"`
+	Viewport      *BotsCreateInputWorkflowsItemPlaybookViewport   `json:"viewport,omitempty"`
+}
+
+type BotsCreateInputWorkflowsItemTriggersItem struct {
+	Id      string         `json:"id"`
+	Kind    string         `json:"kind"`
+	Enabled bool           `json:"enabled"`
+	Config  map[string]any `json:"config,omitempty"`
+}
+
+type BotsCreateInputWorkflowsItemCapabilitiesConnectionsItem struct {
+	ConnectionId string   `json:"connectionId"`
+	Capabilities []string `json:"capabilities"`
+	Resources    []string `json:"resources"`
+}
+
+type BotsCreateInputWorkflowsItemCapabilitiesSafeOutputsItem struct {
+	Action           string `json:"action"`
+	Mode             string `json:"mode"`
+	AllowWhenTainted *bool  `json:"allowWhenTainted,omitempty"`
+}
+
+type BotsCreateInputWorkflowsItemCapabilities struct {
+	ProjectId           *string                                                   `json:"projectId,omitempty"`
+	AllowedPaths        []string                                                  `json:"allowedPaths,omitempty"`
+	AllowedTools        []string                                                  `json:"allowedTools,omitempty"`
+	AllowedCustomAgents []string                                                  `json:"allowedCustomAgents,omitempty"`
+	Connections         []BotsCreateInputWorkflowsItemCapabilitiesConnectionsItem `json:"connections,omitempty"`
+	SafeOutputs         []BotsCreateInputWorkflowsItemCapabilitiesSafeOutputsItem `json:"safeOutputs,omitempty"`
+}
+
+type BotsCreateInputWorkflowsItem struct {
+	Id           string                                     `json:"id"`
+	Name         string                                     `json:"name"`
+	Description  *string                                    `json:"description,omitempty"`
+	Playbook     BotsCreateInputWorkflowsItemPlaybook       `json:"playbook"`
+	Triggers     []BotsCreateInputWorkflowsItemTriggersItem `json:"triggers"`
+	Capabilities BotsCreateInputWorkflowsItemCapabilities   `json:"capabilities"`
+}
+
+type BotsCreateInputTriggersItem struct {
+	Id      string         `json:"id"`
+	Kind    string         `json:"kind"`
+	Enabled bool           `json:"enabled"`
+	Config  map[string]any `json:"config,omitempty"`
+}
+
+type BotsCreateInputSchedulePolicyCircuitBreaker struct {
+	ConsecutiveFailures int64 `json:"consecutiveFailures"`
+	CooldownMs          int64 `json:"cooldownMs"`
+	PauseOnTrip         bool  `json:"pauseOnTrip"`
+}
+
+type BotsCreateInputSchedulePolicy struct {
+	Mode           string                                       `json:"mode"`
+	MaxConcurrency *int64                                       `json:"maxConcurrency,omitempty"`
+	DedupeKeyExpr  *string                                      `json:"dedupeKeyExpr,omitempty"`
+	BatchWindowMs  *int64                                       `json:"batchWindowMs,omitempty"`
+	BatchMaxItems  *int64                                       `json:"batchMaxItems,omitempty"`
+	DebounceMs     *int64                                       `json:"debounceMs,omitempty"`
+	MaxRetries     *int64                                       `json:"maxRetries,omitempty"`
+	CircuitBreaker *BotsCreateInputSchedulePolicyCircuitBreaker `json:"circuitBreaker,omitempty"`
+}
+
+type BotsCreateInputPlaybookNodesItemPosition struct {
+	X float64 `json:"x"`
+	Y float64 `json:"y"`
+}
+
+type BotsCreateInputPlaybookNodesItem struct {
+	Id       string                                   `json:"id"`
+	Type     string                                   `json:"type"`
+	Label    string                                   `json:"label"`
+	Position BotsCreateInputPlaybookNodesItemPosition `json:"position"`
+	Config   map[string]any                           `json:"config,omitempty"`
+}
+
+type BotsCreateInputPlaybookEdgesItem struct {
+	Id           string  `json:"id"`
+	Source       string  `json:"source"`
+	SourceHandle *string `json:"sourceHandle,omitempty"`
+	Target       string  `json:"target"`
+	TargetHandle *string `json:"targetHandle,omitempty"`
+	Label        *string `json:"label,omitempty"`
+}
+
+type BotsCreateInputPlaybookViewport struct {
+	X    float64 `json:"x"`
+	Y    float64 `json:"y"`
+	Zoom float64 `json:"zoom"`
+}
+
+type BotsCreateInputPlaybook struct {
+	SchemaVersion *int64                             `json:"schemaVersion,omitempty"`
+	Nodes         []BotsCreateInputPlaybookNodesItem `json:"nodes"`
+	Edges         []BotsCreateInputPlaybookEdgesItem `json:"edges"`
+	Viewport      *BotsCreateInputPlaybookViewport   `json:"viewport,omitempty"`
+}
+
+type BotsCreateInputCapabilitiesConnectionsItem struct {
+	ConnectionId string   `json:"connectionId"`
+	Capabilities []string `json:"capabilities"`
+	Resources    []string `json:"resources"`
+}
+
+type BotsCreateInputCapabilitiesSafeOutputsItem struct {
+	Action           string `json:"action"`
+	Mode             string `json:"mode"`
+	AllowWhenTainted *bool  `json:"allowWhenTainted,omitempty"`
+}
+
+type BotsCreateInputCapabilities struct {
+	ProjectId           *string                                      `json:"projectId,omitempty"`
+	AllowedPaths        []string                                     `json:"allowedPaths,omitempty"`
+	AllowedTools        []string                                     `json:"allowedTools,omitempty"`
+	AllowedCustomAgents []string                                     `json:"allowedCustomAgents,omitempty"`
+	Connections         []BotsCreateInputCapabilitiesConnectionsItem `json:"connections,omitempty"`
+	SafeOutputs         []BotsCreateInputCapabilitiesSafeOutputsItem `json:"safeOutputs,omitempty"`
+}
+
+type BotsCreateInputBudget struct {
+	MaxStepsPerRun    *int64   `json:"maxStepsPerRun,omitempty"`
+	MaxLoopIterations *int64   `json:"maxLoopIterations,omitempty"`
+	MaxHops           *int64   `json:"maxHops,omitempty"`
+	MaxTokensPerRun   *int64   `json:"maxTokensPerRun,omitempty"`
+	DailyTokenLimit   *int64   `json:"dailyTokenLimit,omitempty"`
+	DailyCostUsdLimit *float64 `json:"dailyCostUsdLimit,omitempty"`
+	StepTimeoutMs     *int64   `json:"stepTimeoutMs,omitempty"`
+}
+
+type BotsCreateInput struct {
+	Workflows      []BotsCreateInputWorkflowsItem `json:"workflows,omitempty"`
+	Id             *string                        `json:"id,omitempty"`
+	Name           string                         `json:"name"`
+	Description    *string                        `json:"description,omitempty"`
+	Icon           *string                        `json:"icon,omitempty"`
+	Enabled        bool                           `json:"enabled"`
+	Source         *string                        `json:"source,omitempty"`
+	Version        *int64                         `json:"version,omitempty"`
+	Triggers       []BotsCreateInputTriggersItem  `json:"triggers"`
+	SchedulePolicy BotsCreateInputSchedulePolicy  `json:"schedulePolicy"`
+	Playbook       BotsCreateInputPlaybook        `json:"playbook"`
+	LedgerSchema   any                            `json:"ledgerSchema,omitempty"`
+	Capabilities   BotsCreateInputCapabilities    `json:"capabilities"`
+	Budget         BotsCreateInputBudget          `json:"budget"`
+	CreatedAt      *float64                       `json:"createdAt,omitempty"`
+	UpdatedAt      *float64                       `json:"updatedAt,omitempty"`
+	Extra          map[string]json.RawMessage     `json:"-"`
+}
+
+func (x *BotsCreateInput) UnmarshalJSON(data []byte) error {
+	if bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		return nil
+	}
+	type plain BotsCreateInput
+	var p plain
+	if err := json.Unmarshal(data, &p); err != nil {
+		return err
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err == nil {
+		for k := range raw {
+			switch k {
+			case "workflows", "id", "name", "description", "icon", "enabled", "source", "version", "triggers", "schedulePolicy", "playbook", "ledgerSchema", "capabilities", "budget", "createdAt", "updatedAt":
+				delete(raw, k)
+			}
+		}
+		if len(raw) > 0 {
+			p.Extra = raw
+		}
+	}
+	*x = BotsCreateInput(p)
+	return nil
+}
+
+func (x BotsCreateInput) MarshalJSON() ([]byte, error) {
+	type plain BotsCreateInput
+	b, err := json.Marshal(plain(x))
+	if err != nil || len(x.Extra) == 0 {
+		return b, err
+	}
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(b, &m); err != nil {
+		return nil, err
+	}
+	if m == nil {
+		m = make(map[string]json.RawMessage, len(x.Extra))
+	}
+	for k, v := range x.Extra {
+		if _, exists := m[k]; !exists {
+			m[k] = v
+		}
+	}
+	return json.Marshal(m)
+}
+
+type BotsCreateOutputWorkflowsItemPlaybookNodesItemPosition struct {
+	X float64 `json:"x"`
+	Y float64 `json:"y"`
+}
+
+type BotsCreateOutputWorkflowsItemPlaybookNodesItem struct {
+	Id       string                                                 `json:"id"`
+	Type     string                                                 `json:"type"`
+	Label    string                                                 `json:"label"`
+	Position BotsCreateOutputWorkflowsItemPlaybookNodesItemPosition `json:"position"`
+	Config   map[string]any                                         `json:"config,omitempty"`
+}
+
+type BotsCreateOutputWorkflowsItemPlaybookEdgesItem struct {
+	Id           string  `json:"id"`
+	Source       string  `json:"source"`
+	SourceHandle *string `json:"sourceHandle,omitempty"`
+	Target       string  `json:"target"`
+	TargetHandle *string `json:"targetHandle,omitempty"`
+	Label        *string `json:"label,omitempty"`
+}
+
+type BotsCreateOutputWorkflowsItemPlaybookViewport struct {
+	X    float64 `json:"x"`
+	Y    float64 `json:"y"`
+	Zoom float64 `json:"zoom"`
+}
+
+type BotsCreateOutputWorkflowsItemPlaybook struct {
+	SchemaVersion *int64                                           `json:"schemaVersion,omitempty"`
+	Nodes         []BotsCreateOutputWorkflowsItemPlaybookNodesItem `json:"nodes"`
+	Edges         []BotsCreateOutputWorkflowsItemPlaybookEdgesItem `json:"edges"`
+	Viewport      *BotsCreateOutputWorkflowsItemPlaybookViewport   `json:"viewport,omitempty"`
+}
+
+type BotsCreateOutputWorkflowsItemTriggersItem struct {
+	Id      string         `json:"id"`
+	Kind    string         `json:"kind"`
+	Enabled bool           `json:"enabled"`
+	Config  map[string]any `json:"config,omitempty"`
+}
+
+type BotsCreateOutputWorkflowsItemCapabilitiesConnectionsItem struct {
+	ConnectionId string   `json:"connectionId"`
+	Capabilities []string `json:"capabilities"`
+	Resources    []string `json:"resources"`
+}
+
+type BotsCreateOutputWorkflowsItemCapabilitiesSafeOutputsItem struct {
+	Action           string `json:"action"`
+	Mode             string `json:"mode"`
+	AllowWhenTainted *bool  `json:"allowWhenTainted,omitempty"`
+}
+
+type BotsCreateOutputWorkflowsItemCapabilities struct {
+	ProjectId           *string                                                    `json:"projectId,omitempty"`
+	AllowedPaths        []string                                                   `json:"allowedPaths,omitempty"`
+	AllowedTools        []string                                                   `json:"allowedTools,omitempty"`
+	AllowedCustomAgents []string                                                   `json:"allowedCustomAgents,omitempty"`
+	Connections         []BotsCreateOutputWorkflowsItemCapabilitiesConnectionsItem `json:"connections,omitempty"`
+	SafeOutputs         []BotsCreateOutputWorkflowsItemCapabilitiesSafeOutputsItem `json:"safeOutputs,omitempty"`
+}
+
+type BotsCreateOutputWorkflowsItem struct {
+	Id           string                                      `json:"id"`
+	Name         string                                      `json:"name"`
+	Description  *string                                     `json:"description,omitempty"`
+	Playbook     BotsCreateOutputWorkflowsItemPlaybook       `json:"playbook"`
+	Triggers     []BotsCreateOutputWorkflowsItemTriggersItem `json:"triggers"`
+	Capabilities BotsCreateOutputWorkflowsItemCapabilities   `json:"capabilities"`
+}
+
+type BotsCreateOutputTriggersItem struct {
+	Id      string         `json:"id"`
+	Kind    string         `json:"kind"`
+	Enabled bool           `json:"enabled"`
+	Config  map[string]any `json:"config,omitempty"`
+}
+
+type BotsCreateOutputSchedulePolicyCircuitBreaker struct {
+	ConsecutiveFailures int64 `json:"consecutiveFailures"`
+	CooldownMs          int64 `json:"cooldownMs"`
+	PauseOnTrip         bool  `json:"pauseOnTrip"`
+}
+
+type BotsCreateOutputSchedulePolicy struct {
+	Mode           string                                        `json:"mode"`
+	MaxConcurrency *int64                                        `json:"maxConcurrency,omitempty"`
+	DedupeKeyExpr  *string                                       `json:"dedupeKeyExpr,omitempty"`
+	BatchWindowMs  *int64                                        `json:"batchWindowMs,omitempty"`
+	BatchMaxItems  *int64                                        `json:"batchMaxItems,omitempty"`
+	DebounceMs     *int64                                        `json:"debounceMs,omitempty"`
+	MaxRetries     *int64                                        `json:"maxRetries,omitempty"`
+	CircuitBreaker *BotsCreateOutputSchedulePolicyCircuitBreaker `json:"circuitBreaker,omitempty"`
+}
+
+type BotsCreateOutputPlaybookNodesItemPosition struct {
+	X float64 `json:"x"`
+	Y float64 `json:"y"`
+}
+
+type BotsCreateOutputPlaybookNodesItem struct {
+	Id       string                                    `json:"id"`
+	Type     string                                    `json:"type"`
+	Label    string                                    `json:"label"`
+	Position BotsCreateOutputPlaybookNodesItemPosition `json:"position"`
+	Config   map[string]any                            `json:"config,omitempty"`
+}
+
+type BotsCreateOutputPlaybookEdgesItem struct {
+	Id           string  `json:"id"`
+	Source       string  `json:"source"`
+	SourceHandle *string `json:"sourceHandle,omitempty"`
+	Target       string  `json:"target"`
+	TargetHandle *string `json:"targetHandle,omitempty"`
+	Label        *string `json:"label,omitempty"`
+}
+
+type BotsCreateOutputPlaybookViewport struct {
+	X    float64 `json:"x"`
+	Y    float64 `json:"y"`
+	Zoom float64 `json:"zoom"`
+}
+
+type BotsCreateOutputPlaybook struct {
+	SchemaVersion *int64                              `json:"schemaVersion,omitempty"`
+	Nodes         []BotsCreateOutputPlaybookNodesItem `json:"nodes"`
+	Edges         []BotsCreateOutputPlaybookEdgesItem `json:"edges"`
+	Viewport      *BotsCreateOutputPlaybookViewport   `json:"viewport,omitempty"`
+}
+
+type BotsCreateOutputCapabilitiesConnectionsItem struct {
+	ConnectionId string   `json:"connectionId"`
+	Capabilities []string `json:"capabilities"`
+	Resources    []string `json:"resources"`
+}
+
+type BotsCreateOutputCapabilitiesSafeOutputsItem struct {
+	Action           string `json:"action"`
+	Mode             string `json:"mode"`
+	AllowWhenTainted *bool  `json:"allowWhenTainted,omitempty"`
+}
+
+type BotsCreateOutputCapabilities struct {
+	ProjectId           *string                                       `json:"projectId,omitempty"`
+	AllowedPaths        []string                                      `json:"allowedPaths,omitempty"`
+	AllowedTools        []string                                      `json:"allowedTools,omitempty"`
+	AllowedCustomAgents []string                                      `json:"allowedCustomAgents,omitempty"`
+	Connections         []BotsCreateOutputCapabilitiesConnectionsItem `json:"connections,omitempty"`
+	SafeOutputs         []BotsCreateOutputCapabilitiesSafeOutputsItem `json:"safeOutputs,omitempty"`
+}
+
+type BotsCreateOutputBudget struct {
+	MaxStepsPerRun    *int64   `json:"maxStepsPerRun,omitempty"`
+	MaxLoopIterations *int64   `json:"maxLoopIterations,omitempty"`
+	MaxHops           *int64   `json:"maxHops,omitempty"`
+	MaxTokensPerRun   *int64   `json:"maxTokensPerRun,omitempty"`
+	DailyTokenLimit   *int64   `json:"dailyTokenLimit,omitempty"`
+	DailyCostUsdLimit *float64 `json:"dailyCostUsdLimit,omitempty"`
+	StepTimeoutMs     *int64   `json:"stepTimeoutMs,omitempty"`
+}
+
+type BotsCreateOutput struct {
+	Workflows      []BotsCreateOutputWorkflowsItem `json:"workflows,omitempty"`
+	Id             *string                         `json:"id,omitempty"`
+	Name           string                          `json:"name"`
+	Description    *string                         `json:"description,omitempty"`
+	Icon           *string                         `json:"icon,omitempty"`
+	Enabled        bool                            `json:"enabled"`
+	Source         *string                         `json:"source,omitempty"`
+	Version        *int64                          `json:"version,omitempty"`
+	Triggers       []BotsCreateOutputTriggersItem  `json:"triggers"`
+	SchedulePolicy BotsCreateOutputSchedulePolicy  `json:"schedulePolicy"`
+	Playbook       BotsCreateOutputPlaybook        `json:"playbook"`
+	LedgerSchema   any                             `json:"ledgerSchema,omitempty"`
+	Capabilities   BotsCreateOutputCapabilities    `json:"capabilities"`
+	Budget         BotsCreateOutputBudget          `json:"budget"`
+	CreatedAt      *float64                        `json:"createdAt,omitempty"`
+	UpdatedAt      *float64                        `json:"updatedAt,omitempty"`
+	Extra          map[string]json.RawMessage      `json:"-"`
+}
+
+func (x *BotsCreateOutput) UnmarshalJSON(data []byte) error {
+	if bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		return nil
+	}
+	type plain BotsCreateOutput
+	var p plain
+	if err := json.Unmarshal(data, &p); err != nil {
+		return err
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err == nil {
+		for k := range raw {
+			switch k {
+			case "workflows", "id", "name", "description", "icon", "enabled", "source", "version", "triggers", "schedulePolicy", "playbook", "ledgerSchema", "capabilities", "budget", "createdAt", "updatedAt":
+				delete(raw, k)
+			}
+		}
+		if len(raw) > 0 {
+			p.Extra = raw
+		}
+	}
+	*x = BotsCreateOutput(p)
+	return nil
+}
+
+func (x BotsCreateOutput) MarshalJSON() ([]byte, error) {
+	type plain BotsCreateOutput
+	b, err := json.Marshal(plain(x))
+	if err != nil || len(x.Extra) == 0 {
+		return b, err
+	}
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(b, &m); err != nil {
+		return nil, err
+	}
+	if m == nil {
+		m = make(map[string]json.RawMessage, len(x.Extra))
+	}
+	for k, v := range x.Extra {
+		if _, exists := m[k]; !exists {
+			m[k] = v
+		}
+	}
+	return json.Marshal(m)
+}
+
+type BotsDeleteInput struct {
+	Id string `json:"id"`
+}
+
+type BotsDeleteLedgerInput struct {
+	BotId     string `json:"botId"`
+	EntityKey string `json:"entityKey"`
+}
+
+type BotsDialogueInput struct {
+	Id string `json:"id"`
+}
+
+type BotsDialogueOutputItem struct {
+	Id         string  `json:"id"`
+	Message    string  `json:"message"`
+	Reply      string  `json:"reply"`
+	CreatedAt  float64 `json:"createdAt"`
+	WorkflowId *string `json:"workflowId,omitempty"`
+}
+
+type BotsDismissDlqInput struct {
+	Id string `json:"id"`
+}
+
+// BotsExampleInputLanguage 枚举：zh | en
+type BotsExampleInputLanguage = string
+
+const (
+	BotsExampleInputLanguageZh BotsExampleInputLanguage = "zh"
+	BotsExampleInputLanguageEn BotsExampleInputLanguage = "en"
+)
+
+type BotsExampleInput struct {
+	BotId      string                   `json:"botId"`
+	Language   BotsExampleInputLanguage `json:"language"`
+	WorkflowId *string                  `json:"workflowId,omitempty"`
+}
+
+type BotsExampleOutput struct {
+	Input  string `json:"input"`
+	Result string `json:"result"`
+}
+
+// BotsGenerateFromPromptInputRunnerSource 枚举：local | official | thirdParty
+type BotsGenerateFromPromptInputRunnerSource = string
+
+const (
+	BotsGenerateFromPromptInputRunnerSourceLocal      BotsGenerateFromPromptInputRunnerSource = "local"
+	BotsGenerateFromPromptInputRunnerSourceOfficial   BotsGenerateFromPromptInputRunnerSource = "official"
+	BotsGenerateFromPromptInputRunnerSourceThirdParty BotsGenerateFromPromptInputRunnerSource = "thirdParty"
+)
+
+type BotsGenerateFromPromptInputRunner struct {
+	Cli             string                                  `json:"cli"`
+	Source          BotsGenerateFromPromptInputRunnerSource `json:"source"`
+	AccountId       *string                                 `json:"accountId,omitempty"`
+	Model           *string                                 `json:"model,omitempty"`
+	ReasoningEffort *string                                 `json:"reasoningEffort,omitempty"`
+}
+
+type BotsGenerateFromPromptInput struct {
+	Prompt   string                             `json:"prompt"`
+	ModelRef *string                            `json:"modelRef,omitempty"`
+	Runner   *BotsGenerateFromPromptInputRunner `json:"runner,omitempty"`
+}
+
+type BotsGenerateFromPromptOutputBotWorkflowsItemPlaybookNodesItemPosition struct {
+	X float64 `json:"x"`
+	Y float64 `json:"y"`
+}
+
+type BotsGenerateFromPromptOutputBotWorkflowsItemPlaybookNodesItem struct {
+	Id       string                                                                `json:"id"`
+	Type     string                                                                `json:"type"`
+	Label    string                                                                `json:"label"`
+	Position BotsGenerateFromPromptOutputBotWorkflowsItemPlaybookNodesItemPosition `json:"position"`
+	Config   map[string]any                                                        `json:"config,omitempty"`
+}
+
+type BotsGenerateFromPromptOutputBotWorkflowsItemPlaybookEdgesItem struct {
+	Id           string  `json:"id"`
+	Source       string  `json:"source"`
+	SourceHandle *string `json:"sourceHandle,omitempty"`
+	Target       string  `json:"target"`
+	TargetHandle *string `json:"targetHandle,omitempty"`
+	Label        *string `json:"label,omitempty"`
+}
+
+type BotsGenerateFromPromptOutputBotWorkflowsItemPlaybookViewport struct {
+	X    float64 `json:"x"`
+	Y    float64 `json:"y"`
+	Zoom float64 `json:"zoom"`
+}
+
+type BotsGenerateFromPromptOutputBotWorkflowsItemPlaybook struct {
+	SchemaVersion *int64                                                          `json:"schemaVersion,omitempty"`
+	Nodes         []BotsGenerateFromPromptOutputBotWorkflowsItemPlaybookNodesItem `json:"nodes"`
+	Edges         []BotsGenerateFromPromptOutputBotWorkflowsItemPlaybookEdgesItem `json:"edges"`
+	Viewport      *BotsGenerateFromPromptOutputBotWorkflowsItemPlaybookViewport   `json:"viewport,omitempty"`
+}
+
+type BotsGenerateFromPromptOutputBotWorkflowsItemTriggersItem struct {
+	Id      string         `json:"id"`
+	Kind    string         `json:"kind"`
+	Enabled bool           `json:"enabled"`
+	Config  map[string]any `json:"config,omitempty"`
+}
+
+type BotsGenerateFromPromptOutputBotWorkflowsItemCapabilitiesConnectionsItem struct {
+	ConnectionId string   `json:"connectionId"`
+	Capabilities []string `json:"capabilities"`
+	Resources    []string `json:"resources"`
+}
+
+type BotsGenerateFromPromptOutputBotWorkflowsItemCapabilitiesSafeOutputsItem struct {
+	Action           string `json:"action"`
+	Mode             string `json:"mode"`
+	AllowWhenTainted *bool  `json:"allowWhenTainted,omitempty"`
+}
+
+type BotsGenerateFromPromptOutputBotWorkflowsItemCapabilities struct {
+	ProjectId           *string                                                                   `json:"projectId,omitempty"`
+	AllowedPaths        []string                                                                  `json:"allowedPaths,omitempty"`
+	AllowedTools        []string                                                                  `json:"allowedTools,omitempty"`
+	AllowedCustomAgents []string                                                                  `json:"allowedCustomAgents,omitempty"`
+	Connections         []BotsGenerateFromPromptOutputBotWorkflowsItemCapabilitiesConnectionsItem `json:"connections,omitempty"`
+	SafeOutputs         []BotsGenerateFromPromptOutputBotWorkflowsItemCapabilitiesSafeOutputsItem `json:"safeOutputs,omitempty"`
+}
+
+type BotsGenerateFromPromptOutputBotWorkflowsItem struct {
+	Id           string                                                     `json:"id"`
+	Name         string                                                     `json:"name"`
+	Description  *string                                                    `json:"description,omitempty"`
+	Playbook     BotsGenerateFromPromptOutputBotWorkflowsItemPlaybook       `json:"playbook"`
+	Triggers     []BotsGenerateFromPromptOutputBotWorkflowsItemTriggersItem `json:"triggers"`
+	Capabilities BotsGenerateFromPromptOutputBotWorkflowsItemCapabilities   `json:"capabilities"`
+}
+
+type BotsGenerateFromPromptOutputBotTriggersItem struct {
+	Id      string         `json:"id"`
+	Kind    string         `json:"kind"`
+	Enabled bool           `json:"enabled"`
+	Config  map[string]any `json:"config,omitempty"`
+}
+
+type BotsGenerateFromPromptOutputBotSchedulePolicyCircuitBreaker struct {
+	ConsecutiveFailures int64 `json:"consecutiveFailures"`
+	CooldownMs          int64 `json:"cooldownMs"`
+	PauseOnTrip         bool  `json:"pauseOnTrip"`
+}
+
+type BotsGenerateFromPromptOutputBotSchedulePolicy struct {
+	Mode           string                                                       `json:"mode"`
+	MaxConcurrency *int64                                                       `json:"maxConcurrency,omitempty"`
+	DedupeKeyExpr  *string                                                      `json:"dedupeKeyExpr,omitempty"`
+	BatchWindowMs  *int64                                                       `json:"batchWindowMs,omitempty"`
+	BatchMaxItems  *int64                                                       `json:"batchMaxItems,omitempty"`
+	DebounceMs     *int64                                                       `json:"debounceMs,omitempty"`
+	MaxRetries     *int64                                                       `json:"maxRetries,omitempty"`
+	CircuitBreaker *BotsGenerateFromPromptOutputBotSchedulePolicyCircuitBreaker `json:"circuitBreaker,omitempty"`
+}
+
+type BotsGenerateFromPromptOutputBotPlaybookNodesItemPosition struct {
+	X float64 `json:"x"`
+	Y float64 `json:"y"`
+}
+
+type BotsGenerateFromPromptOutputBotPlaybookNodesItem struct {
+	Id       string                                                   `json:"id"`
+	Type     string                                                   `json:"type"`
+	Label    string                                                   `json:"label"`
+	Position BotsGenerateFromPromptOutputBotPlaybookNodesItemPosition `json:"position"`
+	Config   map[string]any                                           `json:"config,omitempty"`
+}
+
+type BotsGenerateFromPromptOutputBotPlaybookEdgesItem struct {
+	Id           string  `json:"id"`
+	Source       string  `json:"source"`
+	SourceHandle *string `json:"sourceHandle,omitempty"`
+	Target       string  `json:"target"`
+	TargetHandle *string `json:"targetHandle,omitempty"`
+	Label        *string `json:"label,omitempty"`
+}
+
+type BotsGenerateFromPromptOutputBotPlaybookViewport struct {
+	X    float64 `json:"x"`
+	Y    float64 `json:"y"`
+	Zoom float64 `json:"zoom"`
+}
+
+type BotsGenerateFromPromptOutputBotPlaybook struct {
+	SchemaVersion *int64                                             `json:"schemaVersion,omitempty"`
+	Nodes         []BotsGenerateFromPromptOutputBotPlaybookNodesItem `json:"nodes"`
+	Edges         []BotsGenerateFromPromptOutputBotPlaybookEdgesItem `json:"edges"`
+	Viewport      *BotsGenerateFromPromptOutputBotPlaybookViewport   `json:"viewport,omitempty"`
+}
+
+type BotsGenerateFromPromptOutputBotCapabilitiesConnectionsItem struct {
+	ConnectionId string   `json:"connectionId"`
+	Capabilities []string `json:"capabilities"`
+	Resources    []string `json:"resources"`
+}
+
+type BotsGenerateFromPromptOutputBotCapabilitiesSafeOutputsItem struct {
+	Action           string `json:"action"`
+	Mode             string `json:"mode"`
+	AllowWhenTainted *bool  `json:"allowWhenTainted,omitempty"`
+}
+
+type BotsGenerateFromPromptOutputBotCapabilities struct {
+	ProjectId           *string                                                      `json:"projectId,omitempty"`
+	AllowedPaths        []string                                                     `json:"allowedPaths,omitempty"`
+	AllowedTools        []string                                                     `json:"allowedTools,omitempty"`
+	AllowedCustomAgents []string                                                     `json:"allowedCustomAgents,omitempty"`
+	Connections         []BotsGenerateFromPromptOutputBotCapabilitiesConnectionsItem `json:"connections,omitempty"`
+	SafeOutputs         []BotsGenerateFromPromptOutputBotCapabilitiesSafeOutputsItem `json:"safeOutputs,omitempty"`
+}
+
+type BotsGenerateFromPromptOutputBotBudget struct {
+	MaxStepsPerRun    *int64   `json:"maxStepsPerRun,omitempty"`
+	MaxLoopIterations *int64   `json:"maxLoopIterations,omitempty"`
+	MaxHops           *int64   `json:"maxHops,omitempty"`
+	MaxTokensPerRun   *int64   `json:"maxTokensPerRun,omitempty"`
+	DailyTokenLimit   *int64   `json:"dailyTokenLimit,omitempty"`
+	DailyCostUsdLimit *float64 `json:"dailyCostUsdLimit,omitempty"`
+	StepTimeoutMs     *int64   `json:"stepTimeoutMs,omitempty"`
+}
+
+type BotsGenerateFromPromptOutputBot struct {
+	Workflows      []BotsGenerateFromPromptOutputBotWorkflowsItem `json:"workflows,omitempty"`
+	Id             *string                                        `json:"id,omitempty"`
+	Name           string                                         `json:"name"`
+	Description    *string                                        `json:"description,omitempty"`
+	Icon           *string                                        `json:"icon,omitempty"`
+	Enabled        bool                                           `json:"enabled"`
+	Source         *string                                        `json:"source,omitempty"`
+	Version        *int64                                         `json:"version,omitempty"`
+	Triggers       []BotsGenerateFromPromptOutputBotTriggersItem  `json:"triggers"`
+	SchedulePolicy BotsGenerateFromPromptOutputBotSchedulePolicy  `json:"schedulePolicy"`
+	Playbook       BotsGenerateFromPromptOutputBotPlaybook        `json:"playbook"`
+	LedgerSchema   any                                            `json:"ledgerSchema,omitempty"`
+	Capabilities   BotsGenerateFromPromptOutputBotCapabilities    `json:"capabilities"`
+	Budget         BotsGenerateFromPromptOutputBotBudget          `json:"budget"`
+	CreatedAt      *float64                                       `json:"createdAt,omitempty"`
+	UpdatedAt      *float64                                       `json:"updatedAt,omitempty"`
+	Extra          map[string]json.RawMessage                     `json:"-"`
+}
+
+func (x *BotsGenerateFromPromptOutputBot) UnmarshalJSON(data []byte) error {
+	if bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		return nil
+	}
+	type plain BotsGenerateFromPromptOutputBot
+	var p plain
+	if err := json.Unmarshal(data, &p); err != nil {
+		return err
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err == nil {
+		for k := range raw {
+			switch k {
+			case "workflows", "id", "name", "description", "icon", "enabled", "source", "version", "triggers", "schedulePolicy", "playbook", "ledgerSchema", "capabilities", "budget", "createdAt", "updatedAt":
+				delete(raw, k)
+			}
+		}
+		if len(raw) > 0 {
+			p.Extra = raw
+		}
+	}
+	*x = BotsGenerateFromPromptOutputBot(p)
+	return nil
+}
+
+func (x BotsGenerateFromPromptOutputBot) MarshalJSON() ([]byte, error) {
+	type plain BotsGenerateFromPromptOutputBot
+	b, err := json.Marshal(plain(x))
+	if err != nil || len(x.Extra) == 0 {
+		return b, err
+	}
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(b, &m); err != nil {
+		return nil, err
+	}
+	if m == nil {
+		m = make(map[string]json.RawMessage, len(x.Extra))
+	}
+	for k, v := range x.Extra {
+		if _, exists := m[k]; !exists {
+			m[k] = v
+		}
+	}
+	return json.Marshal(m)
+}
+
+type BotsGenerateFromPromptOutputValidationIssuesItem struct {
+	Severity string                     `json:"severity"`
+	NodeId   *string                    `json:"nodeId,omitempty"`
+	EdgeId   *string                    `json:"edgeId,omitempty"`
+	Code     string                     `json:"code"`
+	Message  string                     `json:"message"`
+	Extra    map[string]json.RawMessage `json:"-"`
+}
+
+func (x *BotsGenerateFromPromptOutputValidationIssuesItem) UnmarshalJSON(data []byte) error {
+	if bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		return nil
+	}
+	type plain BotsGenerateFromPromptOutputValidationIssuesItem
+	var p plain
+	if err := json.Unmarshal(data, &p); err != nil {
+		return err
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err == nil {
+		for k := range raw {
+			switch k {
+			case "severity", "nodeId", "edgeId", "code", "message":
+				delete(raw, k)
+			}
+		}
+		if len(raw) > 0 {
+			p.Extra = raw
+		}
+	}
+	*x = BotsGenerateFromPromptOutputValidationIssuesItem(p)
+	return nil
+}
+
+func (x BotsGenerateFromPromptOutputValidationIssuesItem) MarshalJSON() ([]byte, error) {
+	type plain BotsGenerateFromPromptOutputValidationIssuesItem
+	b, err := json.Marshal(plain(x))
+	if err != nil || len(x.Extra) == 0 {
+		return b, err
+	}
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(b, &m); err != nil {
+		return nil, err
+	}
+	if m == nil {
+		m = make(map[string]json.RawMessage, len(x.Extra))
+	}
+	for k, v := range x.Extra {
+		if _, exists := m[k]; !exists {
+			m[k] = v
+		}
+	}
+	return json.Marshal(m)
+}
+
+type BotsGenerateFromPromptOutputValidation struct {
+	Valid  bool                                               `json:"valid"`
+	Issues []BotsGenerateFromPromptOutputValidationIssuesItem `json:"issues"`
+	Extra  map[string]json.RawMessage                         `json:"-"`
+}
+
+func (x *BotsGenerateFromPromptOutputValidation) UnmarshalJSON(data []byte) error {
+	if bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		return nil
+	}
+	type plain BotsGenerateFromPromptOutputValidation
+	var p plain
+	if err := json.Unmarshal(data, &p); err != nil {
+		return err
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err == nil {
+		for k := range raw {
+			switch k {
+			case "valid", "issues":
+				delete(raw, k)
+			}
+		}
+		if len(raw) > 0 {
+			p.Extra = raw
+		}
+	}
+	*x = BotsGenerateFromPromptOutputValidation(p)
+	return nil
+}
+
+func (x BotsGenerateFromPromptOutputValidation) MarshalJSON() ([]byte, error) {
+	type plain BotsGenerateFromPromptOutputValidation
+	b, err := json.Marshal(plain(x))
+	if err != nil || len(x.Extra) == 0 {
+		return b, err
+	}
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(b, &m); err != nil {
+		return nil, err
+	}
+	if m == nil {
+		m = make(map[string]json.RawMessage, len(x.Extra))
+	}
+	for k, v := range x.Extra {
+		if _, exists := m[k]; !exists {
+			m[k] = v
+		}
+	}
+	return json.Marshal(m)
+}
+
+type BotsGenerateFromPromptOutput struct {
+	Bot        BotsGenerateFromPromptOutputBot        `json:"bot"`
+	Validation BotsGenerateFromPromptOutputValidation `json:"validation"`
+	Extra      map[string]json.RawMessage             `json:"-"`
+}
+
+func (x *BotsGenerateFromPromptOutput) UnmarshalJSON(data []byte) error {
+	if bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		return nil
+	}
+	type plain BotsGenerateFromPromptOutput
+	var p plain
+	if err := json.Unmarshal(data, &p); err != nil {
+		return err
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err == nil {
+		for k := range raw {
+			switch k {
+			case "bot", "validation":
+				delete(raw, k)
+			}
+		}
+		if len(raw) > 0 {
+			p.Extra = raw
+		}
+	}
+	*x = BotsGenerateFromPromptOutput(p)
+	return nil
+}
+
+func (x BotsGenerateFromPromptOutput) MarshalJSON() ([]byte, error) {
+	type plain BotsGenerateFromPromptOutput
+	b, err := json.Marshal(plain(x))
+	if err != nil || len(x.Extra) == 0 {
+		return b, err
+	}
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(b, &m); err != nil {
+		return nil, err
+	}
+	if m == nil {
+		m = make(map[string]json.RawMessage, len(x.Extra))
+	}
+	for k, v := range x.Extra {
+		if _, exists := m[k]; !exists {
+			m[k] = v
+		}
+	}
+	return json.Marshal(m)
+}
+
+type BotsGetInput struct {
+	Id string `json:"id"`
+}
+
+type BotsGetOutputWorkflowsItemPlaybookNodesItemPosition struct {
+	X float64 `json:"x"`
+	Y float64 `json:"y"`
+}
+
+type BotsGetOutputWorkflowsItemPlaybookNodesItem struct {
+	Id       string                                              `json:"id"`
+	Type     string                                              `json:"type"`
+	Label    string                                              `json:"label"`
+	Position BotsGetOutputWorkflowsItemPlaybookNodesItemPosition `json:"position"`
+	Config   map[string]any                                      `json:"config,omitempty"`
+}
+
+type BotsGetOutputWorkflowsItemPlaybookEdgesItem struct {
+	Id           string  `json:"id"`
+	Source       string  `json:"source"`
+	SourceHandle *string `json:"sourceHandle,omitempty"`
+	Target       string  `json:"target"`
+	TargetHandle *string `json:"targetHandle,omitempty"`
+	Label        *string `json:"label,omitempty"`
+}
+
+type BotsGetOutputWorkflowsItemPlaybookViewport struct {
+	X    float64 `json:"x"`
+	Y    float64 `json:"y"`
+	Zoom float64 `json:"zoom"`
+}
+
+type BotsGetOutputWorkflowsItemPlaybook struct {
+	SchemaVersion *int64                                        `json:"schemaVersion,omitempty"`
+	Nodes         []BotsGetOutputWorkflowsItemPlaybookNodesItem `json:"nodes"`
+	Edges         []BotsGetOutputWorkflowsItemPlaybookEdgesItem `json:"edges"`
+	Viewport      *BotsGetOutputWorkflowsItemPlaybookViewport   `json:"viewport,omitempty"`
+}
+
+type BotsGetOutputWorkflowsItemTriggersItem struct {
+	Id      string         `json:"id"`
+	Kind    string         `json:"kind"`
+	Enabled bool           `json:"enabled"`
+	Config  map[string]any `json:"config,omitempty"`
+}
+
+type BotsGetOutputWorkflowsItemCapabilitiesConnectionsItem struct {
+	ConnectionId string   `json:"connectionId"`
+	Capabilities []string `json:"capabilities"`
+	Resources    []string `json:"resources"`
+}
+
+type BotsGetOutputWorkflowsItemCapabilitiesSafeOutputsItem struct {
+	Action           string `json:"action"`
+	Mode             string `json:"mode"`
+	AllowWhenTainted *bool  `json:"allowWhenTainted,omitempty"`
+}
+
+type BotsGetOutputWorkflowsItemCapabilities struct {
+	ProjectId           *string                                                 `json:"projectId,omitempty"`
+	AllowedPaths        []string                                                `json:"allowedPaths,omitempty"`
+	AllowedTools        []string                                                `json:"allowedTools,omitempty"`
+	AllowedCustomAgents []string                                                `json:"allowedCustomAgents,omitempty"`
+	Connections         []BotsGetOutputWorkflowsItemCapabilitiesConnectionsItem `json:"connections,omitempty"`
+	SafeOutputs         []BotsGetOutputWorkflowsItemCapabilitiesSafeOutputsItem `json:"safeOutputs,omitempty"`
+}
+
+type BotsGetOutputWorkflowsItem struct {
+	Id           string                                   `json:"id"`
+	Name         string                                   `json:"name"`
+	Description  *string                                  `json:"description,omitempty"`
+	Playbook     BotsGetOutputWorkflowsItemPlaybook       `json:"playbook"`
+	Triggers     []BotsGetOutputWorkflowsItemTriggersItem `json:"triggers"`
+	Capabilities BotsGetOutputWorkflowsItemCapabilities   `json:"capabilities"`
+}
+
+type BotsGetOutputTriggersItem struct {
+	Id      string         `json:"id"`
+	Kind    string         `json:"kind"`
+	Enabled bool           `json:"enabled"`
+	Config  map[string]any `json:"config,omitempty"`
+}
+
+type BotsGetOutputSchedulePolicyCircuitBreaker struct {
+	ConsecutiveFailures int64 `json:"consecutiveFailures"`
+	CooldownMs          int64 `json:"cooldownMs"`
+	PauseOnTrip         bool  `json:"pauseOnTrip"`
+}
+
+type BotsGetOutputSchedulePolicy struct {
+	Mode           string                                     `json:"mode"`
+	MaxConcurrency *int64                                     `json:"maxConcurrency,omitempty"`
+	DedupeKeyExpr  *string                                    `json:"dedupeKeyExpr,omitempty"`
+	BatchWindowMs  *int64                                     `json:"batchWindowMs,omitempty"`
+	BatchMaxItems  *int64                                     `json:"batchMaxItems,omitempty"`
+	DebounceMs     *int64                                     `json:"debounceMs,omitempty"`
+	MaxRetries     *int64                                     `json:"maxRetries,omitempty"`
+	CircuitBreaker *BotsGetOutputSchedulePolicyCircuitBreaker `json:"circuitBreaker,omitempty"`
+}
+
+type BotsGetOutputPlaybookNodesItemPosition struct {
+	X float64 `json:"x"`
+	Y float64 `json:"y"`
+}
+
+type BotsGetOutputPlaybookNodesItem struct {
+	Id       string                                 `json:"id"`
+	Type     string                                 `json:"type"`
+	Label    string                                 `json:"label"`
+	Position BotsGetOutputPlaybookNodesItemPosition `json:"position"`
+	Config   map[string]any                         `json:"config,omitempty"`
+}
+
+type BotsGetOutputPlaybookEdgesItem struct {
+	Id           string  `json:"id"`
+	Source       string  `json:"source"`
+	SourceHandle *string `json:"sourceHandle,omitempty"`
+	Target       string  `json:"target"`
+	TargetHandle *string `json:"targetHandle,omitempty"`
+	Label        *string `json:"label,omitempty"`
+}
+
+type BotsGetOutputPlaybookViewport struct {
+	X    float64 `json:"x"`
+	Y    float64 `json:"y"`
+	Zoom float64 `json:"zoom"`
+}
+
+type BotsGetOutputPlaybook struct {
+	SchemaVersion *int64                           `json:"schemaVersion,omitempty"`
+	Nodes         []BotsGetOutputPlaybookNodesItem `json:"nodes"`
+	Edges         []BotsGetOutputPlaybookEdgesItem `json:"edges"`
+	Viewport      *BotsGetOutputPlaybookViewport   `json:"viewport,omitempty"`
+}
+
+type BotsGetOutputCapabilitiesConnectionsItem struct {
+	ConnectionId string   `json:"connectionId"`
+	Capabilities []string `json:"capabilities"`
+	Resources    []string `json:"resources"`
+}
+
+type BotsGetOutputCapabilitiesSafeOutputsItem struct {
+	Action           string `json:"action"`
+	Mode             string `json:"mode"`
+	AllowWhenTainted *bool  `json:"allowWhenTainted,omitempty"`
+}
+
+type BotsGetOutputCapabilities struct {
+	ProjectId           *string                                    `json:"projectId,omitempty"`
+	AllowedPaths        []string                                   `json:"allowedPaths,omitempty"`
+	AllowedTools        []string                                   `json:"allowedTools,omitempty"`
+	AllowedCustomAgents []string                                   `json:"allowedCustomAgents,omitempty"`
+	Connections         []BotsGetOutputCapabilitiesConnectionsItem `json:"connections,omitempty"`
+	SafeOutputs         []BotsGetOutputCapabilitiesSafeOutputsItem `json:"safeOutputs,omitempty"`
+}
+
+type BotsGetOutputBudget struct {
+	MaxStepsPerRun    *int64   `json:"maxStepsPerRun,omitempty"`
+	MaxLoopIterations *int64   `json:"maxLoopIterations,omitempty"`
+	MaxHops           *int64   `json:"maxHops,omitempty"`
+	MaxTokensPerRun   *int64   `json:"maxTokensPerRun,omitempty"`
+	DailyTokenLimit   *int64   `json:"dailyTokenLimit,omitempty"`
+	DailyCostUsdLimit *float64 `json:"dailyCostUsdLimit,omitempty"`
+	StepTimeoutMs     *int64   `json:"stepTimeoutMs,omitempty"`
+}
+
+type BotsGetOutput struct {
+	Workflows      []BotsGetOutputWorkflowsItem `json:"workflows,omitempty"`
+	Id             *string                      `json:"id,omitempty"`
+	Name           string                       `json:"name"`
+	Description    *string                      `json:"description,omitempty"`
+	Icon           *string                      `json:"icon,omitempty"`
+	Enabled        bool                         `json:"enabled"`
+	Source         *string                      `json:"source,omitempty"`
+	Version        *int64                       `json:"version,omitempty"`
+	Triggers       []BotsGetOutputTriggersItem  `json:"triggers"`
+	SchedulePolicy BotsGetOutputSchedulePolicy  `json:"schedulePolicy"`
+	Playbook       BotsGetOutputPlaybook        `json:"playbook"`
+	LedgerSchema   any                          `json:"ledgerSchema,omitempty"`
+	Capabilities   BotsGetOutputCapabilities    `json:"capabilities"`
+	Budget         BotsGetOutputBudget          `json:"budget"`
+	CreatedAt      *float64                     `json:"createdAt,omitempty"`
+	UpdatedAt      *float64                     `json:"updatedAt,omitempty"`
+	Extra          map[string]json.RawMessage   `json:"-"`
+}
+
+func (x *BotsGetOutput) UnmarshalJSON(data []byte) error {
+	if bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		return nil
+	}
+	type plain BotsGetOutput
+	var p plain
+	if err := json.Unmarshal(data, &p); err != nil {
+		return err
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err == nil {
+		for k := range raw {
+			switch k {
+			case "workflows", "id", "name", "description", "icon", "enabled", "source", "version", "triggers", "schedulePolicy", "playbook", "ledgerSchema", "capabilities", "budget", "createdAt", "updatedAt":
+				delete(raw, k)
+			}
+		}
+		if len(raw) > 0 {
+			p.Extra = raw
+		}
+	}
+	*x = BotsGetOutput(p)
+	return nil
+}
+
+func (x BotsGetOutput) MarshalJSON() ([]byte, error) {
+	type plain BotsGetOutput
+	b, err := json.Marshal(plain(x))
+	if err != nil || len(x.Extra) == 0 {
+		return b, err
+	}
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(b, &m); err != nil {
+		return nil, err
+	}
+	if m == nil {
+		m = make(map[string]json.RawMessage, len(x.Extra))
+	}
+	for k, v := range x.Extra {
+		if _, exists := m[k]; !exists {
+			m[k] = v
+		}
+	}
+	return json.Marshal(m)
+}
+
+type BotsGetRunDetailInput struct {
+	Id string `json:"id"`
+}
+
+type BotsGetRunDetailOutputRunUsage struct {
+	InputTokens  int64                      `json:"inputTokens"`
+	OutputTokens int64                      `json:"outputTokens"`
+	TotalTokens  int64                      `json:"totalTokens"`
+	CostUsd      float64                    `json:"costUsd"`
+	Extra        map[string]json.RawMessage `json:"-"`
+}
+
+func (x *BotsGetRunDetailOutputRunUsage) UnmarshalJSON(data []byte) error {
+	if bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		return nil
+	}
+	type plain BotsGetRunDetailOutputRunUsage
+	var p plain
+	if err := json.Unmarshal(data, &p); err != nil {
+		return err
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err == nil {
+		for k := range raw {
+			switch k {
+			case "inputTokens", "outputTokens", "totalTokens", "costUsd":
+				delete(raw, k)
+			}
+		}
+		if len(raw) > 0 {
+			p.Extra = raw
+		}
+	}
+	*x = BotsGetRunDetailOutputRunUsage(p)
+	return nil
+}
+
+func (x BotsGetRunDetailOutputRunUsage) MarshalJSON() ([]byte, error) {
+	type plain BotsGetRunDetailOutputRunUsage
+	b, err := json.Marshal(plain(x))
+	if err != nil || len(x.Extra) == 0 {
+		return b, err
+	}
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(b, &m); err != nil {
+		return nil, err
+	}
+	if m == nil {
+		m = make(map[string]json.RawMessage, len(x.Extra))
+	}
+	for k, v := range x.Extra {
+		if _, exists := m[k]; !exists {
+			m[k] = v
+		}
+	}
+	return json.Marshal(m)
+}
+
+type BotsGetRunDetailOutputRun struct {
+	WorkflowId          *string                        `json:"workflowId,omitempty"`
+	WorkflowName        *string                        `json:"workflowName,omitempty"`
+	Id                  string                         `json:"id"`
+	BotId               string                         `json:"botId"`
+	Status              string                         `json:"status"`
+	TriggerKind         string                         `json:"triggerKind"`
+	TriggerPayload      any                            `json:"triggerPayload,omitempty"`
+	CausationId         *string                        `json:"causationId,omitempty"`
+	CorrelationId       *string                        `json:"correlationId,omitempty"`
+	HopCount            int64                          `json:"hopCount"`
+	TaintedFromExternal bool                           `json:"taintedFromExternal"`
+	Usage               BotsGetRunDetailOutputRunUsage `json:"usage"`
+	StartedAt           float64                        `json:"startedAt"`
+	FinishedAt          *float64                       `json:"finishedAt,omitempty"`
+	Error               *string                        `json:"error,omitempty"`
+	Extra               map[string]json.RawMessage     `json:"-"`
+}
+
+func (x *BotsGetRunDetailOutputRun) UnmarshalJSON(data []byte) error {
+	if bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		return nil
+	}
+	type plain BotsGetRunDetailOutputRun
+	var p plain
+	if err := json.Unmarshal(data, &p); err != nil {
+		return err
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err == nil {
+		for k := range raw {
+			switch k {
+			case "workflowId", "workflowName", "id", "botId", "status", "triggerKind", "triggerPayload", "causationId", "correlationId", "hopCount", "taintedFromExternal", "usage", "startedAt", "finishedAt", "error":
+				delete(raw, k)
+			}
+		}
+		if len(raw) > 0 {
+			p.Extra = raw
+		}
+	}
+	*x = BotsGetRunDetailOutputRun(p)
+	return nil
+}
+
+func (x BotsGetRunDetailOutputRun) MarshalJSON() ([]byte, error) {
+	type plain BotsGetRunDetailOutputRun
+	b, err := json.Marshal(plain(x))
+	if err != nil || len(x.Extra) == 0 {
+		return b, err
+	}
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(b, &m); err != nil {
+		return nil, err
+	}
+	if m == nil {
+		m = make(map[string]json.RawMessage, len(x.Extra))
+	}
+	for k, v := range x.Extra {
+		if _, exists := m[k]; !exists {
+			m[k] = v
+		}
+	}
+	return json.Marshal(m)
+}
+
+type BotsGetRunDetailOutputCheckpointsItem struct {
+	RunId         string                     `json:"runId"`
+	NodeId        string                     `json:"nodeId"`
+	Attempt       int64                      `json:"attempt"`
+	Status        string                     `json:"status"`
+	Input         any                        `json:"input,omitempty"`
+	Output        any                        `json:"output,omitempty"`
+	SelectedPorts []string                   `json:"selectedPorts,omitempty"`
+	StartedAt     float64                    `json:"startedAt"`
+	FinishedAt    *float64                   `json:"finishedAt,omitempty"`
+	DurationMs    int64                      `json:"durationMs"`
+	TokensUsed    int64                      `json:"tokensUsed"`
+	Error         *string                    `json:"error,omitempty"`
+	Extra         map[string]json.RawMessage `json:"-"`
+}
+
+func (x *BotsGetRunDetailOutputCheckpointsItem) UnmarshalJSON(data []byte) error {
+	if bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		return nil
+	}
+	type plain BotsGetRunDetailOutputCheckpointsItem
+	var p plain
+	if err := json.Unmarshal(data, &p); err != nil {
+		return err
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err == nil {
+		for k := range raw {
+			switch k {
+			case "runId", "nodeId", "attempt", "status", "input", "output", "selectedPorts", "startedAt", "finishedAt", "durationMs", "tokensUsed", "error":
+				delete(raw, k)
+			}
+		}
+		if len(raw) > 0 {
+			p.Extra = raw
+		}
+	}
+	*x = BotsGetRunDetailOutputCheckpointsItem(p)
+	return nil
+}
+
+func (x BotsGetRunDetailOutputCheckpointsItem) MarshalJSON() ([]byte, error) {
+	type plain BotsGetRunDetailOutputCheckpointsItem
+	b, err := json.Marshal(plain(x))
+	if err != nil || len(x.Extra) == 0 {
+		return b, err
+	}
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(b, &m); err != nil {
+		return nil, err
+	}
+	if m == nil {
+		m = make(map[string]json.RawMessage, len(x.Extra))
+	}
+	for k, v := range x.Extra {
+		if _, exists := m[k]; !exists {
+			m[k] = v
+		}
+	}
+	return json.Marshal(m)
+}
+
+type BotsGetRunDetailOutput struct {
+	Run         BotsGetRunDetailOutputRun               `json:"run"`
+	Checkpoints []BotsGetRunDetailOutputCheckpointsItem `json:"checkpoints"`
+	Extra       map[string]json.RawMessage              `json:"-"`
+}
+
+func (x *BotsGetRunDetailOutput) UnmarshalJSON(data []byte) error {
+	if bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		return nil
+	}
+	type plain BotsGetRunDetailOutput
+	var p plain
+	if err := json.Unmarshal(data, &p); err != nil {
+		return err
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err == nil {
+		for k := range raw {
+			switch k {
+			case "run", "checkpoints":
+				delete(raw, k)
+			}
+		}
+		if len(raw) > 0 {
+			p.Extra = raw
+		}
+	}
+	*x = BotsGetRunDetailOutput(p)
+	return nil
+}
+
+func (x BotsGetRunDetailOutput) MarshalJSON() ([]byte, error) {
+	type plain BotsGetRunDetailOutput
+	b, err := json.Marshal(plain(x))
+	if err != nil || len(x.Extra) == 0 {
+		return b, err
+	}
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(b, &m); err != nil {
+		return nil, err
+	}
+	if m == nil {
+		m = make(map[string]json.RawMessage, len(x.Extra))
+	}
+	for k, v := range x.Extra {
+		if _, exists := m[k]; !exists {
+			m[k] = v
+		}
+	}
+	return json.Marshal(m)
+}
+
+type BotsInstantiateTemplateInput struct {
+	TemplateId   string  `json:"templateId"`
+	NameOverride *string `json:"nameOverride,omitempty"`
+}
+
+type BotsInstantiateTemplateOutputItemWorkflowsItemPlaybookNodesItemPosition struct {
+	X float64 `json:"x"`
+	Y float64 `json:"y"`
+}
+
+type BotsInstantiateTemplateOutputItemWorkflowsItemPlaybookNodesItem struct {
+	Id       string                                                                  `json:"id"`
+	Type     string                                                                  `json:"type"`
+	Label    string                                                                  `json:"label"`
+	Position BotsInstantiateTemplateOutputItemWorkflowsItemPlaybookNodesItemPosition `json:"position"`
+	Config   map[string]any                                                          `json:"config,omitempty"`
+}
+
+type BotsInstantiateTemplateOutputItemWorkflowsItemPlaybookEdgesItem struct {
+	Id           string  `json:"id"`
+	Source       string  `json:"source"`
+	SourceHandle *string `json:"sourceHandle,omitempty"`
+	Target       string  `json:"target"`
+	TargetHandle *string `json:"targetHandle,omitempty"`
+	Label        *string `json:"label,omitempty"`
+}
+
+type BotsInstantiateTemplateOutputItemWorkflowsItemPlaybookViewport struct {
+	X    float64 `json:"x"`
+	Y    float64 `json:"y"`
+	Zoom float64 `json:"zoom"`
+}
+
+type BotsInstantiateTemplateOutputItemWorkflowsItemPlaybook struct {
+	SchemaVersion *int64                                                            `json:"schemaVersion,omitempty"`
+	Nodes         []BotsInstantiateTemplateOutputItemWorkflowsItemPlaybookNodesItem `json:"nodes"`
+	Edges         []BotsInstantiateTemplateOutputItemWorkflowsItemPlaybookEdgesItem `json:"edges"`
+	Viewport      *BotsInstantiateTemplateOutputItemWorkflowsItemPlaybookViewport   `json:"viewport,omitempty"`
+}
+
+type BotsInstantiateTemplateOutputItemWorkflowsItemTriggersItem struct {
+	Id      string         `json:"id"`
+	Kind    string         `json:"kind"`
+	Enabled bool           `json:"enabled"`
+	Config  map[string]any `json:"config,omitempty"`
+}
+
+type BotsInstantiateTemplateOutputItemWorkflowsItemCapabilitiesConnectionsItem struct {
+	ConnectionId string   `json:"connectionId"`
+	Capabilities []string `json:"capabilities"`
+	Resources    []string `json:"resources"`
+}
+
+type BotsInstantiateTemplateOutputItemWorkflowsItemCapabilitiesSafeOutputsItem struct {
+	Action           string `json:"action"`
+	Mode             string `json:"mode"`
+	AllowWhenTainted *bool  `json:"allowWhenTainted,omitempty"`
+}
+
+type BotsInstantiateTemplateOutputItemWorkflowsItemCapabilities struct {
+	ProjectId           *string                                                                     `json:"projectId,omitempty"`
+	AllowedPaths        []string                                                                    `json:"allowedPaths,omitempty"`
+	AllowedTools        []string                                                                    `json:"allowedTools,omitempty"`
+	AllowedCustomAgents []string                                                                    `json:"allowedCustomAgents,omitempty"`
+	Connections         []BotsInstantiateTemplateOutputItemWorkflowsItemCapabilitiesConnectionsItem `json:"connections,omitempty"`
+	SafeOutputs         []BotsInstantiateTemplateOutputItemWorkflowsItemCapabilitiesSafeOutputsItem `json:"safeOutputs,omitempty"`
+}
+
+type BotsInstantiateTemplateOutputItemWorkflowsItem struct {
+	Id           string                                                       `json:"id"`
+	Name         string                                                       `json:"name"`
+	Description  *string                                                      `json:"description,omitempty"`
+	Playbook     BotsInstantiateTemplateOutputItemWorkflowsItemPlaybook       `json:"playbook"`
+	Triggers     []BotsInstantiateTemplateOutputItemWorkflowsItemTriggersItem `json:"triggers"`
+	Capabilities BotsInstantiateTemplateOutputItemWorkflowsItemCapabilities   `json:"capabilities"`
+}
+
+type BotsInstantiateTemplateOutputItemTriggersItem struct {
+	Id      string         `json:"id"`
+	Kind    string         `json:"kind"`
+	Enabled bool           `json:"enabled"`
+	Config  map[string]any `json:"config,omitempty"`
+}
+
+type BotsInstantiateTemplateOutputItemSchedulePolicyCircuitBreaker struct {
+	ConsecutiveFailures int64 `json:"consecutiveFailures"`
+	CooldownMs          int64 `json:"cooldownMs"`
+	PauseOnTrip         bool  `json:"pauseOnTrip"`
+}
+
+type BotsInstantiateTemplateOutputItemSchedulePolicy struct {
+	Mode           string                                                         `json:"mode"`
+	MaxConcurrency *int64                                                         `json:"maxConcurrency,omitempty"`
+	DedupeKeyExpr  *string                                                        `json:"dedupeKeyExpr,omitempty"`
+	BatchWindowMs  *int64                                                         `json:"batchWindowMs,omitempty"`
+	BatchMaxItems  *int64                                                         `json:"batchMaxItems,omitempty"`
+	DebounceMs     *int64                                                         `json:"debounceMs,omitempty"`
+	MaxRetries     *int64                                                         `json:"maxRetries,omitempty"`
+	CircuitBreaker *BotsInstantiateTemplateOutputItemSchedulePolicyCircuitBreaker `json:"circuitBreaker,omitempty"`
+}
+
+type BotsInstantiateTemplateOutputItemPlaybookNodesItemPosition struct {
+	X float64 `json:"x"`
+	Y float64 `json:"y"`
+}
+
+type BotsInstantiateTemplateOutputItemPlaybookNodesItem struct {
+	Id       string                                                     `json:"id"`
+	Type     string                                                     `json:"type"`
+	Label    string                                                     `json:"label"`
+	Position BotsInstantiateTemplateOutputItemPlaybookNodesItemPosition `json:"position"`
+	Config   map[string]any                                             `json:"config,omitempty"`
+}
+
+type BotsInstantiateTemplateOutputItemPlaybookEdgesItem struct {
+	Id           string  `json:"id"`
+	Source       string  `json:"source"`
+	SourceHandle *string `json:"sourceHandle,omitempty"`
+	Target       string  `json:"target"`
+	TargetHandle *string `json:"targetHandle,omitempty"`
+	Label        *string `json:"label,omitempty"`
+}
+
+type BotsInstantiateTemplateOutputItemPlaybookViewport struct {
+	X    float64 `json:"x"`
+	Y    float64 `json:"y"`
+	Zoom float64 `json:"zoom"`
+}
+
+type BotsInstantiateTemplateOutputItemPlaybook struct {
+	SchemaVersion *int64                                               `json:"schemaVersion,omitempty"`
+	Nodes         []BotsInstantiateTemplateOutputItemPlaybookNodesItem `json:"nodes"`
+	Edges         []BotsInstantiateTemplateOutputItemPlaybookEdgesItem `json:"edges"`
+	Viewport      *BotsInstantiateTemplateOutputItemPlaybookViewport   `json:"viewport,omitempty"`
+}
+
+type BotsInstantiateTemplateOutputItemCapabilitiesConnectionsItem struct {
+	ConnectionId string   `json:"connectionId"`
+	Capabilities []string `json:"capabilities"`
+	Resources    []string `json:"resources"`
+}
+
+type BotsInstantiateTemplateOutputItemCapabilitiesSafeOutputsItem struct {
+	Action           string `json:"action"`
+	Mode             string `json:"mode"`
+	AllowWhenTainted *bool  `json:"allowWhenTainted,omitempty"`
+}
+
+type BotsInstantiateTemplateOutputItemCapabilities struct {
+	ProjectId           *string                                                        `json:"projectId,omitempty"`
+	AllowedPaths        []string                                                       `json:"allowedPaths,omitempty"`
+	AllowedTools        []string                                                       `json:"allowedTools,omitempty"`
+	AllowedCustomAgents []string                                                       `json:"allowedCustomAgents,omitempty"`
+	Connections         []BotsInstantiateTemplateOutputItemCapabilitiesConnectionsItem `json:"connections,omitempty"`
+	SafeOutputs         []BotsInstantiateTemplateOutputItemCapabilitiesSafeOutputsItem `json:"safeOutputs,omitempty"`
+}
+
+type BotsInstantiateTemplateOutputItemBudget struct {
+	MaxStepsPerRun    *int64   `json:"maxStepsPerRun,omitempty"`
+	MaxLoopIterations *int64   `json:"maxLoopIterations,omitempty"`
+	MaxHops           *int64   `json:"maxHops,omitempty"`
+	MaxTokensPerRun   *int64   `json:"maxTokensPerRun,omitempty"`
+	DailyTokenLimit   *int64   `json:"dailyTokenLimit,omitempty"`
+	DailyCostUsdLimit *float64 `json:"dailyCostUsdLimit,omitempty"`
+	StepTimeoutMs     *int64   `json:"stepTimeoutMs,omitempty"`
+}
+
+type BotsInstantiateTemplateOutputItem struct {
+	Workflows      []BotsInstantiateTemplateOutputItemWorkflowsItem `json:"workflows,omitempty"`
+	Id             *string                                          `json:"id,omitempty"`
+	Name           string                                           `json:"name"`
+	Description    *string                                          `json:"description,omitempty"`
+	Icon           *string                                          `json:"icon,omitempty"`
+	Enabled        bool                                             `json:"enabled"`
+	Source         *string                                          `json:"source,omitempty"`
+	Version        *int64                                           `json:"version,omitempty"`
+	Triggers       []BotsInstantiateTemplateOutputItemTriggersItem  `json:"triggers"`
+	SchedulePolicy BotsInstantiateTemplateOutputItemSchedulePolicy  `json:"schedulePolicy"`
+	Playbook       BotsInstantiateTemplateOutputItemPlaybook        `json:"playbook"`
+	LedgerSchema   any                                              `json:"ledgerSchema,omitempty"`
+	Capabilities   BotsInstantiateTemplateOutputItemCapabilities    `json:"capabilities"`
+	Budget         BotsInstantiateTemplateOutputItemBudget          `json:"budget"`
+	CreatedAt      *float64                                         `json:"createdAt,omitempty"`
+	UpdatedAt      *float64                                         `json:"updatedAt,omitempty"`
+	Extra          map[string]json.RawMessage                       `json:"-"`
+}
+
+func (x *BotsInstantiateTemplateOutputItem) UnmarshalJSON(data []byte) error {
+	if bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		return nil
+	}
+	type plain BotsInstantiateTemplateOutputItem
+	var p plain
+	if err := json.Unmarshal(data, &p); err != nil {
+		return err
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err == nil {
+		for k := range raw {
+			switch k {
+			case "workflows", "id", "name", "description", "icon", "enabled", "source", "version", "triggers", "schedulePolicy", "playbook", "ledgerSchema", "capabilities", "budget", "createdAt", "updatedAt":
+				delete(raw, k)
+			}
+		}
+		if len(raw) > 0 {
+			p.Extra = raw
+		}
+	}
+	*x = BotsInstantiateTemplateOutputItem(p)
+	return nil
+}
+
+func (x BotsInstantiateTemplateOutputItem) MarshalJSON() ([]byte, error) {
+	type plain BotsInstantiateTemplateOutputItem
+	b, err := json.Marshal(plain(x))
+	if err != nil || len(x.Extra) == 0 {
+		return b, err
+	}
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(b, &m); err != nil {
+		return nil, err
+	}
+	if m == nil {
+		m = make(map[string]json.RawMessage, len(x.Extra))
+	}
+	for k, v := range x.Extra {
+		if _, exists := m[k]; !exists {
+			m[k] = v
+		}
+	}
+	return json.Marshal(m)
+}
+
+type BotsListOutputItemWorkflowsItemPlaybookNodesItemPosition struct {
+	X float64 `json:"x"`
+	Y float64 `json:"y"`
+}
+
+type BotsListOutputItemWorkflowsItemPlaybookNodesItem struct {
+	Id       string                                                   `json:"id"`
+	Type     string                                                   `json:"type"`
+	Label    string                                                   `json:"label"`
+	Position BotsListOutputItemWorkflowsItemPlaybookNodesItemPosition `json:"position"`
+	Config   map[string]any                                           `json:"config,omitempty"`
+}
+
+type BotsListOutputItemWorkflowsItemPlaybookEdgesItem struct {
+	Id           string  `json:"id"`
+	Source       string  `json:"source"`
+	SourceHandle *string `json:"sourceHandle,omitempty"`
+	Target       string  `json:"target"`
+	TargetHandle *string `json:"targetHandle,omitempty"`
+	Label        *string `json:"label,omitempty"`
+}
+
+type BotsListOutputItemWorkflowsItemPlaybookViewport struct {
+	X    float64 `json:"x"`
+	Y    float64 `json:"y"`
+	Zoom float64 `json:"zoom"`
+}
+
+type BotsListOutputItemWorkflowsItemPlaybook struct {
+	SchemaVersion *int64                                             `json:"schemaVersion,omitempty"`
+	Nodes         []BotsListOutputItemWorkflowsItemPlaybookNodesItem `json:"nodes"`
+	Edges         []BotsListOutputItemWorkflowsItemPlaybookEdgesItem `json:"edges"`
+	Viewport      *BotsListOutputItemWorkflowsItemPlaybookViewport   `json:"viewport,omitempty"`
+}
+
+type BotsListOutputItemWorkflowsItemTriggersItem struct {
+	Id      string         `json:"id"`
+	Kind    string         `json:"kind"`
+	Enabled bool           `json:"enabled"`
+	Config  map[string]any `json:"config,omitempty"`
+}
+
+type BotsListOutputItemWorkflowsItemCapabilitiesConnectionsItem struct {
+	ConnectionId string   `json:"connectionId"`
+	Capabilities []string `json:"capabilities"`
+	Resources    []string `json:"resources"`
+}
+
+type BotsListOutputItemWorkflowsItemCapabilitiesSafeOutputsItem struct {
+	Action           string `json:"action"`
+	Mode             string `json:"mode"`
+	AllowWhenTainted *bool  `json:"allowWhenTainted,omitempty"`
+}
+
+type BotsListOutputItemWorkflowsItemCapabilities struct {
+	ProjectId           *string                                                      `json:"projectId,omitempty"`
+	AllowedPaths        []string                                                     `json:"allowedPaths,omitempty"`
+	AllowedTools        []string                                                     `json:"allowedTools,omitempty"`
+	AllowedCustomAgents []string                                                     `json:"allowedCustomAgents,omitempty"`
+	Connections         []BotsListOutputItemWorkflowsItemCapabilitiesConnectionsItem `json:"connections,omitempty"`
+	SafeOutputs         []BotsListOutputItemWorkflowsItemCapabilitiesSafeOutputsItem `json:"safeOutputs,omitempty"`
+}
+
+type BotsListOutputItemWorkflowsItem struct {
+	Id           string                                        `json:"id"`
+	Name         string                                        `json:"name"`
+	Description  *string                                       `json:"description,omitempty"`
+	Playbook     BotsListOutputItemWorkflowsItemPlaybook       `json:"playbook"`
+	Triggers     []BotsListOutputItemWorkflowsItemTriggersItem `json:"triggers"`
+	Capabilities BotsListOutputItemWorkflowsItemCapabilities   `json:"capabilities"`
+}
+
+type BotsListOutputItemTriggersItem struct {
+	Id      string         `json:"id"`
+	Kind    string         `json:"kind"`
+	Enabled bool           `json:"enabled"`
+	Config  map[string]any `json:"config,omitempty"`
+}
+
+type BotsListOutputItemSchedulePolicyCircuitBreaker struct {
+	ConsecutiveFailures int64 `json:"consecutiveFailures"`
+	CooldownMs          int64 `json:"cooldownMs"`
+	PauseOnTrip         bool  `json:"pauseOnTrip"`
+}
+
+type BotsListOutputItemSchedulePolicy struct {
+	Mode           string                                          `json:"mode"`
+	MaxConcurrency *int64                                          `json:"maxConcurrency,omitempty"`
+	DedupeKeyExpr  *string                                         `json:"dedupeKeyExpr,omitempty"`
+	BatchWindowMs  *int64                                          `json:"batchWindowMs,omitempty"`
+	BatchMaxItems  *int64                                          `json:"batchMaxItems,omitempty"`
+	DebounceMs     *int64                                          `json:"debounceMs,omitempty"`
+	MaxRetries     *int64                                          `json:"maxRetries,omitempty"`
+	CircuitBreaker *BotsListOutputItemSchedulePolicyCircuitBreaker `json:"circuitBreaker,omitempty"`
+}
+
+type BotsListOutputItemPlaybookNodesItemPosition struct {
+	X float64 `json:"x"`
+	Y float64 `json:"y"`
+}
+
+type BotsListOutputItemPlaybookNodesItem struct {
+	Id       string                                      `json:"id"`
+	Type     string                                      `json:"type"`
+	Label    string                                      `json:"label"`
+	Position BotsListOutputItemPlaybookNodesItemPosition `json:"position"`
+	Config   map[string]any                              `json:"config,omitempty"`
+}
+
+type BotsListOutputItemPlaybookEdgesItem struct {
+	Id           string  `json:"id"`
+	Source       string  `json:"source"`
+	SourceHandle *string `json:"sourceHandle,omitempty"`
+	Target       string  `json:"target"`
+	TargetHandle *string `json:"targetHandle,omitempty"`
+	Label        *string `json:"label,omitempty"`
+}
+
+type BotsListOutputItemPlaybookViewport struct {
+	X    float64 `json:"x"`
+	Y    float64 `json:"y"`
+	Zoom float64 `json:"zoom"`
+}
+
+type BotsListOutputItemPlaybook struct {
+	SchemaVersion *int64                                `json:"schemaVersion,omitempty"`
+	Nodes         []BotsListOutputItemPlaybookNodesItem `json:"nodes"`
+	Edges         []BotsListOutputItemPlaybookEdgesItem `json:"edges"`
+	Viewport      *BotsListOutputItemPlaybookViewport   `json:"viewport,omitempty"`
+}
+
+type BotsListOutputItemCapabilitiesConnectionsItem struct {
+	ConnectionId string   `json:"connectionId"`
+	Capabilities []string `json:"capabilities"`
+	Resources    []string `json:"resources"`
+}
+
+type BotsListOutputItemCapabilitiesSafeOutputsItem struct {
+	Action           string `json:"action"`
+	Mode             string `json:"mode"`
+	AllowWhenTainted *bool  `json:"allowWhenTainted,omitempty"`
+}
+
+type BotsListOutputItemCapabilities struct {
+	ProjectId           *string                                         `json:"projectId,omitempty"`
+	AllowedPaths        []string                                        `json:"allowedPaths,omitempty"`
+	AllowedTools        []string                                        `json:"allowedTools,omitempty"`
+	AllowedCustomAgents []string                                        `json:"allowedCustomAgents,omitempty"`
+	Connections         []BotsListOutputItemCapabilitiesConnectionsItem `json:"connections,omitempty"`
+	SafeOutputs         []BotsListOutputItemCapabilitiesSafeOutputsItem `json:"safeOutputs,omitempty"`
+}
+
+type BotsListOutputItemBudget struct {
+	MaxStepsPerRun    *int64   `json:"maxStepsPerRun,omitempty"`
+	MaxLoopIterations *int64   `json:"maxLoopIterations,omitempty"`
+	MaxHops           *int64   `json:"maxHops,omitempty"`
+	MaxTokensPerRun   *int64   `json:"maxTokensPerRun,omitempty"`
+	DailyTokenLimit   *int64   `json:"dailyTokenLimit,omitempty"`
+	DailyCostUsdLimit *float64 `json:"dailyCostUsdLimit,omitempty"`
+	StepTimeoutMs     *int64   `json:"stepTimeoutMs,omitempty"`
+}
+
+type BotsListOutputItem struct {
+	Workflows      []BotsListOutputItemWorkflowsItem `json:"workflows,omitempty"`
+	Id             *string                           `json:"id,omitempty"`
+	Name           string                            `json:"name"`
+	Description    *string                           `json:"description,omitempty"`
+	Icon           *string                           `json:"icon,omitempty"`
+	Enabled        bool                              `json:"enabled"`
+	Source         *string                           `json:"source,omitempty"`
+	Version        *int64                            `json:"version,omitempty"`
+	Triggers       []BotsListOutputItemTriggersItem  `json:"triggers"`
+	SchedulePolicy BotsListOutputItemSchedulePolicy  `json:"schedulePolicy"`
+	Playbook       BotsListOutputItemPlaybook        `json:"playbook"`
+	LedgerSchema   any                               `json:"ledgerSchema,omitempty"`
+	Capabilities   BotsListOutputItemCapabilities    `json:"capabilities"`
+	Budget         BotsListOutputItemBudget          `json:"budget"`
+	CreatedAt      *float64                          `json:"createdAt,omitempty"`
+	UpdatedAt      *float64                          `json:"updatedAt,omitempty"`
+	Extra          map[string]json.RawMessage        `json:"-"`
+}
+
+func (x *BotsListOutputItem) UnmarshalJSON(data []byte) error {
+	if bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		return nil
+	}
+	type plain BotsListOutputItem
+	var p plain
+	if err := json.Unmarshal(data, &p); err != nil {
+		return err
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err == nil {
+		for k := range raw {
+			switch k {
+			case "workflows", "id", "name", "description", "icon", "enabled", "source", "version", "triggers", "schedulePolicy", "playbook", "ledgerSchema", "capabilities", "budget", "createdAt", "updatedAt":
+				delete(raw, k)
+			}
+		}
+		if len(raw) > 0 {
+			p.Extra = raw
+		}
+	}
+	*x = BotsListOutputItem(p)
+	return nil
+}
+
+func (x BotsListOutputItem) MarshalJSON() ([]byte, error) {
+	type plain BotsListOutputItem
+	b, err := json.Marshal(plain(x))
+	if err != nil || len(x.Extra) == 0 {
+		return b, err
+	}
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(b, &m); err != nil {
+		return nil, err
+	}
+	if m == nil {
+		m = make(map[string]json.RawMessage, len(x.Extra))
+	}
+	for k, v := range x.Extra {
+		if _, exists := m[k]; !exists {
+			m[k] = v
+		}
+	}
+	return json.Marshal(m)
+}
+
+type BotsListDlqInput struct {
+	BotId  *string `json:"botId,omitempty"`
+	Status *string `json:"status,omitempty"`
+}
+
+type BotsListDlqOutputItemCheckpointsItem struct {
+	RunId         string                     `json:"runId"`
+	NodeId        string                     `json:"nodeId"`
+	Attempt       int64                      `json:"attempt"`
+	Status        string                     `json:"status"`
+	Input         any                        `json:"input,omitempty"`
+	Output        any                        `json:"output,omitempty"`
+	SelectedPorts []string                   `json:"selectedPorts,omitempty"`
+	StartedAt     float64                    `json:"startedAt"`
+	FinishedAt    *float64                   `json:"finishedAt,omitempty"`
+	DurationMs    int64                      `json:"durationMs"`
+	TokensUsed    int64                      `json:"tokensUsed"`
+	Error         *string                    `json:"error,omitempty"`
+	Extra         map[string]json.RawMessage `json:"-"`
+}
+
+func (x *BotsListDlqOutputItemCheckpointsItem) UnmarshalJSON(data []byte) error {
+	if bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		return nil
+	}
+	type plain BotsListDlqOutputItemCheckpointsItem
+	var p plain
+	if err := json.Unmarshal(data, &p); err != nil {
+		return err
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err == nil {
+		for k := range raw {
+			switch k {
+			case "runId", "nodeId", "attempt", "status", "input", "output", "selectedPorts", "startedAt", "finishedAt", "durationMs", "tokensUsed", "error":
+				delete(raw, k)
+			}
+		}
+		if len(raw) > 0 {
+			p.Extra = raw
+		}
+	}
+	*x = BotsListDlqOutputItemCheckpointsItem(p)
+	return nil
+}
+
+func (x BotsListDlqOutputItemCheckpointsItem) MarshalJSON() ([]byte, error) {
+	type plain BotsListDlqOutputItemCheckpointsItem
+	b, err := json.Marshal(plain(x))
+	if err != nil || len(x.Extra) == 0 {
+		return b, err
+	}
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(b, &m); err != nil {
+		return nil, err
+	}
+	if m == nil {
+		m = make(map[string]json.RawMessage, len(x.Extra))
+	}
+	for k, v := range x.Extra {
+		if _, exists := m[k]; !exists {
+			m[k] = v
+		}
+	}
+	return json.Marshal(m)
+}
+
+type BotsListDlqOutputItemLedgerSnapshotItem struct {
+	BotId     string                     `json:"botId"`
+	EntityKey string                     `json:"entityKey"`
+	Status    string                     `json:"status"`
+	Title     string                     `json:"title"`
+	Data      map[string]any             `json:"data,omitempty"`
+	Tags      []string                   `json:"tags,omitempty"`
+	LastRunId *string                    `json:"lastRunId,omitempty"`
+	Version   *int64                     `json:"version,omitempty"`
+	CreatedAt *float64                   `json:"createdAt,omitempty"`
+	UpdatedAt *float64                   `json:"updatedAt,omitempty"`
+	Extra     map[string]json.RawMessage `json:"-"`
+}
+
+func (x *BotsListDlqOutputItemLedgerSnapshotItem) UnmarshalJSON(data []byte) error {
+	if bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		return nil
+	}
+	type plain BotsListDlqOutputItemLedgerSnapshotItem
+	var p plain
+	if err := json.Unmarshal(data, &p); err != nil {
+		return err
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err == nil {
+		for k := range raw {
+			switch k {
+			case "botId", "entityKey", "status", "title", "data", "tags", "lastRunId", "version", "createdAt", "updatedAt":
+				delete(raw, k)
+			}
+		}
+		if len(raw) > 0 {
+			p.Extra = raw
+		}
+	}
+	*x = BotsListDlqOutputItemLedgerSnapshotItem(p)
+	return nil
+}
+
+func (x BotsListDlqOutputItemLedgerSnapshotItem) MarshalJSON() ([]byte, error) {
+	type plain BotsListDlqOutputItemLedgerSnapshotItem
+	b, err := json.Marshal(plain(x))
+	if err != nil || len(x.Extra) == 0 {
+		return b, err
+	}
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(b, &m); err != nil {
+		return nil, err
+	}
+	if m == nil {
+		m = make(map[string]json.RawMessage, len(x.Extra))
+	}
+	for k, v := range x.Extra {
+		if _, exists := m[k]; !exists {
+			m[k] = v
+		}
+	}
+	return json.Marshal(m)
+}
+
+type BotsListDlqOutputItem struct {
+	Id                  string                                    `json:"id"`
+	BotId               string                                    `json:"botId"`
+	RunId               string                                    `json:"runId"`
+	FailedNodeId        *string                                   `json:"failedNodeId,omitempty"`
+	ErrorCode           *string                                   `json:"errorCode,omitempty"`
+	ErrorMessage        string                                    `json:"errorMessage"`
+	TriggerKind         *string                                   `json:"triggerKind,omitempty"`
+	TaintedFromExternal *bool                                     `json:"taintedFromExternal,omitempty"`
+	CausationId         *string                                   `json:"causationId,omitempty"`
+	CorrelationId       *string                                   `json:"correlationId,omitempty"`
+	HopCount            *int64                                    `json:"hopCount,omitempty"`
+	TriggerPayload      any                                       `json:"triggerPayload,omitempty"`
+	Checkpoints         []BotsListDlqOutputItemCheckpointsItem    `json:"checkpoints,omitempty"`
+	LedgerSnapshot      []BotsListDlqOutputItemLedgerSnapshotItem `json:"ledgerSnapshot,omitempty"`
+	RetryCount          int64                                     `json:"retryCount"`
+	Status              string                                    `json:"status"`
+	CreatedAt           float64                                   `json:"createdAt"`
+	Extra               map[string]json.RawMessage                `json:"-"`
+}
+
+func (x *BotsListDlqOutputItem) UnmarshalJSON(data []byte) error {
+	if bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		return nil
+	}
+	type plain BotsListDlqOutputItem
+	var p plain
+	if err := json.Unmarshal(data, &p); err != nil {
+		return err
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err == nil {
+		for k := range raw {
+			switch k {
+			case "id", "botId", "runId", "failedNodeId", "errorCode", "errorMessage", "triggerKind", "taintedFromExternal", "causationId", "correlationId", "hopCount", "triggerPayload", "checkpoints", "ledgerSnapshot", "retryCount", "status", "createdAt":
+				delete(raw, k)
+			}
+		}
+		if len(raw) > 0 {
+			p.Extra = raw
+		}
+	}
+	*x = BotsListDlqOutputItem(p)
+	return nil
+}
+
+func (x BotsListDlqOutputItem) MarshalJSON() ([]byte, error) {
+	type plain BotsListDlqOutputItem
+	b, err := json.Marshal(plain(x))
+	if err != nil || len(x.Extra) == 0 {
+		return b, err
+	}
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(b, &m); err != nil {
+		return nil, err
+	}
+	if m == nil {
+		m = make(map[string]json.RawMessage, len(x.Extra))
+	}
+	for k, v := range x.Extra {
+		if _, exists := m[k]; !exists {
+			m[k] = v
+		}
+	}
+	return json.Marshal(m)
+}
+
+type BotsListInboxInput struct {
+	BotId  *string `json:"botId,omitempty"`
+	Status *string `json:"status,omitempty"`
+}
+
+type BotsListInboxOutputItemProvenance struct {
+	TriggerKind string                     `json:"triggerKind"`
+	CausationId *string                    `json:"causationId,omitempty"`
+	Summary     string                     `json:"summary"`
+	Tainted     bool                       `json:"tainted"`
+	Extra       map[string]json.RawMessage `json:"-"`
+}
+
+func (x *BotsListInboxOutputItemProvenance) UnmarshalJSON(data []byte) error {
+	if bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		return nil
+	}
+	type plain BotsListInboxOutputItemProvenance
+	var p plain
+	if err := json.Unmarshal(data, &p); err != nil {
+		return err
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err == nil {
+		for k := range raw {
+			switch k {
+			case "triggerKind", "causationId", "summary", "tainted":
+				delete(raw, k)
+			}
+		}
+		if len(raw) > 0 {
+			p.Extra = raw
+		}
+	}
+	*x = BotsListInboxOutputItemProvenance(p)
+	return nil
+}
+
+func (x BotsListInboxOutputItemProvenance) MarshalJSON() ([]byte, error) {
+	type plain BotsListInboxOutputItemProvenance
+	b, err := json.Marshal(plain(x))
+	if err != nil || len(x.Extra) == 0 {
+		return b, err
+	}
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(b, &m); err != nil {
+		return nil, err
+	}
+	if m == nil {
+		m = make(map[string]json.RawMessage, len(x.Extra))
+	}
+	for k, v := range x.Extra {
+		if _, exists := m[k]; !exists {
+			m[k] = v
+		}
+	}
+	return json.Marshal(m)
+}
+
+type BotsListInboxOutputItemResolution struct {
+	Action   string         `json:"action"`
+	Feedback *string        `json:"feedback,omitempty"`
+	Payload  map[string]any `json:"payload,omitempty"`
+}
+
+type BotsListInboxOutputItem struct {
+	Id             string                             `json:"id"`
+	BotId          string                             `json:"botId"`
+	RunId          string                             `json:"runId"`
+	NodeId         string                             `json:"nodeId"`
+	Title          string                             `json:"title"`
+	TargetAction   *string                            `json:"targetAction,omitempty"`
+	Status         string                             `json:"status"`
+	Provenance     BotsListInboxOutputItemProvenance  `json:"provenance"`
+	ImpactDiff     map[string]any                     `json:"impactDiff,omitempty"`
+	AllowedActions []string                           `json:"allowedActions"`
+	Resolution     *BotsListInboxOutputItemResolution `json:"resolution,omitempty"`
+	CreatedAt      float64                            `json:"createdAt"`
+	ResolvedAt     *float64                           `json:"resolvedAt,omitempty"`
+	Extra          map[string]json.RawMessage         `json:"-"`
+}
+
+func (x *BotsListInboxOutputItem) UnmarshalJSON(data []byte) error {
+	if bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		return nil
+	}
+	type plain BotsListInboxOutputItem
+	var p plain
+	if err := json.Unmarshal(data, &p); err != nil {
+		return err
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err == nil {
+		for k := range raw {
+			switch k {
+			case "id", "botId", "runId", "nodeId", "title", "targetAction", "status", "provenance", "impactDiff", "allowedActions", "resolution", "createdAt", "resolvedAt":
+				delete(raw, k)
+			}
+		}
+		if len(raw) > 0 {
+			p.Extra = raw
+		}
+	}
+	*x = BotsListInboxOutputItem(p)
+	return nil
+}
+
+func (x BotsListInboxOutputItem) MarshalJSON() ([]byte, error) {
+	type plain BotsListInboxOutputItem
+	b, err := json.Marshal(plain(x))
+	if err != nil || len(x.Extra) == 0 {
+		return b, err
+	}
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(b, &m); err != nil {
+		return nil, err
+	}
+	if m == nil {
+		m = make(map[string]json.RawMessage, len(x.Extra))
+	}
+	for k, v := range x.Extra {
+		if _, exists := m[k]; !exists {
+			m[k] = v
+		}
+	}
+	return json.Marshal(m)
+}
+
+type BotsListLedgerInput struct {
+	BotId  string  `json:"botId"`
+	Status *string `json:"status,omitempty"`
+	Tag    *string `json:"tag,omitempty"`
+	Limit  *int64  `json:"limit,omitempty"`
+}
+
+type BotsListLedgerOutputItem struct {
+	BotId     string                     `json:"botId"`
+	EntityKey string                     `json:"entityKey"`
+	Status    string                     `json:"status"`
+	Title     string                     `json:"title"`
+	Data      map[string]any             `json:"data,omitempty"`
+	Tags      []string                   `json:"tags,omitempty"`
+	LastRunId *string                    `json:"lastRunId,omitempty"`
+	Version   *int64                     `json:"version,omitempty"`
+	CreatedAt *float64                   `json:"createdAt,omitempty"`
+	UpdatedAt *float64                   `json:"updatedAt,omitempty"`
+	Extra     map[string]json.RawMessage `json:"-"`
+}
+
+func (x *BotsListLedgerOutputItem) UnmarshalJSON(data []byte) error {
+	if bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		return nil
+	}
+	type plain BotsListLedgerOutputItem
+	var p plain
+	if err := json.Unmarshal(data, &p); err != nil {
+		return err
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err == nil {
+		for k := range raw {
+			switch k {
+			case "botId", "entityKey", "status", "title", "data", "tags", "lastRunId", "version", "createdAt", "updatedAt":
+				delete(raw, k)
+			}
+		}
+		if len(raw) > 0 {
+			p.Extra = raw
+		}
+	}
+	*x = BotsListLedgerOutputItem(p)
+	return nil
+}
+
+func (x BotsListLedgerOutputItem) MarshalJSON() ([]byte, error) {
+	type plain BotsListLedgerOutputItem
+	b, err := json.Marshal(plain(x))
+	if err != nil || len(x.Extra) == 0 {
+		return b, err
+	}
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(b, &m); err != nil {
+		return nil, err
+	}
+	if m == nil {
+		m = make(map[string]json.RawMessage, len(x.Extra))
+	}
+	for k, v := range x.Extra {
+		if _, exists := m[k]; !exists {
+			m[k] = v
+		}
+	}
+	return json.Marshal(m)
+}
+
+type BotsListRunsInput struct {
+	BotId *string `json:"botId,omitempty"`
+	Limit *int64  `json:"limit,omitempty"`
+}
+
+type BotsListRunsOutputItemUsage struct {
+	InputTokens  int64                      `json:"inputTokens"`
+	OutputTokens int64                      `json:"outputTokens"`
+	TotalTokens  int64                      `json:"totalTokens"`
+	CostUsd      float64                    `json:"costUsd"`
+	Extra        map[string]json.RawMessage `json:"-"`
+}
+
+func (x *BotsListRunsOutputItemUsage) UnmarshalJSON(data []byte) error {
+	if bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		return nil
+	}
+	type plain BotsListRunsOutputItemUsage
+	var p plain
+	if err := json.Unmarshal(data, &p); err != nil {
+		return err
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err == nil {
+		for k := range raw {
+			switch k {
+			case "inputTokens", "outputTokens", "totalTokens", "costUsd":
+				delete(raw, k)
+			}
+		}
+		if len(raw) > 0 {
+			p.Extra = raw
+		}
+	}
+	*x = BotsListRunsOutputItemUsage(p)
+	return nil
+}
+
+func (x BotsListRunsOutputItemUsage) MarshalJSON() ([]byte, error) {
+	type plain BotsListRunsOutputItemUsage
+	b, err := json.Marshal(plain(x))
+	if err != nil || len(x.Extra) == 0 {
+		return b, err
+	}
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(b, &m); err != nil {
+		return nil, err
+	}
+	if m == nil {
+		m = make(map[string]json.RawMessage, len(x.Extra))
+	}
+	for k, v := range x.Extra {
+		if _, exists := m[k]; !exists {
+			m[k] = v
+		}
+	}
+	return json.Marshal(m)
+}
+
+type BotsListRunsOutputItem struct {
+	WorkflowId          *string                     `json:"workflowId,omitempty"`
+	WorkflowName        *string                     `json:"workflowName,omitempty"`
+	Id                  string                      `json:"id"`
+	BotId               string                      `json:"botId"`
+	Status              string                      `json:"status"`
+	TriggerKind         string                      `json:"triggerKind"`
+	TriggerPayload      any                         `json:"triggerPayload,omitempty"`
+	CausationId         *string                     `json:"causationId,omitempty"`
+	CorrelationId       *string                     `json:"correlationId,omitempty"`
+	HopCount            int64                       `json:"hopCount"`
+	TaintedFromExternal bool                        `json:"taintedFromExternal"`
+	Usage               BotsListRunsOutputItemUsage `json:"usage"`
+	StartedAt           float64                     `json:"startedAt"`
+	FinishedAt          *float64                    `json:"finishedAt,omitempty"`
+	Error               *string                     `json:"error,omitempty"`
+	Extra               map[string]json.RawMessage  `json:"-"`
+}
+
+func (x *BotsListRunsOutputItem) UnmarshalJSON(data []byte) error {
+	if bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		return nil
+	}
+	type plain BotsListRunsOutputItem
+	var p plain
+	if err := json.Unmarshal(data, &p); err != nil {
+		return err
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err == nil {
+		for k := range raw {
+			switch k {
+			case "workflowId", "workflowName", "id", "botId", "status", "triggerKind", "triggerPayload", "causationId", "correlationId", "hopCount", "taintedFromExternal", "usage", "startedAt", "finishedAt", "error":
+				delete(raw, k)
+			}
+		}
+		if len(raw) > 0 {
+			p.Extra = raw
+		}
+	}
+	*x = BotsListRunsOutputItem(p)
+	return nil
+}
+
+func (x BotsListRunsOutputItem) MarshalJSON() ([]byte, error) {
+	type plain BotsListRunsOutputItem
+	b, err := json.Marshal(plain(x))
+	if err != nil || len(x.Extra) == 0 {
+		return b, err
+	}
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(b, &m); err != nil {
+		return nil, err
+	}
+	if m == nil {
+		m = make(map[string]json.RawMessage, len(x.Extra))
+	}
+	for k, v := range x.Extra {
+		if _, exists := m[k]; !exists {
+			m[k] = v
+		}
+	}
+	return json.Marshal(m)
+}
+
+type BotsListTemplatesOutputItemBotsItemWorkflowsItemPlaybookNodesItemPosition struct {
+	X float64 `json:"x"`
+	Y float64 `json:"y"`
+}
+
+type BotsListTemplatesOutputItemBotsItemWorkflowsItemPlaybookNodesItem struct {
+	Id       string                                                                    `json:"id"`
+	Type     string                                                                    `json:"type"`
+	Label    string                                                                    `json:"label"`
+	Position BotsListTemplatesOutputItemBotsItemWorkflowsItemPlaybookNodesItemPosition `json:"position"`
+	Config   map[string]any                                                            `json:"config,omitempty"`
+}
+
+type BotsListTemplatesOutputItemBotsItemWorkflowsItemPlaybookEdgesItem struct {
+	Id           string  `json:"id"`
+	Source       string  `json:"source"`
+	SourceHandle *string `json:"sourceHandle,omitempty"`
+	Target       string  `json:"target"`
+	TargetHandle *string `json:"targetHandle,omitempty"`
+	Label        *string `json:"label,omitempty"`
+}
+
+type BotsListTemplatesOutputItemBotsItemWorkflowsItemPlaybookViewport struct {
+	X    float64 `json:"x"`
+	Y    float64 `json:"y"`
+	Zoom float64 `json:"zoom"`
+}
+
+type BotsListTemplatesOutputItemBotsItemWorkflowsItemPlaybook struct {
+	SchemaVersion *int64                                                              `json:"schemaVersion,omitempty"`
+	Nodes         []BotsListTemplatesOutputItemBotsItemWorkflowsItemPlaybookNodesItem `json:"nodes"`
+	Edges         []BotsListTemplatesOutputItemBotsItemWorkflowsItemPlaybookEdgesItem `json:"edges"`
+	Viewport      *BotsListTemplatesOutputItemBotsItemWorkflowsItemPlaybookViewport   `json:"viewport,omitempty"`
+}
+
+type BotsListTemplatesOutputItemBotsItemWorkflowsItemTriggersItem struct {
+	Id      string         `json:"id"`
+	Kind    string         `json:"kind"`
+	Enabled bool           `json:"enabled"`
+	Config  map[string]any `json:"config,omitempty"`
+}
+
+type BotsListTemplatesOutputItemBotsItemWorkflowsItemCapabilitiesConnectionsItem struct {
+	ConnectionId string   `json:"connectionId"`
+	Capabilities []string `json:"capabilities"`
+	Resources    []string `json:"resources"`
+}
+
+type BotsListTemplatesOutputItemBotsItemWorkflowsItemCapabilitiesSafeOutputsItem struct {
+	Action           string `json:"action"`
+	Mode             string `json:"mode"`
+	AllowWhenTainted *bool  `json:"allowWhenTainted,omitempty"`
+}
+
+type BotsListTemplatesOutputItemBotsItemWorkflowsItemCapabilities struct {
+	ProjectId           *string                                                                       `json:"projectId,omitempty"`
+	AllowedPaths        []string                                                                      `json:"allowedPaths,omitempty"`
+	AllowedTools        []string                                                                      `json:"allowedTools,omitempty"`
+	AllowedCustomAgents []string                                                                      `json:"allowedCustomAgents,omitempty"`
+	Connections         []BotsListTemplatesOutputItemBotsItemWorkflowsItemCapabilitiesConnectionsItem `json:"connections,omitempty"`
+	SafeOutputs         []BotsListTemplatesOutputItemBotsItemWorkflowsItemCapabilitiesSafeOutputsItem `json:"safeOutputs,omitempty"`
+}
+
+type BotsListTemplatesOutputItemBotsItemWorkflowsItem struct {
+	Id           string                                                         `json:"id"`
+	Name         string                                                         `json:"name"`
+	Description  *string                                                        `json:"description,omitempty"`
+	Playbook     BotsListTemplatesOutputItemBotsItemWorkflowsItemPlaybook       `json:"playbook"`
+	Triggers     []BotsListTemplatesOutputItemBotsItemWorkflowsItemTriggersItem `json:"triggers"`
+	Capabilities BotsListTemplatesOutputItemBotsItemWorkflowsItemCapabilities   `json:"capabilities"`
+}
+
+type BotsListTemplatesOutputItemBotsItemTriggersItem struct {
+	Id      string         `json:"id"`
+	Kind    string         `json:"kind"`
+	Enabled bool           `json:"enabled"`
+	Config  map[string]any `json:"config,omitempty"`
+}
+
+type BotsListTemplatesOutputItemBotsItemSchedulePolicyCircuitBreaker struct {
+	ConsecutiveFailures int64 `json:"consecutiveFailures"`
+	CooldownMs          int64 `json:"cooldownMs"`
+	PauseOnTrip         bool  `json:"pauseOnTrip"`
+}
+
+type BotsListTemplatesOutputItemBotsItemSchedulePolicy struct {
+	Mode           string                                                           `json:"mode"`
+	MaxConcurrency *int64                                                           `json:"maxConcurrency,omitempty"`
+	DedupeKeyExpr  *string                                                          `json:"dedupeKeyExpr,omitempty"`
+	BatchWindowMs  *int64                                                           `json:"batchWindowMs,omitempty"`
+	BatchMaxItems  *int64                                                           `json:"batchMaxItems,omitempty"`
+	DebounceMs     *int64                                                           `json:"debounceMs,omitempty"`
+	MaxRetries     *int64                                                           `json:"maxRetries,omitempty"`
+	CircuitBreaker *BotsListTemplatesOutputItemBotsItemSchedulePolicyCircuitBreaker `json:"circuitBreaker,omitempty"`
+}
+
+type BotsListTemplatesOutputItemBotsItemPlaybookNodesItemPosition struct {
+	X float64 `json:"x"`
+	Y float64 `json:"y"`
+}
+
+type BotsListTemplatesOutputItemBotsItemPlaybookNodesItem struct {
+	Id       string                                                       `json:"id"`
+	Type     string                                                       `json:"type"`
+	Label    string                                                       `json:"label"`
+	Position BotsListTemplatesOutputItemBotsItemPlaybookNodesItemPosition `json:"position"`
+	Config   map[string]any                                               `json:"config,omitempty"`
+}
+
+type BotsListTemplatesOutputItemBotsItemPlaybookEdgesItem struct {
+	Id           string  `json:"id"`
+	Source       string  `json:"source"`
+	SourceHandle *string `json:"sourceHandle,omitempty"`
+	Target       string  `json:"target"`
+	TargetHandle *string `json:"targetHandle,omitempty"`
+	Label        *string `json:"label,omitempty"`
+}
+
+type BotsListTemplatesOutputItemBotsItemPlaybookViewport struct {
+	X    float64 `json:"x"`
+	Y    float64 `json:"y"`
+	Zoom float64 `json:"zoom"`
+}
+
+type BotsListTemplatesOutputItemBotsItemPlaybook struct {
+	SchemaVersion *int64                                                 `json:"schemaVersion,omitempty"`
+	Nodes         []BotsListTemplatesOutputItemBotsItemPlaybookNodesItem `json:"nodes"`
+	Edges         []BotsListTemplatesOutputItemBotsItemPlaybookEdgesItem `json:"edges"`
+	Viewport      *BotsListTemplatesOutputItemBotsItemPlaybookViewport   `json:"viewport,omitempty"`
+}
+
+type BotsListTemplatesOutputItemBotsItemCapabilitiesConnectionsItem struct {
+	ConnectionId string   `json:"connectionId"`
+	Capabilities []string `json:"capabilities"`
+	Resources    []string `json:"resources"`
+}
+
+type BotsListTemplatesOutputItemBotsItemCapabilitiesSafeOutputsItem struct {
+	Action           string `json:"action"`
+	Mode             string `json:"mode"`
+	AllowWhenTainted *bool  `json:"allowWhenTainted,omitempty"`
+}
+
+type BotsListTemplatesOutputItemBotsItemCapabilities struct {
+	ProjectId           *string                                                          `json:"projectId,omitempty"`
+	AllowedPaths        []string                                                         `json:"allowedPaths,omitempty"`
+	AllowedTools        []string                                                         `json:"allowedTools,omitempty"`
+	AllowedCustomAgents []string                                                         `json:"allowedCustomAgents,omitempty"`
+	Connections         []BotsListTemplatesOutputItemBotsItemCapabilitiesConnectionsItem `json:"connections,omitempty"`
+	SafeOutputs         []BotsListTemplatesOutputItemBotsItemCapabilitiesSafeOutputsItem `json:"safeOutputs,omitempty"`
+}
+
+type BotsListTemplatesOutputItemBotsItemBudget struct {
+	MaxStepsPerRun    *int64   `json:"maxStepsPerRun,omitempty"`
+	MaxLoopIterations *int64   `json:"maxLoopIterations,omitempty"`
+	MaxHops           *int64   `json:"maxHops,omitempty"`
+	MaxTokensPerRun   *int64   `json:"maxTokensPerRun,omitempty"`
+	DailyTokenLimit   *int64   `json:"dailyTokenLimit,omitempty"`
+	DailyCostUsdLimit *float64 `json:"dailyCostUsdLimit,omitempty"`
+	StepTimeoutMs     *int64   `json:"stepTimeoutMs,omitempty"`
+}
+
+type BotsListTemplatesOutputItemBotsItem struct {
+	Workflows      []BotsListTemplatesOutputItemBotsItemWorkflowsItem `json:"workflows,omitempty"`
+	Id             *string                                            `json:"id,omitempty"`
+	Name           string                                             `json:"name"`
+	Description    *string                                            `json:"description,omitempty"`
+	Icon           *string                                            `json:"icon,omitempty"`
+	Enabled        bool                                               `json:"enabled"`
+	Source         *string                                            `json:"source,omitempty"`
+	Version        *int64                                             `json:"version,omitempty"`
+	Triggers       []BotsListTemplatesOutputItemBotsItemTriggersItem  `json:"triggers"`
+	SchedulePolicy BotsListTemplatesOutputItemBotsItemSchedulePolicy  `json:"schedulePolicy"`
+	Playbook       BotsListTemplatesOutputItemBotsItemPlaybook        `json:"playbook"`
+	LedgerSchema   any                                                `json:"ledgerSchema,omitempty"`
+	Capabilities   BotsListTemplatesOutputItemBotsItemCapabilities    `json:"capabilities"`
+	Budget         BotsListTemplatesOutputItemBotsItemBudget          `json:"budget"`
+	CreatedAt      *float64                                           `json:"createdAt,omitempty"`
+	UpdatedAt      *float64                                           `json:"updatedAt,omitempty"`
+	Extra          map[string]json.RawMessage                         `json:"-"`
+}
+
+func (x *BotsListTemplatesOutputItemBotsItem) UnmarshalJSON(data []byte) error {
+	if bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		return nil
+	}
+	type plain BotsListTemplatesOutputItemBotsItem
+	var p plain
+	if err := json.Unmarshal(data, &p); err != nil {
+		return err
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err == nil {
+		for k := range raw {
+			switch k {
+			case "workflows", "id", "name", "description", "icon", "enabled", "source", "version", "triggers", "schedulePolicy", "playbook", "ledgerSchema", "capabilities", "budget", "createdAt", "updatedAt":
+				delete(raw, k)
+			}
+		}
+		if len(raw) > 0 {
+			p.Extra = raw
+		}
+	}
+	*x = BotsListTemplatesOutputItemBotsItem(p)
+	return nil
+}
+
+func (x BotsListTemplatesOutputItemBotsItem) MarshalJSON() ([]byte, error) {
+	type plain BotsListTemplatesOutputItemBotsItem
+	b, err := json.Marshal(plain(x))
+	if err != nil || len(x.Extra) == 0 {
+		return b, err
+	}
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(b, &m); err != nil {
+		return nil, err
+	}
+	if m == nil {
+		m = make(map[string]json.RawMessage, len(x.Extra))
+	}
+	for k, v := range x.Extra {
+		if _, exists := m[k]; !exists {
+			m[k] = v
+		}
+	}
+	return json.Marshal(m)
+}
+
+type BotsListTemplatesOutputItem struct {
+	Id          string                                `json:"id"`
+	Name        string                                `json:"name"`
+	Description string                                `json:"description"`
+	Category    string                                `json:"category"`
+	Source      string                                `json:"source"`
+	PluginId    *string                               `json:"pluginId,omitempty"`
+	Board       any                                   `json:"board,omitempty"`
+	Bots        []BotsListTemplatesOutputItemBotsItem `json:"bots"`
+	Extra       map[string]json.RawMessage            `json:"-"`
+}
+
+func (x *BotsListTemplatesOutputItem) UnmarshalJSON(data []byte) error {
+	if bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		return nil
+	}
+	type plain BotsListTemplatesOutputItem
+	var p plain
+	if err := json.Unmarshal(data, &p); err != nil {
+		return err
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err == nil {
+		for k := range raw {
+			switch k {
+			case "id", "name", "description", "category", "source", "pluginId", "board", "bots":
+				delete(raw, k)
+			}
+		}
+		if len(raw) > 0 {
+			p.Extra = raw
+		}
+	}
+	*x = BotsListTemplatesOutputItem(p)
+	return nil
+}
+
+func (x BotsListTemplatesOutputItem) MarshalJSON() ([]byte, error) {
+	type plain BotsListTemplatesOutputItem
+	b, err := json.Marshal(plain(x))
+	if err != nil || len(x.Extra) == 0 {
+		return b, err
+	}
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(b, &m); err != nil {
+		return nil, err
+	}
+	if m == nil {
+		m = make(map[string]json.RawMessage, len(x.Extra))
+	}
+	for k, v := range x.Extra {
+		if _, exists := m[k]; !exists {
+			m[k] = v
+		}
+	}
+	return json.Marshal(m)
+}
+
+type BotsReplayDlqInput struct {
+	Id              string         `json:"id"`
+	PayloadOverride map[string]any `json:"payloadOverride,omitempty"`
+}
+
+type BotsReplayDlqOutputUsage struct {
+	InputTokens  int64                      `json:"inputTokens"`
+	OutputTokens int64                      `json:"outputTokens"`
+	TotalTokens  int64                      `json:"totalTokens"`
+	CostUsd      float64                    `json:"costUsd"`
+	Extra        map[string]json.RawMessage `json:"-"`
+}
+
+func (x *BotsReplayDlqOutputUsage) UnmarshalJSON(data []byte) error {
+	if bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		return nil
+	}
+	type plain BotsReplayDlqOutputUsage
+	var p plain
+	if err := json.Unmarshal(data, &p); err != nil {
+		return err
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err == nil {
+		for k := range raw {
+			switch k {
+			case "inputTokens", "outputTokens", "totalTokens", "costUsd":
+				delete(raw, k)
+			}
+		}
+		if len(raw) > 0 {
+			p.Extra = raw
+		}
+	}
+	*x = BotsReplayDlqOutputUsage(p)
+	return nil
+}
+
+func (x BotsReplayDlqOutputUsage) MarshalJSON() ([]byte, error) {
+	type plain BotsReplayDlqOutputUsage
+	b, err := json.Marshal(plain(x))
+	if err != nil || len(x.Extra) == 0 {
+		return b, err
+	}
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(b, &m); err != nil {
+		return nil, err
+	}
+	if m == nil {
+		m = make(map[string]json.RawMessage, len(x.Extra))
+	}
+	for k, v := range x.Extra {
+		if _, exists := m[k]; !exists {
+			m[k] = v
+		}
+	}
+	return json.Marshal(m)
+}
+
+type BotsReplayDlqOutput struct {
+	WorkflowId          *string                    `json:"workflowId,omitempty"`
+	WorkflowName        *string                    `json:"workflowName,omitempty"`
+	Id                  string                     `json:"id"`
+	BotId               string                     `json:"botId"`
+	Status              string                     `json:"status"`
+	TriggerKind         string                     `json:"triggerKind"`
+	TriggerPayload      any                        `json:"triggerPayload,omitempty"`
+	CausationId         *string                    `json:"causationId,omitempty"`
+	CorrelationId       *string                    `json:"correlationId,omitempty"`
+	HopCount            int64                      `json:"hopCount"`
+	TaintedFromExternal bool                       `json:"taintedFromExternal"`
+	Usage               BotsReplayDlqOutputUsage   `json:"usage"`
+	StartedAt           float64                    `json:"startedAt"`
+	FinishedAt          *float64                   `json:"finishedAt,omitempty"`
+	Error               *string                    `json:"error,omitempty"`
+	Extra               map[string]json.RawMessage `json:"-"`
+}
+
+func (x *BotsReplayDlqOutput) UnmarshalJSON(data []byte) error {
+	if bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		return nil
+	}
+	type plain BotsReplayDlqOutput
+	var p plain
+	if err := json.Unmarshal(data, &p); err != nil {
+		return err
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err == nil {
+		for k := range raw {
+			switch k {
+			case "workflowId", "workflowName", "id", "botId", "status", "triggerKind", "triggerPayload", "causationId", "correlationId", "hopCount", "taintedFromExternal", "usage", "startedAt", "finishedAt", "error":
+				delete(raw, k)
+			}
+		}
+		if len(raw) > 0 {
+			p.Extra = raw
+		}
+	}
+	*x = BotsReplayDlqOutput(p)
+	return nil
+}
+
+func (x BotsReplayDlqOutput) MarshalJSON() ([]byte, error) {
+	type plain BotsReplayDlqOutput
+	b, err := json.Marshal(plain(x))
+	if err != nil || len(x.Extra) == 0 {
+		return b, err
+	}
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(b, &m); err != nil {
+		return nil, err
+	}
+	if m == nil {
+		m = make(map[string]json.RawMessage, len(x.Extra))
+	}
+	for k, v := range x.Extra {
+		if _, exists := m[k]; !exists {
+			m[k] = v
+		}
+	}
+	return json.Marshal(m)
+}
+
+type BotsReplayFromStepInput struct {
+	RunId  string `json:"runId"`
+	NodeId string `json:"nodeId"`
+}
+
+type BotsReplayFromStepOutputUsage struct {
+	InputTokens  int64                      `json:"inputTokens"`
+	OutputTokens int64                      `json:"outputTokens"`
+	TotalTokens  int64                      `json:"totalTokens"`
+	CostUsd      float64                    `json:"costUsd"`
+	Extra        map[string]json.RawMessage `json:"-"`
+}
+
+func (x *BotsReplayFromStepOutputUsage) UnmarshalJSON(data []byte) error {
+	if bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		return nil
+	}
+	type plain BotsReplayFromStepOutputUsage
+	var p plain
+	if err := json.Unmarshal(data, &p); err != nil {
+		return err
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err == nil {
+		for k := range raw {
+			switch k {
+			case "inputTokens", "outputTokens", "totalTokens", "costUsd":
+				delete(raw, k)
+			}
+		}
+		if len(raw) > 0 {
+			p.Extra = raw
+		}
+	}
+	*x = BotsReplayFromStepOutputUsage(p)
+	return nil
+}
+
+func (x BotsReplayFromStepOutputUsage) MarshalJSON() ([]byte, error) {
+	type plain BotsReplayFromStepOutputUsage
+	b, err := json.Marshal(plain(x))
+	if err != nil || len(x.Extra) == 0 {
+		return b, err
+	}
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(b, &m); err != nil {
+		return nil, err
+	}
+	if m == nil {
+		m = make(map[string]json.RawMessage, len(x.Extra))
+	}
+	for k, v := range x.Extra {
+		if _, exists := m[k]; !exists {
+			m[k] = v
+		}
+	}
+	return json.Marshal(m)
+}
+
+type BotsReplayFromStepOutput struct {
+	WorkflowId          *string                       `json:"workflowId,omitempty"`
+	WorkflowName        *string                       `json:"workflowName,omitempty"`
+	Id                  string                        `json:"id"`
+	BotId               string                        `json:"botId"`
+	Status              string                        `json:"status"`
+	TriggerKind         string                        `json:"triggerKind"`
+	TriggerPayload      any                           `json:"triggerPayload,omitempty"`
+	CausationId         *string                       `json:"causationId,omitempty"`
+	CorrelationId       *string                       `json:"correlationId,omitempty"`
+	HopCount            int64                         `json:"hopCount"`
+	TaintedFromExternal bool                          `json:"taintedFromExternal"`
+	Usage               BotsReplayFromStepOutputUsage `json:"usage"`
+	StartedAt           float64                       `json:"startedAt"`
+	FinishedAt          *float64                      `json:"finishedAt,omitempty"`
+	Error               *string                       `json:"error,omitempty"`
+	Extra               map[string]json.RawMessage    `json:"-"`
+}
+
+func (x *BotsReplayFromStepOutput) UnmarshalJSON(data []byte) error {
+	if bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		return nil
+	}
+	type plain BotsReplayFromStepOutput
+	var p plain
+	if err := json.Unmarshal(data, &p); err != nil {
+		return err
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err == nil {
+		for k := range raw {
+			switch k {
+			case "workflowId", "workflowName", "id", "botId", "status", "triggerKind", "triggerPayload", "causationId", "correlationId", "hopCount", "taintedFromExternal", "usage", "startedAt", "finishedAt", "error":
+				delete(raw, k)
+			}
+		}
+		if len(raw) > 0 {
+			p.Extra = raw
+		}
+	}
+	*x = BotsReplayFromStepOutput(p)
+	return nil
+}
+
+func (x BotsReplayFromStepOutput) MarshalJSON() ([]byte, error) {
+	type plain BotsReplayFromStepOutput
+	b, err := json.Marshal(plain(x))
+	if err != nil || len(x.Extra) == 0 {
+		return b, err
+	}
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(b, &m); err != nil {
+		return nil, err
+	}
+	if m == nil {
+		m = make(map[string]json.RawMessage, len(x.Extra))
+	}
+	for k, v := range x.Extra {
+		if _, exists := m[k]; !exists {
+			m[k] = v
+		}
+	}
+	return json.Marshal(m)
+}
+
+type BotsResolveInboxInputResolution struct {
+	Action   string         `json:"action"`
+	Feedback *string        `json:"feedback,omitempty"`
+	Payload  map[string]any `json:"payload,omitempty"`
+}
+
+type BotsResolveInboxInput struct {
+	Id         string                          `json:"id"`
+	Resolution BotsResolveInboxInputResolution `json:"resolution"`
+}
+
+type BotsResolveInboxOutputUsage struct {
+	InputTokens  int64                      `json:"inputTokens"`
+	OutputTokens int64                      `json:"outputTokens"`
+	TotalTokens  int64                      `json:"totalTokens"`
+	CostUsd      float64                    `json:"costUsd"`
+	Extra        map[string]json.RawMessage `json:"-"`
+}
+
+func (x *BotsResolveInboxOutputUsage) UnmarshalJSON(data []byte) error {
+	if bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		return nil
+	}
+	type plain BotsResolveInboxOutputUsage
+	var p plain
+	if err := json.Unmarshal(data, &p); err != nil {
+		return err
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err == nil {
+		for k := range raw {
+			switch k {
+			case "inputTokens", "outputTokens", "totalTokens", "costUsd":
+				delete(raw, k)
+			}
+		}
+		if len(raw) > 0 {
+			p.Extra = raw
+		}
+	}
+	*x = BotsResolveInboxOutputUsage(p)
+	return nil
+}
+
+func (x BotsResolveInboxOutputUsage) MarshalJSON() ([]byte, error) {
+	type plain BotsResolveInboxOutputUsage
+	b, err := json.Marshal(plain(x))
+	if err != nil || len(x.Extra) == 0 {
+		return b, err
+	}
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(b, &m); err != nil {
+		return nil, err
+	}
+	if m == nil {
+		m = make(map[string]json.RawMessage, len(x.Extra))
+	}
+	for k, v := range x.Extra {
+		if _, exists := m[k]; !exists {
+			m[k] = v
+		}
+	}
+	return json.Marshal(m)
+}
+
+type BotsResolveInboxOutput struct {
+	WorkflowId          *string                     `json:"workflowId,omitempty"`
+	WorkflowName        *string                     `json:"workflowName,omitempty"`
+	Id                  string                      `json:"id"`
+	BotId               string                      `json:"botId"`
+	Status              string                      `json:"status"`
+	TriggerKind         string                      `json:"triggerKind"`
+	TriggerPayload      any                         `json:"triggerPayload,omitempty"`
+	CausationId         *string                     `json:"causationId,omitempty"`
+	CorrelationId       *string                     `json:"correlationId,omitempty"`
+	HopCount            int64                       `json:"hopCount"`
+	TaintedFromExternal bool                        `json:"taintedFromExternal"`
+	Usage               BotsResolveInboxOutputUsage `json:"usage"`
+	StartedAt           float64                     `json:"startedAt"`
+	FinishedAt          *float64                    `json:"finishedAt,omitempty"`
+	Error               *string                     `json:"error,omitempty"`
+	Extra               map[string]json.RawMessage  `json:"-"`
+}
+
+func (x *BotsResolveInboxOutput) UnmarshalJSON(data []byte) error {
+	if bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		return nil
+	}
+	type plain BotsResolveInboxOutput
+	var p plain
+	if err := json.Unmarshal(data, &p); err != nil {
+		return err
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err == nil {
+		for k := range raw {
+			switch k {
+			case "workflowId", "workflowName", "id", "botId", "status", "triggerKind", "triggerPayload", "causationId", "correlationId", "hopCount", "taintedFromExternal", "usage", "startedAt", "finishedAt", "error":
+				delete(raw, k)
+			}
+		}
+		if len(raw) > 0 {
+			p.Extra = raw
+		}
+	}
+	*x = BotsResolveInboxOutput(p)
+	return nil
+}
+
+func (x BotsResolveInboxOutput) MarshalJSON() ([]byte, error) {
+	type plain BotsResolveInboxOutput
+	b, err := json.Marshal(plain(x))
+	if err != nil || len(x.Extra) == 0 {
+		return b, err
+	}
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(b, &m); err != nil {
+		return nil, err
+	}
+	if m == nil {
+		m = make(map[string]json.RawMessage, len(x.Extra))
+	}
+	for k, v := range x.Extra {
+		if _, exists := m[k]; !exists {
+			m[k] = v
+		}
+	}
+	return json.Marshal(m)
+}
+
+type BotsSetEnabledInput struct {
+	Id      string `json:"id"`
+	Enabled bool   `json:"enabled"`
+}
+
+type BotsTriggerManualInput struct {
+	BotId      string         `json:"botId"`
+	WorkflowId *string        `json:"workflowId,omitempty"`
+	Payload    map[string]any `json:"payload,omitempty"`
+}
+
+type BotsTriggerManualOutputUsage struct {
+	InputTokens  int64                      `json:"inputTokens"`
+	OutputTokens int64                      `json:"outputTokens"`
+	TotalTokens  int64                      `json:"totalTokens"`
+	CostUsd      float64                    `json:"costUsd"`
+	Extra        map[string]json.RawMessage `json:"-"`
+}
+
+func (x *BotsTriggerManualOutputUsage) UnmarshalJSON(data []byte) error {
+	if bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		return nil
+	}
+	type plain BotsTriggerManualOutputUsage
+	var p plain
+	if err := json.Unmarshal(data, &p); err != nil {
+		return err
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err == nil {
+		for k := range raw {
+			switch k {
+			case "inputTokens", "outputTokens", "totalTokens", "costUsd":
+				delete(raw, k)
+			}
+		}
+		if len(raw) > 0 {
+			p.Extra = raw
+		}
+	}
+	*x = BotsTriggerManualOutputUsage(p)
+	return nil
+}
+
+func (x BotsTriggerManualOutputUsage) MarshalJSON() ([]byte, error) {
+	type plain BotsTriggerManualOutputUsage
+	b, err := json.Marshal(plain(x))
+	if err != nil || len(x.Extra) == 0 {
+		return b, err
+	}
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(b, &m); err != nil {
+		return nil, err
+	}
+	if m == nil {
+		m = make(map[string]json.RawMessage, len(x.Extra))
+	}
+	for k, v := range x.Extra {
+		if _, exists := m[k]; !exists {
+			m[k] = v
+		}
+	}
+	return json.Marshal(m)
+}
+
+type BotsTriggerManualOutput struct {
+	WorkflowId          *string                      `json:"workflowId,omitempty"`
+	WorkflowName        *string                      `json:"workflowName,omitempty"`
+	Id                  string                       `json:"id"`
+	BotId               string                       `json:"botId"`
+	Status              string                       `json:"status"`
+	TriggerKind         string                       `json:"triggerKind"`
+	TriggerPayload      any                          `json:"triggerPayload,omitempty"`
+	CausationId         *string                      `json:"causationId,omitempty"`
+	CorrelationId       *string                      `json:"correlationId,omitempty"`
+	HopCount            int64                        `json:"hopCount"`
+	TaintedFromExternal bool                         `json:"taintedFromExternal"`
+	Usage               BotsTriggerManualOutputUsage `json:"usage"`
+	StartedAt           float64                      `json:"startedAt"`
+	FinishedAt          *float64                     `json:"finishedAt,omitempty"`
+	Error               *string                      `json:"error,omitempty"`
+	Extra               map[string]json.RawMessage   `json:"-"`
+}
+
+func (x *BotsTriggerManualOutput) UnmarshalJSON(data []byte) error {
+	if bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		return nil
+	}
+	type plain BotsTriggerManualOutput
+	var p plain
+	if err := json.Unmarshal(data, &p); err != nil {
+		return err
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err == nil {
+		for k := range raw {
+			switch k {
+			case "workflowId", "workflowName", "id", "botId", "status", "triggerKind", "triggerPayload", "causationId", "correlationId", "hopCount", "taintedFromExternal", "usage", "startedAt", "finishedAt", "error":
+				delete(raw, k)
+			}
+		}
+		if len(raw) > 0 {
+			p.Extra = raw
+		}
+	}
+	*x = BotsTriggerManualOutput(p)
+	return nil
+}
+
+func (x BotsTriggerManualOutput) MarshalJSON() ([]byte, error) {
+	type plain BotsTriggerManualOutput
+	b, err := json.Marshal(plain(x))
+	if err != nil || len(x.Extra) == 0 {
+		return b, err
+	}
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(b, &m); err != nil {
+		return nil, err
+	}
+	if m == nil {
+		m = make(map[string]json.RawMessage, len(x.Extra))
+	}
+	for k, v := range x.Extra {
+		if _, exists := m[k]; !exists {
+			m[k] = v
+		}
+	}
+	return json.Marshal(m)
+}
+
+type BotsUpdateInputWorkflowsItemPlaybookNodesItemPosition struct {
+	X float64 `json:"x"`
+	Y float64 `json:"y"`
+}
+
+type BotsUpdateInputWorkflowsItemPlaybookNodesItem struct {
+	Id       string                                                `json:"id"`
+	Type     string                                                `json:"type"`
+	Label    string                                                `json:"label"`
+	Position BotsUpdateInputWorkflowsItemPlaybookNodesItemPosition `json:"position"`
+	Config   map[string]any                                        `json:"config,omitempty"`
+}
+
+type BotsUpdateInputWorkflowsItemPlaybookEdgesItem struct {
+	Id           string  `json:"id"`
+	Source       string  `json:"source"`
+	SourceHandle *string `json:"sourceHandle,omitempty"`
+	Target       string  `json:"target"`
+	TargetHandle *string `json:"targetHandle,omitempty"`
+	Label        *string `json:"label,omitempty"`
+}
+
+type BotsUpdateInputWorkflowsItemPlaybookViewport struct {
+	X    float64 `json:"x"`
+	Y    float64 `json:"y"`
+	Zoom float64 `json:"zoom"`
+}
+
+type BotsUpdateInputWorkflowsItemPlaybook struct {
+	SchemaVersion *int64                                          `json:"schemaVersion,omitempty"`
+	Nodes         []BotsUpdateInputWorkflowsItemPlaybookNodesItem `json:"nodes"`
+	Edges         []BotsUpdateInputWorkflowsItemPlaybookEdgesItem `json:"edges"`
+	Viewport      *BotsUpdateInputWorkflowsItemPlaybookViewport   `json:"viewport,omitempty"`
+}
+
+type BotsUpdateInputWorkflowsItemTriggersItem struct {
+	Id      string         `json:"id"`
+	Kind    string         `json:"kind"`
+	Enabled bool           `json:"enabled"`
+	Config  map[string]any `json:"config,omitempty"`
+}
+
+type BotsUpdateInputWorkflowsItemCapabilitiesConnectionsItem struct {
+	ConnectionId string   `json:"connectionId"`
+	Capabilities []string `json:"capabilities"`
+	Resources    []string `json:"resources"`
+}
+
+type BotsUpdateInputWorkflowsItemCapabilitiesSafeOutputsItem struct {
+	Action           string `json:"action"`
+	Mode             string `json:"mode"`
+	AllowWhenTainted *bool  `json:"allowWhenTainted,omitempty"`
+}
+
+type BotsUpdateInputWorkflowsItemCapabilities struct {
+	ProjectId           *string                                                   `json:"projectId,omitempty"`
+	AllowedPaths        []string                                                  `json:"allowedPaths,omitempty"`
+	AllowedTools        []string                                                  `json:"allowedTools,omitempty"`
+	AllowedCustomAgents []string                                                  `json:"allowedCustomAgents,omitempty"`
+	Connections         []BotsUpdateInputWorkflowsItemCapabilitiesConnectionsItem `json:"connections,omitempty"`
+	SafeOutputs         []BotsUpdateInputWorkflowsItemCapabilitiesSafeOutputsItem `json:"safeOutputs,omitempty"`
+}
+
+type BotsUpdateInputWorkflowsItem struct {
+	Id           string                                     `json:"id"`
+	Name         string                                     `json:"name"`
+	Description  *string                                    `json:"description,omitempty"`
+	Playbook     BotsUpdateInputWorkflowsItemPlaybook       `json:"playbook"`
+	Triggers     []BotsUpdateInputWorkflowsItemTriggersItem `json:"triggers"`
+	Capabilities BotsUpdateInputWorkflowsItemCapabilities   `json:"capabilities"`
+}
+
+type BotsUpdateInputTriggersItem struct {
+	Id      string         `json:"id"`
+	Kind    string         `json:"kind"`
+	Enabled bool           `json:"enabled"`
+	Config  map[string]any `json:"config,omitempty"`
+}
+
+type BotsUpdateInputSchedulePolicyCircuitBreaker struct {
+	ConsecutiveFailures int64 `json:"consecutiveFailures"`
+	CooldownMs          int64 `json:"cooldownMs"`
+	PauseOnTrip         bool  `json:"pauseOnTrip"`
+}
+
+type BotsUpdateInputSchedulePolicy struct {
+	Mode           string                                       `json:"mode"`
+	MaxConcurrency *int64                                       `json:"maxConcurrency,omitempty"`
+	DedupeKeyExpr  *string                                      `json:"dedupeKeyExpr,omitempty"`
+	BatchWindowMs  *int64                                       `json:"batchWindowMs,omitempty"`
+	BatchMaxItems  *int64                                       `json:"batchMaxItems,omitempty"`
+	DebounceMs     *int64                                       `json:"debounceMs,omitempty"`
+	MaxRetries     *int64                                       `json:"maxRetries,omitempty"`
+	CircuitBreaker *BotsUpdateInputSchedulePolicyCircuitBreaker `json:"circuitBreaker,omitempty"`
+}
+
+type BotsUpdateInputPlaybookNodesItemPosition struct {
+	X float64 `json:"x"`
+	Y float64 `json:"y"`
+}
+
+type BotsUpdateInputPlaybookNodesItem struct {
+	Id       string                                   `json:"id"`
+	Type     string                                   `json:"type"`
+	Label    string                                   `json:"label"`
+	Position BotsUpdateInputPlaybookNodesItemPosition `json:"position"`
+	Config   map[string]any                           `json:"config,omitempty"`
+}
+
+type BotsUpdateInputPlaybookEdgesItem struct {
+	Id           string  `json:"id"`
+	Source       string  `json:"source"`
+	SourceHandle *string `json:"sourceHandle,omitempty"`
+	Target       string  `json:"target"`
+	TargetHandle *string `json:"targetHandle,omitempty"`
+	Label        *string `json:"label,omitempty"`
+}
+
+type BotsUpdateInputPlaybookViewport struct {
+	X    float64 `json:"x"`
+	Y    float64 `json:"y"`
+	Zoom float64 `json:"zoom"`
+}
+
+type BotsUpdateInputPlaybook struct {
+	SchemaVersion *int64                             `json:"schemaVersion,omitempty"`
+	Nodes         []BotsUpdateInputPlaybookNodesItem `json:"nodes"`
+	Edges         []BotsUpdateInputPlaybookEdgesItem `json:"edges"`
+	Viewport      *BotsUpdateInputPlaybookViewport   `json:"viewport,omitempty"`
+}
+
+type BotsUpdateInputCapabilitiesConnectionsItem struct {
+	ConnectionId string   `json:"connectionId"`
+	Capabilities []string `json:"capabilities"`
+	Resources    []string `json:"resources"`
+}
+
+type BotsUpdateInputCapabilitiesSafeOutputsItem struct {
+	Action           string `json:"action"`
+	Mode             string `json:"mode"`
+	AllowWhenTainted *bool  `json:"allowWhenTainted,omitempty"`
+}
+
+type BotsUpdateInputCapabilities struct {
+	ProjectId           *string                                      `json:"projectId,omitempty"`
+	AllowedPaths        []string                                     `json:"allowedPaths,omitempty"`
+	AllowedTools        []string                                     `json:"allowedTools,omitempty"`
+	AllowedCustomAgents []string                                     `json:"allowedCustomAgents,omitempty"`
+	Connections         []BotsUpdateInputCapabilitiesConnectionsItem `json:"connections,omitempty"`
+	SafeOutputs         []BotsUpdateInputCapabilitiesSafeOutputsItem `json:"safeOutputs,omitempty"`
+}
+
+type BotsUpdateInputBudget struct {
+	MaxStepsPerRun    *int64   `json:"maxStepsPerRun,omitempty"`
+	MaxLoopIterations *int64   `json:"maxLoopIterations,omitempty"`
+	MaxHops           *int64   `json:"maxHops,omitempty"`
+	MaxTokensPerRun   *int64   `json:"maxTokensPerRun,omitempty"`
+	DailyTokenLimit   *int64   `json:"dailyTokenLimit,omitempty"`
+	DailyCostUsdLimit *float64 `json:"dailyCostUsdLimit,omitempty"`
+	StepTimeoutMs     *int64   `json:"stepTimeoutMs,omitempty"`
+}
+
+type BotsUpdateInput struct {
+	Workflows      []BotsUpdateInputWorkflowsItem `json:"workflows,omitempty"`
+	Id             *string                        `json:"id,omitempty"`
+	Name           string                         `json:"name"`
+	Description    *string                        `json:"description,omitempty"`
+	Icon           *string                        `json:"icon,omitempty"`
+	Enabled        bool                           `json:"enabled"`
+	Source         *string                        `json:"source,omitempty"`
+	Version        *int64                         `json:"version,omitempty"`
+	Triggers       []BotsUpdateInputTriggersItem  `json:"triggers"`
+	SchedulePolicy BotsUpdateInputSchedulePolicy  `json:"schedulePolicy"`
+	Playbook       BotsUpdateInputPlaybook        `json:"playbook"`
+	LedgerSchema   any                            `json:"ledgerSchema,omitempty"`
+	Capabilities   BotsUpdateInputCapabilities    `json:"capabilities"`
+	Budget         BotsUpdateInputBudget          `json:"budget"`
+	CreatedAt      *float64                       `json:"createdAt,omitempty"`
+	UpdatedAt      *float64                       `json:"updatedAt,omitempty"`
+	Extra          map[string]json.RawMessage     `json:"-"`
+}
+
+func (x *BotsUpdateInput) UnmarshalJSON(data []byte) error {
+	if bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		return nil
+	}
+	type plain BotsUpdateInput
+	var p plain
+	if err := json.Unmarshal(data, &p); err != nil {
+		return err
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err == nil {
+		for k := range raw {
+			switch k {
+			case "workflows", "id", "name", "description", "icon", "enabled", "source", "version", "triggers", "schedulePolicy", "playbook", "ledgerSchema", "capabilities", "budget", "createdAt", "updatedAt":
+				delete(raw, k)
+			}
+		}
+		if len(raw) > 0 {
+			p.Extra = raw
+		}
+	}
+	*x = BotsUpdateInput(p)
+	return nil
+}
+
+func (x BotsUpdateInput) MarshalJSON() ([]byte, error) {
+	type plain BotsUpdateInput
+	b, err := json.Marshal(plain(x))
+	if err != nil || len(x.Extra) == 0 {
+		return b, err
+	}
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(b, &m); err != nil {
+		return nil, err
+	}
+	if m == nil {
+		m = make(map[string]json.RawMessage, len(x.Extra))
+	}
+	for k, v := range x.Extra {
+		if _, exists := m[k]; !exists {
+			m[k] = v
+		}
+	}
+	return json.Marshal(m)
+}
+
+type BotsUpdateOutputWorkflowsItemPlaybookNodesItemPosition struct {
+	X float64 `json:"x"`
+	Y float64 `json:"y"`
+}
+
+type BotsUpdateOutputWorkflowsItemPlaybookNodesItem struct {
+	Id       string                                                 `json:"id"`
+	Type     string                                                 `json:"type"`
+	Label    string                                                 `json:"label"`
+	Position BotsUpdateOutputWorkflowsItemPlaybookNodesItemPosition `json:"position"`
+	Config   map[string]any                                         `json:"config,omitempty"`
+}
+
+type BotsUpdateOutputWorkflowsItemPlaybookEdgesItem struct {
+	Id           string  `json:"id"`
+	Source       string  `json:"source"`
+	SourceHandle *string `json:"sourceHandle,omitempty"`
+	Target       string  `json:"target"`
+	TargetHandle *string `json:"targetHandle,omitempty"`
+	Label        *string `json:"label,omitempty"`
+}
+
+type BotsUpdateOutputWorkflowsItemPlaybookViewport struct {
+	X    float64 `json:"x"`
+	Y    float64 `json:"y"`
+	Zoom float64 `json:"zoom"`
+}
+
+type BotsUpdateOutputWorkflowsItemPlaybook struct {
+	SchemaVersion *int64                                           `json:"schemaVersion,omitempty"`
+	Nodes         []BotsUpdateOutputWorkflowsItemPlaybookNodesItem `json:"nodes"`
+	Edges         []BotsUpdateOutputWorkflowsItemPlaybookEdgesItem `json:"edges"`
+	Viewport      *BotsUpdateOutputWorkflowsItemPlaybookViewport   `json:"viewport,omitempty"`
+}
+
+type BotsUpdateOutputWorkflowsItemTriggersItem struct {
+	Id      string         `json:"id"`
+	Kind    string         `json:"kind"`
+	Enabled bool           `json:"enabled"`
+	Config  map[string]any `json:"config,omitempty"`
+}
+
+type BotsUpdateOutputWorkflowsItemCapabilitiesConnectionsItem struct {
+	ConnectionId string   `json:"connectionId"`
+	Capabilities []string `json:"capabilities"`
+	Resources    []string `json:"resources"`
+}
+
+type BotsUpdateOutputWorkflowsItemCapabilitiesSafeOutputsItem struct {
+	Action           string `json:"action"`
+	Mode             string `json:"mode"`
+	AllowWhenTainted *bool  `json:"allowWhenTainted,omitempty"`
+}
+
+type BotsUpdateOutputWorkflowsItemCapabilities struct {
+	ProjectId           *string                                                    `json:"projectId,omitempty"`
+	AllowedPaths        []string                                                   `json:"allowedPaths,omitempty"`
+	AllowedTools        []string                                                   `json:"allowedTools,omitempty"`
+	AllowedCustomAgents []string                                                   `json:"allowedCustomAgents,omitempty"`
+	Connections         []BotsUpdateOutputWorkflowsItemCapabilitiesConnectionsItem `json:"connections,omitempty"`
+	SafeOutputs         []BotsUpdateOutputWorkflowsItemCapabilitiesSafeOutputsItem `json:"safeOutputs,omitempty"`
+}
+
+type BotsUpdateOutputWorkflowsItem struct {
+	Id           string                                      `json:"id"`
+	Name         string                                      `json:"name"`
+	Description  *string                                     `json:"description,omitempty"`
+	Playbook     BotsUpdateOutputWorkflowsItemPlaybook       `json:"playbook"`
+	Triggers     []BotsUpdateOutputWorkflowsItemTriggersItem `json:"triggers"`
+	Capabilities BotsUpdateOutputWorkflowsItemCapabilities   `json:"capabilities"`
+}
+
+type BotsUpdateOutputTriggersItem struct {
+	Id      string         `json:"id"`
+	Kind    string         `json:"kind"`
+	Enabled bool           `json:"enabled"`
+	Config  map[string]any `json:"config,omitempty"`
+}
+
+type BotsUpdateOutputSchedulePolicyCircuitBreaker struct {
+	ConsecutiveFailures int64 `json:"consecutiveFailures"`
+	CooldownMs          int64 `json:"cooldownMs"`
+	PauseOnTrip         bool  `json:"pauseOnTrip"`
+}
+
+type BotsUpdateOutputSchedulePolicy struct {
+	Mode           string                                        `json:"mode"`
+	MaxConcurrency *int64                                        `json:"maxConcurrency,omitempty"`
+	DedupeKeyExpr  *string                                       `json:"dedupeKeyExpr,omitempty"`
+	BatchWindowMs  *int64                                        `json:"batchWindowMs,omitempty"`
+	BatchMaxItems  *int64                                        `json:"batchMaxItems,omitempty"`
+	DebounceMs     *int64                                        `json:"debounceMs,omitempty"`
+	MaxRetries     *int64                                        `json:"maxRetries,omitempty"`
+	CircuitBreaker *BotsUpdateOutputSchedulePolicyCircuitBreaker `json:"circuitBreaker,omitempty"`
+}
+
+type BotsUpdateOutputPlaybookNodesItemPosition struct {
+	X float64 `json:"x"`
+	Y float64 `json:"y"`
+}
+
+type BotsUpdateOutputPlaybookNodesItem struct {
+	Id       string                                    `json:"id"`
+	Type     string                                    `json:"type"`
+	Label    string                                    `json:"label"`
+	Position BotsUpdateOutputPlaybookNodesItemPosition `json:"position"`
+	Config   map[string]any                            `json:"config,omitempty"`
+}
+
+type BotsUpdateOutputPlaybookEdgesItem struct {
+	Id           string  `json:"id"`
+	Source       string  `json:"source"`
+	SourceHandle *string `json:"sourceHandle,omitempty"`
+	Target       string  `json:"target"`
+	TargetHandle *string `json:"targetHandle,omitempty"`
+	Label        *string `json:"label,omitempty"`
+}
+
+type BotsUpdateOutputPlaybookViewport struct {
+	X    float64 `json:"x"`
+	Y    float64 `json:"y"`
+	Zoom float64 `json:"zoom"`
+}
+
+type BotsUpdateOutputPlaybook struct {
+	SchemaVersion *int64                              `json:"schemaVersion,omitempty"`
+	Nodes         []BotsUpdateOutputPlaybookNodesItem `json:"nodes"`
+	Edges         []BotsUpdateOutputPlaybookEdgesItem `json:"edges"`
+	Viewport      *BotsUpdateOutputPlaybookViewport   `json:"viewport,omitempty"`
+}
+
+type BotsUpdateOutputCapabilitiesConnectionsItem struct {
+	ConnectionId string   `json:"connectionId"`
+	Capabilities []string `json:"capabilities"`
+	Resources    []string `json:"resources"`
+}
+
+type BotsUpdateOutputCapabilitiesSafeOutputsItem struct {
+	Action           string `json:"action"`
+	Mode             string `json:"mode"`
+	AllowWhenTainted *bool  `json:"allowWhenTainted,omitempty"`
+}
+
+type BotsUpdateOutputCapabilities struct {
+	ProjectId           *string                                       `json:"projectId,omitempty"`
+	AllowedPaths        []string                                      `json:"allowedPaths,omitempty"`
+	AllowedTools        []string                                      `json:"allowedTools,omitempty"`
+	AllowedCustomAgents []string                                      `json:"allowedCustomAgents,omitempty"`
+	Connections         []BotsUpdateOutputCapabilitiesConnectionsItem `json:"connections,omitempty"`
+	SafeOutputs         []BotsUpdateOutputCapabilitiesSafeOutputsItem `json:"safeOutputs,omitempty"`
+}
+
+type BotsUpdateOutputBudget struct {
+	MaxStepsPerRun    *int64   `json:"maxStepsPerRun,omitempty"`
+	MaxLoopIterations *int64   `json:"maxLoopIterations,omitempty"`
+	MaxHops           *int64   `json:"maxHops,omitempty"`
+	MaxTokensPerRun   *int64   `json:"maxTokensPerRun,omitempty"`
+	DailyTokenLimit   *int64   `json:"dailyTokenLimit,omitempty"`
+	DailyCostUsdLimit *float64 `json:"dailyCostUsdLimit,omitempty"`
+	StepTimeoutMs     *int64   `json:"stepTimeoutMs,omitempty"`
+}
+
+type BotsUpdateOutput struct {
+	Workflows      []BotsUpdateOutputWorkflowsItem `json:"workflows,omitempty"`
+	Id             *string                         `json:"id,omitempty"`
+	Name           string                          `json:"name"`
+	Description    *string                         `json:"description,omitempty"`
+	Icon           *string                         `json:"icon,omitempty"`
+	Enabled        bool                            `json:"enabled"`
+	Source         *string                         `json:"source,omitempty"`
+	Version        *int64                          `json:"version,omitempty"`
+	Triggers       []BotsUpdateOutputTriggersItem  `json:"triggers"`
+	SchedulePolicy BotsUpdateOutputSchedulePolicy  `json:"schedulePolicy"`
+	Playbook       BotsUpdateOutputPlaybook        `json:"playbook"`
+	LedgerSchema   any                             `json:"ledgerSchema,omitempty"`
+	Capabilities   BotsUpdateOutputCapabilities    `json:"capabilities"`
+	Budget         BotsUpdateOutputBudget          `json:"budget"`
+	CreatedAt      *float64                        `json:"createdAt,omitempty"`
+	UpdatedAt      *float64                        `json:"updatedAt,omitempty"`
+	Extra          map[string]json.RawMessage      `json:"-"`
+}
+
+func (x *BotsUpdateOutput) UnmarshalJSON(data []byte) error {
+	if bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		return nil
+	}
+	type plain BotsUpdateOutput
+	var p plain
+	if err := json.Unmarshal(data, &p); err != nil {
+		return err
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err == nil {
+		for k := range raw {
+			switch k {
+			case "workflows", "id", "name", "description", "icon", "enabled", "source", "version", "triggers", "schedulePolicy", "playbook", "ledgerSchema", "capabilities", "budget", "createdAt", "updatedAt":
+				delete(raw, k)
+			}
+		}
+		if len(raw) > 0 {
+			p.Extra = raw
+		}
+	}
+	*x = BotsUpdateOutput(p)
+	return nil
+}
+
+func (x BotsUpdateOutput) MarshalJSON() ([]byte, error) {
+	type plain BotsUpdateOutput
+	b, err := json.Marshal(plain(x))
+	if err != nil || len(x.Extra) == 0 {
+		return b, err
+	}
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(b, &m); err != nil {
+		return nil, err
+	}
+	if m == nil {
+		m = make(map[string]json.RawMessage, len(x.Extra))
+	}
+	for k, v := range x.Extra {
+		if _, exists := m[k]; !exists {
+			m[k] = v
+		}
+	}
+	return json.Marshal(m)
+}
+
+type BotsUpsertLedgerInput struct {
+	BotId     string                     `json:"botId"`
+	EntityKey string                     `json:"entityKey"`
+	Status    string                     `json:"status"`
+	Title     string                     `json:"title"`
+	Data      map[string]any             `json:"data,omitempty"`
+	Tags      []string                   `json:"tags,omitempty"`
+	LastRunId *string                    `json:"lastRunId,omitempty"`
+	Version   *int64                     `json:"version,omitempty"`
+	CreatedAt *float64                   `json:"createdAt,omitempty"`
+	UpdatedAt *float64                   `json:"updatedAt,omitempty"`
+	Extra     map[string]json.RawMessage `json:"-"`
+}
+
+func (x *BotsUpsertLedgerInput) UnmarshalJSON(data []byte) error {
+	if bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		return nil
+	}
+	type plain BotsUpsertLedgerInput
+	var p plain
+	if err := json.Unmarshal(data, &p); err != nil {
+		return err
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err == nil {
+		for k := range raw {
+			switch k {
+			case "botId", "entityKey", "status", "title", "data", "tags", "lastRunId", "version", "createdAt", "updatedAt":
+				delete(raw, k)
+			}
+		}
+		if len(raw) > 0 {
+			p.Extra = raw
+		}
+	}
+	*x = BotsUpsertLedgerInput(p)
+	return nil
+}
+
+func (x BotsUpsertLedgerInput) MarshalJSON() ([]byte, error) {
+	type plain BotsUpsertLedgerInput
+	b, err := json.Marshal(plain(x))
+	if err != nil || len(x.Extra) == 0 {
+		return b, err
+	}
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(b, &m); err != nil {
+		return nil, err
+	}
+	if m == nil {
+		m = make(map[string]json.RawMessage, len(x.Extra))
+	}
+	for k, v := range x.Extra {
+		if _, exists := m[k]; !exists {
+			m[k] = v
+		}
+	}
+	return json.Marshal(m)
+}
+
+type BotsUpsertLedgerOutput struct {
+	BotId     string                     `json:"botId"`
+	EntityKey string                     `json:"entityKey"`
+	Status    string                     `json:"status"`
+	Title     string                     `json:"title"`
+	Data      map[string]any             `json:"data,omitempty"`
+	Tags      []string                   `json:"tags,omitempty"`
+	LastRunId *string                    `json:"lastRunId,omitempty"`
+	Version   *int64                     `json:"version,omitempty"`
+	CreatedAt *float64                   `json:"createdAt,omitempty"`
+	UpdatedAt *float64                   `json:"updatedAt,omitempty"`
+	Extra     map[string]json.RawMessage `json:"-"`
+}
+
+func (x *BotsUpsertLedgerOutput) UnmarshalJSON(data []byte) error {
+	if bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		return nil
+	}
+	type plain BotsUpsertLedgerOutput
+	var p plain
+	if err := json.Unmarshal(data, &p); err != nil {
+		return err
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err == nil {
+		for k := range raw {
+			switch k {
+			case "botId", "entityKey", "status", "title", "data", "tags", "lastRunId", "version", "createdAt", "updatedAt":
+				delete(raw, k)
+			}
+		}
+		if len(raw) > 0 {
+			p.Extra = raw
+		}
+	}
+	*x = BotsUpsertLedgerOutput(p)
+	return nil
+}
+
+func (x BotsUpsertLedgerOutput) MarshalJSON() ([]byte, error) {
+	type plain BotsUpsertLedgerOutput
+	b, err := json.Marshal(plain(x))
+	if err != nil || len(x.Extra) == 0 {
+		return b, err
+	}
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(b, &m); err != nil {
+		return nil, err
+	}
+	if m == nil {
+		m = make(map[string]json.RawMessage, len(x.Extra))
+	}
+	for k, v := range x.Extra {
+		if _, exists := m[k]; !exists {
+			m[k] = v
+		}
+	}
+	return json.Marshal(m)
+}
+
+type BotsValidateDagInputPlaybookNodesItemPosition struct {
+	X float64 `json:"x"`
+	Y float64 `json:"y"`
+}
+
+type BotsValidateDagInputPlaybookNodesItem struct {
+	Id       string                                        `json:"id"`
+	Type     string                                        `json:"type"`
+	Label    string                                        `json:"label"`
+	Position BotsValidateDagInputPlaybookNodesItemPosition `json:"position"`
+	Config   map[string]any                                `json:"config,omitempty"`
+}
+
+type BotsValidateDagInputPlaybookEdgesItem struct {
+	Id           string  `json:"id"`
+	Source       string  `json:"source"`
+	SourceHandle *string `json:"sourceHandle,omitempty"`
+	Target       string  `json:"target"`
+	TargetHandle *string `json:"targetHandle,omitempty"`
+	Label        *string `json:"label,omitempty"`
+}
+
+type BotsValidateDagInputPlaybookViewport struct {
+	X    float64 `json:"x"`
+	Y    float64 `json:"y"`
+	Zoom float64 `json:"zoom"`
+}
+
+type BotsValidateDagInputPlaybook struct {
+	SchemaVersion *int64                                  `json:"schemaVersion,omitempty"`
+	Nodes         []BotsValidateDagInputPlaybookNodesItem `json:"nodes"`
+	Edges         []BotsValidateDagInputPlaybookEdgesItem `json:"edges"`
+	Viewport      *BotsValidateDagInputPlaybookViewport   `json:"viewport,omitempty"`
+}
+
+type BotsValidateDagInputBudget struct {
+	MaxStepsPerRun    *int64   `json:"maxStepsPerRun,omitempty"`
+	MaxLoopIterations *int64   `json:"maxLoopIterations,omitempty"`
+	MaxHops           *int64   `json:"maxHops,omitempty"`
+	MaxTokensPerRun   *int64   `json:"maxTokensPerRun,omitempty"`
+	DailyTokenLimit   *int64   `json:"dailyTokenLimit,omitempty"`
+	DailyCostUsdLimit *float64 `json:"dailyCostUsdLimit,omitempty"`
+	StepTimeoutMs     *int64   `json:"stepTimeoutMs,omitempty"`
+}
+
+type BotsValidateDagInputCapabilitiesConnectionsItem struct {
+	ConnectionId string   `json:"connectionId"`
+	Capabilities []string `json:"capabilities"`
+	Resources    []string `json:"resources"`
+}
+
+type BotsValidateDagInputCapabilitiesSafeOutputsItem struct {
+	Action           string `json:"action"`
+	Mode             string `json:"mode"`
+	AllowWhenTainted *bool  `json:"allowWhenTainted,omitempty"`
+}
+
+type BotsValidateDagInputCapabilities struct {
+	ProjectId           *string                                           `json:"projectId,omitempty"`
+	AllowedPaths        []string                                          `json:"allowedPaths,omitempty"`
+	AllowedTools        []string                                          `json:"allowedTools,omitempty"`
+	AllowedCustomAgents []string                                          `json:"allowedCustomAgents,omitempty"`
+	Connections         []BotsValidateDagInputCapabilitiesConnectionsItem `json:"connections,omitempty"`
+	SafeOutputs         []BotsValidateDagInputCapabilitiesSafeOutputsItem `json:"safeOutputs,omitempty"`
+}
+
+type BotsValidateDagInput struct {
+	Playbook     BotsValidateDagInputPlaybook      `json:"playbook"`
+	Budget       *BotsValidateDagInputBudget       `json:"budget,omitempty"`
+	Capabilities *BotsValidateDagInputCapabilities `json:"capabilities,omitempty"`
+}
+
+type BotsValidateDagOutputIssuesItem struct {
+	Severity string                     `json:"severity"`
+	NodeId   *string                    `json:"nodeId,omitempty"`
+	EdgeId   *string                    `json:"edgeId,omitempty"`
+	Code     string                     `json:"code"`
+	Message  string                     `json:"message"`
+	Extra    map[string]json.RawMessage `json:"-"`
+}
+
+func (x *BotsValidateDagOutputIssuesItem) UnmarshalJSON(data []byte) error {
+	if bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		return nil
+	}
+	type plain BotsValidateDagOutputIssuesItem
+	var p plain
+	if err := json.Unmarshal(data, &p); err != nil {
+		return err
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err == nil {
+		for k := range raw {
+			switch k {
+			case "severity", "nodeId", "edgeId", "code", "message":
+				delete(raw, k)
+			}
+		}
+		if len(raw) > 0 {
+			p.Extra = raw
+		}
+	}
+	*x = BotsValidateDagOutputIssuesItem(p)
+	return nil
+}
+
+func (x BotsValidateDagOutputIssuesItem) MarshalJSON() ([]byte, error) {
+	type plain BotsValidateDagOutputIssuesItem
+	b, err := json.Marshal(plain(x))
+	if err != nil || len(x.Extra) == 0 {
+		return b, err
+	}
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(b, &m); err != nil {
+		return nil, err
+	}
+	if m == nil {
+		m = make(map[string]json.RawMessage, len(x.Extra))
+	}
+	for k, v := range x.Extra {
+		if _, exists := m[k]; !exists {
+			m[k] = v
+		}
+	}
+	return json.Marshal(m)
+}
+
+type BotsValidateDagOutput struct {
+	Valid  bool                              `json:"valid"`
+	Issues []BotsValidateDagOutputIssuesItem `json:"issues"`
+	Extra  map[string]json.RawMessage        `json:"-"`
+}
+
+func (x *BotsValidateDagOutput) UnmarshalJSON(data []byte) error {
+	if bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		return nil
+	}
+	type plain BotsValidateDagOutput
+	var p plain
+	if err := json.Unmarshal(data, &p); err != nil {
+		return err
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err == nil {
+		for k := range raw {
+			switch k {
+			case "valid", "issues":
+				delete(raw, k)
+			}
+		}
+		if len(raw) > 0 {
+			p.Extra = raw
+		}
+	}
+	*x = BotsValidateDagOutput(p)
+	return nil
+}
+
+func (x BotsValidateDagOutput) MarshalJSON() ([]byte, error) {
+	type plain BotsValidateDagOutput
+	b, err := json.Marshal(plain(x))
+	if err != nil || len(x.Extra) == 0 {
+		return b, err
+	}
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(b, &m); err != nil {
+		return nil, err
+	}
+	if m == nil {
+		m = make(map[string]json.RawMessage, len(x.Extra))
+	}
+	for k, v := range x.Extra {
+		if _, exists := m[k]; !exists {
+			m[k] = v
+		}
+	}
+	return json.Marshal(m)
+}
+
 type BrowserWindowCloseInput struct {
 	Id string `json:"id"`
 }
@@ -5102,6 +9808,18 @@ type ConnectionsDetectOutput struct {
 	Gh ConnectionsDetectOutputGh `json:"gh"`
 }
 
+type ConnectionsGithubReposInput struct {
+	Id    *string `json:"id,omitempty"`
+	Login string  `json:"login"`
+	Host  string  `json:"host"`
+	Page  int64   `json:"page"`
+}
+
+type ConnectionsGithubReposOutput struct {
+	Names   []string `json:"names"`
+	HasMore bool     `json:"hasMore"`
+}
+
 // ConnectionsListOutputItemAuthKind 枚举：cli-login | keychain
 type ConnectionsListOutputItemAuthKind = string
 
@@ -5382,6 +10100,504 @@ func (x ConnectionsRebindOutput) MarshalJSON() ([]byte, error) {
 
 type ConnectionsRemoveInput struct {
 	Id string `json:"id"`
+}
+
+type ConnectorsCreateInput struct {
+	Id            *string        `json:"id,omitempty"`
+	Provider      string         `json:"provider"`
+	Name          string         `json:"name"`
+	Enabled       bool           `json:"enabled"`
+	Settings      map[string]any `json:"settings"`
+	Secret        *string        `json:"secret,omitempty"`
+	WebhookSecret *string        `json:"webhookSecret,omitempty"`
+}
+
+type ConnectorsCreateOutput struct {
+	Id        string                     `json:"id"`
+	Provider  string                     `json:"provider"`
+	Name      string                     `json:"name"`
+	Enabled   bool                       `json:"enabled"`
+	Settings  map[string]any             `json:"settings"`
+	HasSecret bool                       `json:"hasSecret"`
+	Status    string                     `json:"status"`
+	LastError *string                    `json:"lastError,omitempty"`
+	CreatedAt float64                    `json:"createdAt"`
+	UpdatedAt float64                    `json:"updatedAt"`
+	Extra     map[string]json.RawMessage `json:"-"`
+}
+
+func (x *ConnectorsCreateOutput) UnmarshalJSON(data []byte) error {
+	if bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		return nil
+	}
+	type plain ConnectorsCreateOutput
+	var p plain
+	if err := json.Unmarshal(data, &p); err != nil {
+		return err
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err == nil {
+		for k := range raw {
+			switch k {
+			case "id", "provider", "name", "enabled", "settings", "hasSecret", "status", "lastError", "createdAt", "updatedAt":
+				delete(raw, k)
+			}
+		}
+		if len(raw) > 0 {
+			p.Extra = raw
+		}
+	}
+	*x = ConnectorsCreateOutput(p)
+	return nil
+}
+
+func (x ConnectorsCreateOutput) MarshalJSON() ([]byte, error) {
+	type plain ConnectorsCreateOutput
+	b, err := json.Marshal(plain(x))
+	if err != nil || len(x.Extra) == 0 {
+		return b, err
+	}
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(b, &m); err != nil {
+		return nil, err
+	}
+	if m == nil {
+		m = make(map[string]json.RawMessage, len(x.Extra))
+	}
+	for k, v := range x.Extra {
+		if _, exists := m[k]; !exists {
+			m[k] = v
+		}
+	}
+	return json.Marshal(m)
+}
+
+type ConnectorsDeleteInput struct {
+	Id string `json:"id"`
+}
+
+type ConnectorsListOutputItem struct {
+	Id        string                     `json:"id"`
+	Provider  string                     `json:"provider"`
+	Name      string                     `json:"name"`
+	Enabled   bool                       `json:"enabled"`
+	Settings  map[string]any             `json:"settings"`
+	HasSecret bool                       `json:"hasSecret"`
+	Status    string                     `json:"status"`
+	LastError *string                    `json:"lastError,omitempty"`
+	CreatedAt float64                    `json:"createdAt"`
+	UpdatedAt float64                    `json:"updatedAt"`
+	Extra     map[string]json.RawMessage `json:"-"`
+}
+
+func (x *ConnectorsListOutputItem) UnmarshalJSON(data []byte) error {
+	if bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		return nil
+	}
+	type plain ConnectorsListOutputItem
+	var p plain
+	if err := json.Unmarshal(data, &p); err != nil {
+		return err
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err == nil {
+		for k := range raw {
+			switch k {
+			case "id", "provider", "name", "enabled", "settings", "hasSecret", "status", "lastError", "createdAt", "updatedAt":
+				delete(raw, k)
+			}
+		}
+		if len(raw) > 0 {
+			p.Extra = raw
+		}
+	}
+	*x = ConnectorsListOutputItem(p)
+	return nil
+}
+
+func (x ConnectorsListOutputItem) MarshalJSON() ([]byte, error) {
+	type plain ConnectorsListOutputItem
+	b, err := json.Marshal(plain(x))
+	if err != nil || len(x.Extra) == 0 {
+		return b, err
+	}
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(b, &m); err != nil {
+		return nil, err
+	}
+	if m == nil {
+		m = make(map[string]json.RawMessage, len(x.Extra))
+	}
+	for k, v := range x.Extra {
+		if _, exists := m[k]; !exists {
+			m[k] = v
+		}
+	}
+	return json.Marshal(m)
+}
+
+type ConnectorsRotateWebhookSecretInput struct {
+	Id string `json:"id"`
+}
+
+type ConnectorsRotateWebhookSecretOutput struct {
+	Id        string  `json:"id"`
+	Secret    string  `json:"secret"`
+	UpdatedAt float64 `json:"updatedAt"`
+}
+
+type ConnectorsSetTunnelBaseUrlInput struct {
+	Url string `json:"url"`
+}
+
+type ConnectorsSetTunnelBaseUrlOutputRoutesItem struct {
+	ConnectorId   string                     `json:"connectorId"`
+	Name          string                     `json:"name"`
+	RouteId       string                     `json:"routeId"`
+	LocalUrl      string                     `json:"localUrl"`
+	PublicUrl     string                     `json:"publicUrl"`
+	AuthMode      string                     `json:"authMode"`
+	TunnelBaseUrl *string                    `json:"tunnelBaseUrl,omitempty"`
+	Extra         map[string]json.RawMessage `json:"-"`
+}
+
+func (x *ConnectorsSetTunnelBaseUrlOutputRoutesItem) UnmarshalJSON(data []byte) error {
+	if bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		return nil
+	}
+	type plain ConnectorsSetTunnelBaseUrlOutputRoutesItem
+	var p plain
+	if err := json.Unmarshal(data, &p); err != nil {
+		return err
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err == nil {
+		for k := range raw {
+			switch k {
+			case "connectorId", "name", "routeId", "localUrl", "publicUrl", "authMode", "tunnelBaseUrl":
+				delete(raw, k)
+			}
+		}
+		if len(raw) > 0 {
+			p.Extra = raw
+		}
+	}
+	*x = ConnectorsSetTunnelBaseUrlOutputRoutesItem(p)
+	return nil
+}
+
+func (x ConnectorsSetTunnelBaseUrlOutputRoutesItem) MarshalJSON() ([]byte, error) {
+	type plain ConnectorsSetTunnelBaseUrlOutputRoutesItem
+	b, err := json.Marshal(plain(x))
+	if err != nil || len(x.Extra) == 0 {
+		return b, err
+	}
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(b, &m); err != nil {
+		return nil, err
+	}
+	if m == nil {
+		m = make(map[string]json.RawMessage, len(x.Extra))
+	}
+	for k, v := range x.Extra {
+		if _, exists := m[k]; !exists {
+			m[k] = v
+		}
+	}
+	return json.Marshal(m)
+}
+
+type ConnectorsSetTunnelBaseUrlOutput struct {
+	Listening     bool                                         `json:"listening"`
+	ListenAddr    string                                       `json:"listenAddr"`
+	Port          int64                                        `json:"port"`
+	TunnelBaseUrl *string                                      `json:"tunnelBaseUrl,omitempty"`
+	Routes        []ConnectorsSetTunnelBaseUrlOutputRoutesItem `json:"routes"`
+	Extra         map[string]json.RawMessage                   `json:"-"`
+}
+
+func (x *ConnectorsSetTunnelBaseUrlOutput) UnmarshalJSON(data []byte) error {
+	if bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		return nil
+	}
+	type plain ConnectorsSetTunnelBaseUrlOutput
+	var p plain
+	if err := json.Unmarshal(data, &p); err != nil {
+		return err
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err == nil {
+		for k := range raw {
+			switch k {
+			case "listening", "listenAddr", "port", "tunnelBaseUrl", "routes":
+				delete(raw, k)
+			}
+		}
+		if len(raw) > 0 {
+			p.Extra = raw
+		}
+	}
+	*x = ConnectorsSetTunnelBaseUrlOutput(p)
+	return nil
+}
+
+func (x ConnectorsSetTunnelBaseUrlOutput) MarshalJSON() ([]byte, error) {
+	type plain ConnectorsSetTunnelBaseUrlOutput
+	b, err := json.Marshal(plain(x))
+	if err != nil || len(x.Extra) == 0 {
+		return b, err
+	}
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(b, &m); err != nil {
+		return nil, err
+	}
+	if m == nil {
+		m = make(map[string]json.RawMessage, len(x.Extra))
+	}
+	for k, v := range x.Extra {
+		if _, exists := m[k]; !exists {
+			m[k] = v
+		}
+	}
+	return json.Marshal(m)
+}
+
+type ConnectorsTestInput struct {
+	Id string `json:"id"`
+}
+
+type ConnectorsTestOutput struct {
+	Ok      bool                       `json:"ok"`
+	Message string                     `json:"message"`
+	Extra   map[string]json.RawMessage `json:"-"`
+}
+
+func (x *ConnectorsTestOutput) UnmarshalJSON(data []byte) error {
+	if bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		return nil
+	}
+	type plain ConnectorsTestOutput
+	var p plain
+	if err := json.Unmarshal(data, &p); err != nil {
+		return err
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err == nil {
+		for k := range raw {
+			switch k {
+			case "ok", "message":
+				delete(raw, k)
+			}
+		}
+		if len(raw) > 0 {
+			p.Extra = raw
+		}
+	}
+	*x = ConnectorsTestOutput(p)
+	return nil
+}
+
+func (x ConnectorsTestOutput) MarshalJSON() ([]byte, error) {
+	type plain ConnectorsTestOutput
+	b, err := json.Marshal(plain(x))
+	if err != nil || len(x.Extra) == 0 {
+		return b, err
+	}
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(b, &m); err != nil {
+		return nil, err
+	}
+	if m == nil {
+		m = make(map[string]json.RawMessage, len(x.Extra))
+	}
+	for k, v := range x.Extra {
+		if _, exists := m[k]; !exists {
+			m[k] = v
+		}
+	}
+	return json.Marshal(m)
+}
+
+type ConnectorsUpdateInput struct {
+	Id            string         `json:"id"`
+	Name          *string        `json:"name,omitempty"`
+	Enabled       *bool          `json:"enabled,omitempty"`
+	Settings      map[string]any `json:"settings,omitempty"`
+	Secret        *string        `json:"secret,omitempty"`
+	WebhookSecret *string        `json:"webhookSecret,omitempty"`
+	ClearSecret   *bool          `json:"clearSecret,omitempty"`
+}
+
+type ConnectorsUpdateOutput struct {
+	Id        string                     `json:"id"`
+	Provider  string                     `json:"provider"`
+	Name      string                     `json:"name"`
+	Enabled   bool                       `json:"enabled"`
+	Settings  map[string]any             `json:"settings"`
+	HasSecret bool                       `json:"hasSecret"`
+	Status    string                     `json:"status"`
+	LastError *string                    `json:"lastError,omitempty"`
+	CreatedAt float64                    `json:"createdAt"`
+	UpdatedAt float64                    `json:"updatedAt"`
+	Extra     map[string]json.RawMessage `json:"-"`
+}
+
+func (x *ConnectorsUpdateOutput) UnmarshalJSON(data []byte) error {
+	if bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		return nil
+	}
+	type plain ConnectorsUpdateOutput
+	var p plain
+	if err := json.Unmarshal(data, &p); err != nil {
+		return err
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err == nil {
+		for k := range raw {
+			switch k {
+			case "id", "provider", "name", "enabled", "settings", "hasSecret", "status", "lastError", "createdAt", "updatedAt":
+				delete(raw, k)
+			}
+		}
+		if len(raw) > 0 {
+			p.Extra = raw
+		}
+	}
+	*x = ConnectorsUpdateOutput(p)
+	return nil
+}
+
+func (x ConnectorsUpdateOutput) MarshalJSON() ([]byte, error) {
+	type plain ConnectorsUpdateOutput
+	b, err := json.Marshal(plain(x))
+	if err != nil || len(x.Extra) == 0 {
+		return b, err
+	}
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(b, &m); err != nil {
+		return nil, err
+	}
+	if m == nil {
+		m = make(map[string]json.RawMessage, len(x.Extra))
+	}
+	for k, v := range x.Extra {
+		if _, exists := m[k]; !exists {
+			m[k] = v
+		}
+	}
+	return json.Marshal(m)
+}
+
+type ConnectorsWebhookStatusOutputRoutesItem struct {
+	ConnectorId   string                     `json:"connectorId"`
+	Name          string                     `json:"name"`
+	RouteId       string                     `json:"routeId"`
+	LocalUrl      string                     `json:"localUrl"`
+	PublicUrl     string                     `json:"publicUrl"`
+	AuthMode      string                     `json:"authMode"`
+	TunnelBaseUrl *string                    `json:"tunnelBaseUrl,omitempty"`
+	Extra         map[string]json.RawMessage `json:"-"`
+}
+
+func (x *ConnectorsWebhookStatusOutputRoutesItem) UnmarshalJSON(data []byte) error {
+	if bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		return nil
+	}
+	type plain ConnectorsWebhookStatusOutputRoutesItem
+	var p plain
+	if err := json.Unmarshal(data, &p); err != nil {
+		return err
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err == nil {
+		for k := range raw {
+			switch k {
+			case "connectorId", "name", "routeId", "localUrl", "publicUrl", "authMode", "tunnelBaseUrl":
+				delete(raw, k)
+			}
+		}
+		if len(raw) > 0 {
+			p.Extra = raw
+		}
+	}
+	*x = ConnectorsWebhookStatusOutputRoutesItem(p)
+	return nil
+}
+
+func (x ConnectorsWebhookStatusOutputRoutesItem) MarshalJSON() ([]byte, error) {
+	type plain ConnectorsWebhookStatusOutputRoutesItem
+	b, err := json.Marshal(plain(x))
+	if err != nil || len(x.Extra) == 0 {
+		return b, err
+	}
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(b, &m); err != nil {
+		return nil, err
+	}
+	if m == nil {
+		m = make(map[string]json.RawMessage, len(x.Extra))
+	}
+	for k, v := range x.Extra {
+		if _, exists := m[k]; !exists {
+			m[k] = v
+		}
+	}
+	return json.Marshal(m)
+}
+
+type ConnectorsWebhookStatusOutput struct {
+	Listening     bool                                      `json:"listening"`
+	ListenAddr    string                                    `json:"listenAddr"`
+	Port          int64                                     `json:"port"`
+	TunnelBaseUrl *string                                   `json:"tunnelBaseUrl,omitempty"`
+	Routes        []ConnectorsWebhookStatusOutputRoutesItem `json:"routes"`
+	Extra         map[string]json.RawMessage                `json:"-"`
+}
+
+func (x *ConnectorsWebhookStatusOutput) UnmarshalJSON(data []byte) error {
+	if bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		return nil
+	}
+	type plain ConnectorsWebhookStatusOutput
+	var p plain
+	if err := json.Unmarshal(data, &p); err != nil {
+		return err
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err == nil {
+		for k := range raw {
+			switch k {
+			case "listening", "listenAddr", "port", "tunnelBaseUrl", "routes":
+				delete(raw, k)
+			}
+		}
+		if len(raw) > 0 {
+			p.Extra = raw
+		}
+	}
+	*x = ConnectorsWebhookStatusOutput(p)
+	return nil
+}
+
+func (x ConnectorsWebhookStatusOutput) MarshalJSON() ([]byte, error) {
+	type plain ConnectorsWebhookStatusOutput
+	b, err := json.Marshal(plain(x))
+	if err != nil || len(x.Extra) == 0 {
+		return b, err
+	}
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(b, &m); err != nil {
+		return nil, err
+	}
+	if m == nil {
+		m = make(map[string]json.RawMessage, len(x.Extra))
+	}
+	for k, v := range x.Extra {
+		if _, exists := m[k]; !exists {
+			m[k] = v
+		}
+	}
+	return json.Marshal(m)
 }
 
 type ConversationsAppendInputMeta struct {
@@ -8377,14 +13593,27 @@ type ConversationsRuntimeSelectOutput struct {
 	Capabilities    ConversationsRuntimeSelectOutputCapabilities          `json:"capabilities"`
 }
 
+type ConversationsRuntimeSendInputModelOverride struct {
+	ProviderId         *string  `json:"providerId,omitempty"`
+	ModelId            *string  `json:"modelId,omitempty"`
+	Temperature        *float64 `json:"temperature,omitempty"`
+	MaxTokens          *int64   `json:"maxTokens,omitempty"`
+	FallbackProviderId *string  `json:"fallbackProviderId,omitempty"`
+	FallbackModelId    *string  `json:"fallbackModelId,omitempty"`
+}
+
 type ConversationsRuntimeSendInput struct {
-	Id                 string   `json:"id"`
-	ExpectedGeneration int64    `json:"expectedGeneration"`
-	MessageId          string   `json:"messageId"`
-	TurnId             string   `json:"turnId"`
-	Text               string   `json:"text"`
-	Images             []string `json:"images,omitempty"`
-	Retry              *bool    `json:"retry,omitempty"`
+	Id                 string                                      `json:"id"`
+	ExpectedGeneration int64                                       `json:"expectedGeneration"`
+	MessageId          string                                      `json:"messageId"`
+	TurnId             string                                      `json:"turnId"`
+	Text               string                                      `json:"text"`
+	SystemExtra        *string                                     `json:"systemExtra,omitempty"`
+	CustomAgentId      *string                                     `json:"customAgentId,omitempty"`
+	CustomAgentVars    map[string]string                           `json:"customAgentVars,omitempty"`
+	ModelOverride      *ConversationsRuntimeSendInputModelOverride `json:"modelOverride,omitempty"`
+	Images             []string                                    `json:"images,omitempty"`
+	Retry              *bool                                       `json:"retry,omitempty"`
 }
 
 type ConversationsRuntimeSendOutput struct {
@@ -9238,6 +14467,271 @@ type ConversationsUpsertMessageInput struct {
 	Meta     *ConversationsUpsertMessageInputMeta `json:"meta,omitempty"`
 	Preview  *string                              `json:"preview,omitempty"`
 	Max      *int64                               `json:"max,omitempty"`
+}
+
+type CustomAgentsDeleteInput struct {
+	Id string `json:"id"`
+}
+
+// CustomAgentsListOutputItemOutputStyle 枚举：concise | balanced | detailed
+type CustomAgentsListOutputItemOutputStyle = string
+
+const (
+	CustomAgentsListOutputItemOutputStyleConcise  CustomAgentsListOutputItemOutputStyle = "concise"
+	CustomAgentsListOutputItemOutputStyleBalanced CustomAgentsListOutputItemOutputStyle = "balanced"
+	CustomAgentsListOutputItemOutputStyleDetailed CustomAgentsListOutputItemOutputStyle = "detailed"
+)
+
+type CustomAgentsListOutputItemModel struct {
+	ProviderId      string  `json:"providerId"`
+	ModelId         string  `json:"modelId"`
+	Temperature     float64 `json:"temperature"`
+	MaxTokens       *int64  `json:"maxTokens,omitempty"`
+	FallbackChainId *string `json:"fallbackChainId,omitempty"`
+}
+
+// CustomAgentsListOutputItemToolsMemoryPolicy 枚举：shared | isolated | readonly | none
+type CustomAgentsListOutputItemToolsMemoryPolicy = string
+
+const (
+	CustomAgentsListOutputItemToolsMemoryPolicyShared   CustomAgentsListOutputItemToolsMemoryPolicy = "shared"
+	CustomAgentsListOutputItemToolsMemoryPolicyIsolated CustomAgentsListOutputItemToolsMemoryPolicy = "isolated"
+	CustomAgentsListOutputItemToolsMemoryPolicyReadonly CustomAgentsListOutputItemToolsMemoryPolicy = "readonly"
+	CustomAgentsListOutputItemToolsMemoryPolicyNone     CustomAgentsListOutputItemToolsMemoryPolicy = "none"
+)
+
+type CustomAgentsListOutputItemTools struct {
+	McpServerIds []string                                    `json:"mcpServerIds,omitempty"`
+	SkillIds     []string                                    `json:"skillIds,omitempty"`
+	KbCollection *string                                     `json:"kbCollection,omitempty"`
+	MemoryPolicy CustomAgentsListOutputItemToolsMemoryPolicy `json:"memoryPolicy"`
+}
+
+type CustomAgentsListOutputItemAppearance struct {
+	CharacterPackId *string `json:"characterPackId,omitempty"`
+	PresetId        *string `json:"presetId,omitempty"`
+	BadgeColor      *string `json:"badgeColor,omitempty"`
+}
+
+type CustomAgentsListOutputItemSquadItem struct {
+	AgentId string `json:"agentId"`
+	Role    string `json:"role"`
+}
+
+type CustomAgentsListOutputItem struct {
+	Id            string                                `json:"id"`
+	Name          string                                `json:"name"`
+	Description   *string                               `json:"description,omitempty"`
+	Avatar        *string                               `json:"avatar,omitempty"`
+	Source        string                                `json:"source"`
+	Enabled       bool                                  `json:"enabled"`
+	SystemPrompt  string                                `json:"systemPrompt"`
+	OutputStyle   CustomAgentsListOutputItemOutputStyle `json:"outputStyle"`
+	Variables     []string                              `json:"variables,omitempty"`
+	Model         CustomAgentsListOutputItemModel       `json:"model"`
+	Tools         CustomAgentsListOutputItemTools       `json:"tools"`
+	Appearance    CustomAgentsListOutputItemAppearance  `json:"appearance"`
+	Squad         []CustomAgentsListOutputItemSquadItem `json:"squad,omitempty"`
+	TriggerPrefix *string                               `json:"triggerPrefix,omitempty"`
+	UpdatedAt     int64                                 `json:"updatedAt"`
+}
+
+type CustomAgentsRenderPromptInput struct {
+	Id        string            `json:"id"`
+	Variables map[string]string `json:"variables,omitempty"`
+}
+
+type CustomAgentsRenderPromptOutput struct {
+	RenderedPrompt string `json:"renderedPrompt"`
+}
+
+// CustomAgentsSaveInputOutputStyle 枚举：concise | balanced | detailed
+type CustomAgentsSaveInputOutputStyle = string
+
+const (
+	CustomAgentsSaveInputOutputStyleConcise  CustomAgentsSaveInputOutputStyle = "concise"
+	CustomAgentsSaveInputOutputStyleBalanced CustomAgentsSaveInputOutputStyle = "balanced"
+	CustomAgentsSaveInputOutputStyleDetailed CustomAgentsSaveInputOutputStyle = "detailed"
+)
+
+type CustomAgentsSaveInputModel struct {
+	ProviderId      string  `json:"providerId"`
+	ModelId         string  `json:"modelId"`
+	Temperature     float64 `json:"temperature"`
+	MaxTokens       *int64  `json:"maxTokens,omitempty"`
+	FallbackChainId *string `json:"fallbackChainId,omitempty"`
+}
+
+// CustomAgentsSaveInputToolsMemoryPolicy 枚举：shared | isolated | readonly | none
+type CustomAgentsSaveInputToolsMemoryPolicy = string
+
+const (
+	CustomAgentsSaveInputToolsMemoryPolicyShared   CustomAgentsSaveInputToolsMemoryPolicy = "shared"
+	CustomAgentsSaveInputToolsMemoryPolicyIsolated CustomAgentsSaveInputToolsMemoryPolicy = "isolated"
+	CustomAgentsSaveInputToolsMemoryPolicyReadonly CustomAgentsSaveInputToolsMemoryPolicy = "readonly"
+	CustomAgentsSaveInputToolsMemoryPolicyNone     CustomAgentsSaveInputToolsMemoryPolicy = "none"
+)
+
+type CustomAgentsSaveInputTools struct {
+	McpServerIds []string                               `json:"mcpServerIds,omitempty"`
+	SkillIds     []string                               `json:"skillIds,omitempty"`
+	KbCollection *string                                `json:"kbCollection,omitempty"`
+	MemoryPolicy CustomAgentsSaveInputToolsMemoryPolicy `json:"memoryPolicy"`
+}
+
+type CustomAgentsSaveInputAppearance struct {
+	CharacterPackId *string `json:"characterPackId,omitempty"`
+	PresetId        *string `json:"presetId,omitempty"`
+	BadgeColor      *string `json:"badgeColor,omitempty"`
+}
+
+type CustomAgentsSaveInputSquadItem struct {
+	AgentId string `json:"agentId"`
+	Role    string `json:"role"`
+}
+
+type CustomAgentsSaveInput struct {
+	Id            string                           `json:"id"`
+	Name          string                           `json:"name"`
+	Description   *string                          `json:"description,omitempty"`
+	Avatar        *string                          `json:"avatar,omitempty"`
+	Source        string                           `json:"source"`
+	Enabled       bool                             `json:"enabled"`
+	SystemPrompt  string                           `json:"systemPrompt"`
+	OutputStyle   CustomAgentsSaveInputOutputStyle `json:"outputStyle"`
+	Variables     []string                         `json:"variables,omitempty"`
+	Model         CustomAgentsSaveInputModel       `json:"model"`
+	Tools         CustomAgentsSaveInputTools       `json:"tools"`
+	Appearance    CustomAgentsSaveInputAppearance  `json:"appearance"`
+	Squad         []CustomAgentsSaveInputSquadItem `json:"squad,omitempty"`
+	TriggerPrefix *string                          `json:"triggerPrefix,omitempty"`
+	UpdatedAt     int64                            `json:"updatedAt"`
+}
+
+// CustomAgentsSaveOutputOutputStyle 枚举：concise | balanced | detailed
+type CustomAgentsSaveOutputOutputStyle = string
+
+const (
+	CustomAgentsSaveOutputOutputStyleConcise  CustomAgentsSaveOutputOutputStyle = "concise"
+	CustomAgentsSaveOutputOutputStyleBalanced CustomAgentsSaveOutputOutputStyle = "balanced"
+	CustomAgentsSaveOutputOutputStyleDetailed CustomAgentsSaveOutputOutputStyle = "detailed"
+)
+
+type CustomAgentsSaveOutputModel struct {
+	ProviderId      string  `json:"providerId"`
+	ModelId         string  `json:"modelId"`
+	Temperature     float64 `json:"temperature"`
+	MaxTokens       *int64  `json:"maxTokens,omitempty"`
+	FallbackChainId *string `json:"fallbackChainId,omitempty"`
+}
+
+// CustomAgentsSaveOutputToolsMemoryPolicy 枚举：shared | isolated | readonly | none
+type CustomAgentsSaveOutputToolsMemoryPolicy = string
+
+const (
+	CustomAgentsSaveOutputToolsMemoryPolicyShared   CustomAgentsSaveOutputToolsMemoryPolicy = "shared"
+	CustomAgentsSaveOutputToolsMemoryPolicyIsolated CustomAgentsSaveOutputToolsMemoryPolicy = "isolated"
+	CustomAgentsSaveOutputToolsMemoryPolicyReadonly CustomAgentsSaveOutputToolsMemoryPolicy = "readonly"
+	CustomAgentsSaveOutputToolsMemoryPolicyNone     CustomAgentsSaveOutputToolsMemoryPolicy = "none"
+)
+
+type CustomAgentsSaveOutputTools struct {
+	McpServerIds []string                                `json:"mcpServerIds,omitempty"`
+	SkillIds     []string                                `json:"skillIds,omitempty"`
+	KbCollection *string                                 `json:"kbCollection,omitempty"`
+	MemoryPolicy CustomAgentsSaveOutputToolsMemoryPolicy `json:"memoryPolicy"`
+}
+
+type CustomAgentsSaveOutputAppearance struct {
+	CharacterPackId *string `json:"characterPackId,omitempty"`
+	PresetId        *string `json:"presetId,omitempty"`
+	BadgeColor      *string `json:"badgeColor,omitempty"`
+}
+
+type CustomAgentsSaveOutputSquadItem struct {
+	AgentId string `json:"agentId"`
+	Role    string `json:"role"`
+}
+
+type CustomAgentsSaveOutput struct {
+	Id            string                            `json:"id"`
+	Name          string                            `json:"name"`
+	Description   *string                           `json:"description,omitempty"`
+	Avatar        *string                           `json:"avatar,omitempty"`
+	Source        string                            `json:"source"`
+	Enabled       bool                              `json:"enabled"`
+	SystemPrompt  string                            `json:"systemPrompt"`
+	OutputStyle   CustomAgentsSaveOutputOutputStyle `json:"outputStyle"`
+	Variables     []string                          `json:"variables,omitempty"`
+	Model         CustomAgentsSaveOutputModel       `json:"model"`
+	Tools         CustomAgentsSaveOutputTools       `json:"tools"`
+	Appearance    CustomAgentsSaveOutputAppearance  `json:"appearance"`
+	Squad         []CustomAgentsSaveOutputSquadItem `json:"squad,omitempty"`
+	TriggerPrefix *string                           `json:"triggerPrefix,omitempty"`
+	UpdatedAt     int64                             `json:"updatedAt"`
+}
+
+// CustomAgentsTemplatesOutputItemOutputStyle 枚举：concise | balanced | detailed
+type CustomAgentsTemplatesOutputItemOutputStyle = string
+
+const (
+	CustomAgentsTemplatesOutputItemOutputStyleConcise  CustomAgentsTemplatesOutputItemOutputStyle = "concise"
+	CustomAgentsTemplatesOutputItemOutputStyleBalanced CustomAgentsTemplatesOutputItemOutputStyle = "balanced"
+	CustomAgentsTemplatesOutputItemOutputStyleDetailed CustomAgentsTemplatesOutputItemOutputStyle = "detailed"
+)
+
+type CustomAgentsTemplatesOutputItemModel struct {
+	ProviderId      string  `json:"providerId"`
+	ModelId         string  `json:"modelId"`
+	Temperature     float64 `json:"temperature"`
+	MaxTokens       *int64  `json:"maxTokens,omitempty"`
+	FallbackChainId *string `json:"fallbackChainId,omitempty"`
+}
+
+// CustomAgentsTemplatesOutputItemToolsMemoryPolicy 枚举：shared | isolated | readonly | none
+type CustomAgentsTemplatesOutputItemToolsMemoryPolicy = string
+
+const (
+	CustomAgentsTemplatesOutputItemToolsMemoryPolicyShared   CustomAgentsTemplatesOutputItemToolsMemoryPolicy = "shared"
+	CustomAgentsTemplatesOutputItemToolsMemoryPolicyIsolated CustomAgentsTemplatesOutputItemToolsMemoryPolicy = "isolated"
+	CustomAgentsTemplatesOutputItemToolsMemoryPolicyReadonly CustomAgentsTemplatesOutputItemToolsMemoryPolicy = "readonly"
+	CustomAgentsTemplatesOutputItemToolsMemoryPolicyNone     CustomAgentsTemplatesOutputItemToolsMemoryPolicy = "none"
+)
+
+type CustomAgentsTemplatesOutputItemTools struct {
+	McpServerIds []string                                         `json:"mcpServerIds,omitempty"`
+	SkillIds     []string                                         `json:"skillIds,omitempty"`
+	KbCollection *string                                          `json:"kbCollection,omitempty"`
+	MemoryPolicy CustomAgentsTemplatesOutputItemToolsMemoryPolicy `json:"memoryPolicy"`
+}
+
+type CustomAgentsTemplatesOutputItemAppearance struct {
+	CharacterPackId *string `json:"characterPackId,omitempty"`
+	PresetId        *string `json:"presetId,omitempty"`
+	BadgeColor      *string `json:"badgeColor,omitempty"`
+}
+
+type CustomAgentsTemplatesOutputItemSquadItem struct {
+	AgentId string `json:"agentId"`
+	Role    string `json:"role"`
+}
+
+type CustomAgentsTemplatesOutputItem struct {
+	Id            string                                     `json:"id"`
+	Name          string                                     `json:"name"`
+	Description   *string                                    `json:"description,omitempty"`
+	Avatar        *string                                    `json:"avatar,omitempty"`
+	Source        string                                     `json:"source"`
+	Enabled       bool                                       `json:"enabled"`
+	SystemPrompt  string                                     `json:"systemPrompt"`
+	OutputStyle   CustomAgentsTemplatesOutputItemOutputStyle `json:"outputStyle"`
+	Variables     []string                                   `json:"variables,omitempty"`
+	Model         CustomAgentsTemplatesOutputItemModel       `json:"model"`
+	Tools         CustomAgentsTemplatesOutputItemTools       `json:"tools"`
+	Appearance    CustomAgentsTemplatesOutputItemAppearance  `json:"appearance"`
+	Squad         []CustomAgentsTemplatesOutputItemSquadItem `json:"squad,omitempty"`
+	TriggerPrefix *string                                    `json:"triggerPrefix,omitempty"`
+	UpdatedAt     int64                                      `json:"updatedAt"`
 }
 
 type DelegateClearPinInput struct {
@@ -16296,6 +21790,109 @@ func (x ExtSkillsListOutputItem) MarshalJSON() ([]byte, error) {
 		}
 	}
 	return json.Marshal(m)
+}
+
+type ExtAgentsDeleteInput struct {
+	Id string `json:"id"`
+}
+
+// ExtAgentsListOutputItemProtocol 枚举：acp | stream-json | exec | http-openai | http-sse
+type ExtAgentsListOutputItemProtocol = string
+
+const (
+	ExtAgentsListOutputItemProtocolAcp        ExtAgentsListOutputItemProtocol = "acp"
+	ExtAgentsListOutputItemProtocolStreamJson ExtAgentsListOutputItemProtocol = "stream-json"
+	ExtAgentsListOutputItemProtocolExec       ExtAgentsListOutputItemProtocol = "exec"
+	ExtAgentsListOutputItemProtocolHttpOpenai ExtAgentsListOutputItemProtocol = "http-openai"
+	ExtAgentsListOutputItemProtocolHttpSse    ExtAgentsListOutputItemProtocol = "http-sse"
+)
+
+type ExtAgentsListOutputItem struct {
+	Id            string                          `json:"id"`
+	Name          string                          `json:"name"`
+	Description   *string                         `json:"description,omitempty"`
+	Source        string                          `json:"source"`
+	Enabled       bool                            `json:"enabled"`
+	Protocol      ExtAgentsListOutputItemProtocol `json:"protocol"`
+	Command       *string                         `json:"command,omitempty"`
+	Args          []string                        `json:"args,omitempty"`
+	Endpoint      *string                         `json:"endpoint,omitempty"`
+	Headers       map[string]string               `json:"headers,omitempty"`
+	Env           map[string]string               `json:"env,omitempty"`
+	AllowLoopback bool                            `json:"allowLoopback"`
+	TimeoutMs     int64                           `json:"timeoutMs"`
+	UpdatedAt     int64                           `json:"updatedAt"`
+}
+
+type ExtAgentsProbeInput struct {
+	Id string `json:"id"`
+}
+
+type ExtAgentsProbeOutput struct {
+	Id         string  `json:"id"`
+	Available  bool    `json:"available"`
+	Protocol   string  `json:"protocol"`
+	BinaryPath *string `json:"binaryPath,omitempty"`
+	Version    *string `json:"version,omitempty"`
+	HttpStatus *int64  `json:"httpStatus,omitempty"`
+	LatencyMs  int64   `json:"latencyMs"`
+	Error      *string `json:"error,omitempty"`
+}
+
+// ExtAgentsSaveInputProtocol 枚举：acp | stream-json | exec | http-openai | http-sse
+type ExtAgentsSaveInputProtocol = string
+
+const (
+	ExtAgentsSaveInputProtocolAcp        ExtAgentsSaveInputProtocol = "acp"
+	ExtAgentsSaveInputProtocolStreamJson ExtAgentsSaveInputProtocol = "stream-json"
+	ExtAgentsSaveInputProtocolExec       ExtAgentsSaveInputProtocol = "exec"
+	ExtAgentsSaveInputProtocolHttpOpenai ExtAgentsSaveInputProtocol = "http-openai"
+	ExtAgentsSaveInputProtocolHttpSse    ExtAgentsSaveInputProtocol = "http-sse"
+)
+
+type ExtAgentsSaveInput struct {
+	Id            string                     `json:"id"`
+	Name          string                     `json:"name"`
+	Description   *string                    `json:"description,omitempty"`
+	Source        string                     `json:"source"`
+	Enabled       bool                       `json:"enabled"`
+	Protocol      ExtAgentsSaveInputProtocol `json:"protocol"`
+	Command       *string                    `json:"command,omitempty"`
+	Args          []string                   `json:"args,omitempty"`
+	Endpoint      *string                    `json:"endpoint,omitempty"`
+	Headers       map[string]string          `json:"headers,omitempty"`
+	Env           map[string]string          `json:"env,omitempty"`
+	AllowLoopback bool                       `json:"allowLoopback"`
+	TimeoutMs     int64                      `json:"timeoutMs"`
+	UpdatedAt     int64                      `json:"updatedAt"`
+}
+
+// ExtAgentsSaveOutputProtocol 枚举：acp | stream-json | exec | http-openai | http-sse
+type ExtAgentsSaveOutputProtocol = string
+
+const (
+	ExtAgentsSaveOutputProtocolAcp        ExtAgentsSaveOutputProtocol = "acp"
+	ExtAgentsSaveOutputProtocolStreamJson ExtAgentsSaveOutputProtocol = "stream-json"
+	ExtAgentsSaveOutputProtocolExec       ExtAgentsSaveOutputProtocol = "exec"
+	ExtAgentsSaveOutputProtocolHttpOpenai ExtAgentsSaveOutputProtocol = "http-openai"
+	ExtAgentsSaveOutputProtocolHttpSse    ExtAgentsSaveOutputProtocol = "http-sse"
+)
+
+type ExtAgentsSaveOutput struct {
+	Id            string                      `json:"id"`
+	Name          string                      `json:"name"`
+	Description   *string                     `json:"description,omitempty"`
+	Source        string                      `json:"source"`
+	Enabled       bool                        `json:"enabled"`
+	Protocol      ExtAgentsSaveOutputProtocol `json:"protocol"`
+	Command       *string                     `json:"command,omitempty"`
+	Args          []string                    `json:"args,omitempty"`
+	Endpoint      *string                     `json:"endpoint,omitempty"`
+	Headers       map[string]string           `json:"headers,omitempty"`
+	Env           map[string]string           `json:"env,omitempty"`
+	AllowLoopback bool                        `json:"allowLoopback"`
+	TimeoutMs     int64                       `json:"timeoutMs"`
+	UpdatedAt     int64                       `json:"updatedAt"`
 }
 
 type FleetArchiveInput struct {
@@ -33351,6 +38948,249 @@ func (x HistoryOpenOutput) MarshalJSON() ([]byte, error) {
 	return json.Marshal(m)
 }
 
+type HooksDeleteInput struct {
+	Id string `json:"id"`
+}
+
+// HooksDispatchInputEvent 枚举：prompt:beforeBuild | prompt:afterBuild | llm:beforeRequest | llm:afterResponse | tool:beforeCall | tool:afterCall | turn:finished | mascot:moodChanged | schedule:tick | file:changed
+type HooksDispatchInputEvent = string
+
+const (
+	HooksDispatchInputEventPromptBeforeBuild HooksDispatchInputEvent = "prompt:beforeBuild"
+	HooksDispatchInputEventPromptAfterBuild  HooksDispatchInputEvent = "prompt:afterBuild"
+	HooksDispatchInputEventLlmBeforeRequest  HooksDispatchInputEvent = "llm:beforeRequest"
+	HooksDispatchInputEventLlmAfterResponse  HooksDispatchInputEvent = "llm:afterResponse"
+	HooksDispatchInputEventToolBeforeCall    HooksDispatchInputEvent = "tool:beforeCall"
+	HooksDispatchInputEventToolAfterCall     HooksDispatchInputEvent = "tool:afterCall"
+	HooksDispatchInputEventTurnFinished      HooksDispatchInputEvent = "turn:finished"
+	HooksDispatchInputEventMascotMoodChanged HooksDispatchInputEvent = "mascot:moodChanged"
+	HooksDispatchInputEventScheduleTick      HooksDispatchInputEvent = "schedule:tick"
+	HooksDispatchInputEventFileChanged       HooksDispatchInputEvent = "file:changed"
+)
+
+type HooksDispatchInput struct {
+	Event   HooksDispatchInputEvent `json:"event"`
+	Payload map[string]string       `json:"payload,omitempty"`
+}
+
+// HooksDispatchOutputStepsItemStatus 枚举：applied | skipped | blocked | error
+type HooksDispatchOutputStepsItemStatus = string
+
+const (
+	HooksDispatchOutputStepsItemStatusApplied HooksDispatchOutputStepsItemStatus = "applied"
+	HooksDispatchOutputStepsItemStatusSkipped HooksDispatchOutputStepsItemStatus = "skipped"
+	HooksDispatchOutputStepsItemStatusBlocked HooksDispatchOutputStepsItemStatus = "blocked"
+	HooksDispatchOutputStepsItemStatusError   HooksDispatchOutputStepsItemStatus = "error"
+)
+
+type HooksDispatchOutputStepsItem struct {
+	HookId     string                             `json:"hookId"`
+	HookName   string                             `json:"hookName"`
+	Runtime    string                             `json:"runtime"`
+	Status     HooksDispatchOutputStepsItemStatus `json:"status"`
+	Output     *string                            `json:"output,omitempty"`
+	DurationMs int64                              `json:"durationMs"`
+	Error      *string                            `json:"error,omitempty"`
+}
+
+type HooksDispatchOutput struct {
+	Event       string                         `json:"event"`
+	Blocked     bool                           `json:"blocked"`
+	BlockReason *string                        `json:"blockReason,omitempty"`
+	Payload     map[string]string              `json:"payload"`
+	Steps       []HooksDispatchOutputStepsItem `json:"steps"`
+}
+
+// HooksEventsOutputItem 枚举：prompt:beforeBuild | prompt:afterBuild | llm:beforeRequest | llm:afterResponse | tool:beforeCall | tool:afterCall | turn:finished | mascot:moodChanged | schedule:tick | file:changed
+type HooksEventsOutputItem = string
+
+const (
+	HooksEventsOutputItemPromptBeforeBuild HooksEventsOutputItem = "prompt:beforeBuild"
+	HooksEventsOutputItemPromptAfterBuild  HooksEventsOutputItem = "prompt:afterBuild"
+	HooksEventsOutputItemLlmBeforeRequest  HooksEventsOutputItem = "llm:beforeRequest"
+	HooksEventsOutputItemLlmAfterResponse  HooksEventsOutputItem = "llm:afterResponse"
+	HooksEventsOutputItemToolBeforeCall    HooksEventsOutputItem = "tool:beforeCall"
+	HooksEventsOutputItemToolAfterCall     HooksEventsOutputItem = "tool:afterCall"
+	HooksEventsOutputItemTurnFinished      HooksEventsOutputItem = "turn:finished"
+	HooksEventsOutputItemMascotMoodChanged HooksEventsOutputItem = "mascot:moodChanged"
+	HooksEventsOutputItemScheduleTick      HooksEventsOutputItem = "schedule:tick"
+	HooksEventsOutputItemFileChanged       HooksEventsOutputItem = "file:changed"
+)
+
+// HooksListOutputItemEvent 枚举：prompt:beforeBuild | prompt:afterBuild | llm:beforeRequest | llm:afterResponse | tool:beforeCall | tool:afterCall | turn:finished | mascot:moodChanged | schedule:tick | file:changed
+type HooksListOutputItemEvent = string
+
+const (
+	HooksListOutputItemEventPromptBeforeBuild HooksListOutputItemEvent = "prompt:beforeBuild"
+	HooksListOutputItemEventPromptAfterBuild  HooksListOutputItemEvent = "prompt:afterBuild"
+	HooksListOutputItemEventLlmBeforeRequest  HooksListOutputItemEvent = "llm:beforeRequest"
+	HooksListOutputItemEventLlmAfterResponse  HooksListOutputItemEvent = "llm:afterResponse"
+	HooksListOutputItemEventToolBeforeCall    HooksListOutputItemEvent = "tool:beforeCall"
+	HooksListOutputItemEventToolAfterCall     HooksListOutputItemEvent = "tool:afterCall"
+	HooksListOutputItemEventTurnFinished      HooksListOutputItemEvent = "turn:finished"
+	HooksListOutputItemEventMascotMoodChanged HooksListOutputItemEvent = "mascot:moodChanged"
+	HooksListOutputItemEventScheduleTick      HooksListOutputItemEvent = "schedule:tick"
+	HooksListOutputItemEventFileChanged       HooksListOutputItemEvent = "file:changed"
+)
+
+// HooksListOutputItemRuntime 枚举：declarative | process | http | wasm
+type HooksListOutputItemRuntime = string
+
+const (
+	HooksListOutputItemRuntimeDeclarative HooksListOutputItemRuntime = "declarative"
+	HooksListOutputItemRuntimeProcess     HooksListOutputItemRuntime = "process"
+	HooksListOutputItemRuntimeHttp        HooksListOutputItemRuntime = "http"
+	HooksListOutputItemRuntimeWasm        HooksListOutputItemRuntime = "wasm"
+)
+
+// HooksListOutputItemAction 枚举：prepend | append | replace | block | log
+type HooksListOutputItemAction = string
+
+const (
+	HooksListOutputItemActionPrepend HooksListOutputItemAction = "prepend"
+	HooksListOutputItemActionAppend  HooksListOutputItemAction = "append"
+	HooksListOutputItemActionReplace HooksListOutputItemAction = "replace"
+	HooksListOutputItemActionBlock   HooksListOutputItemAction = "block"
+	HooksListOutputItemActionLog     HooksListOutputItemAction = "log"
+)
+
+type HooksListOutputItem struct {
+	Id            string                     `json:"id"`
+	Name          string                     `json:"name"`
+	Source        string                     `json:"source"`
+	Enabled       bool                       `json:"enabled"`
+	Event         HooksListOutputItemEvent   `json:"event"`
+	Runtime       HooksListOutputItemRuntime `json:"runtime"`
+	Priority      int64                      `json:"priority"`
+	TimeoutMs     int64                      `json:"timeoutMs"`
+	Command       *string                    `json:"command,omitempty"`
+	Args          []string                   `json:"args,omitempty"`
+	Endpoint      *string                    `json:"endpoint,omitempty"`
+	Headers       map[string]string          `json:"headers,omitempty"`
+	AllowLoopback bool                       `json:"allowLoopback"`
+	WasmEntry     *string                    `json:"wasmEntry,omitempty"`
+	Pattern       *string                    `json:"pattern,omitempty"`
+	Action        *HooksListOutputItemAction `json:"action,omitempty"`
+	Value         *string                    `json:"value,omitempty"`
+	UpdatedAt     int64                      `json:"updatedAt"`
+}
+
+// HooksSaveInputEvent 枚举：prompt:beforeBuild | prompt:afterBuild | llm:beforeRequest | llm:afterResponse | tool:beforeCall | tool:afterCall | turn:finished | mascot:moodChanged | schedule:tick | file:changed
+type HooksSaveInputEvent = string
+
+const (
+	HooksSaveInputEventPromptBeforeBuild HooksSaveInputEvent = "prompt:beforeBuild"
+	HooksSaveInputEventPromptAfterBuild  HooksSaveInputEvent = "prompt:afterBuild"
+	HooksSaveInputEventLlmBeforeRequest  HooksSaveInputEvent = "llm:beforeRequest"
+	HooksSaveInputEventLlmAfterResponse  HooksSaveInputEvent = "llm:afterResponse"
+	HooksSaveInputEventToolBeforeCall    HooksSaveInputEvent = "tool:beforeCall"
+	HooksSaveInputEventToolAfterCall     HooksSaveInputEvent = "tool:afterCall"
+	HooksSaveInputEventTurnFinished      HooksSaveInputEvent = "turn:finished"
+	HooksSaveInputEventMascotMoodChanged HooksSaveInputEvent = "mascot:moodChanged"
+	HooksSaveInputEventScheduleTick      HooksSaveInputEvent = "schedule:tick"
+	HooksSaveInputEventFileChanged       HooksSaveInputEvent = "file:changed"
+)
+
+// HooksSaveInputRuntime 枚举：declarative | process | http | wasm
+type HooksSaveInputRuntime = string
+
+const (
+	HooksSaveInputRuntimeDeclarative HooksSaveInputRuntime = "declarative"
+	HooksSaveInputRuntimeProcess     HooksSaveInputRuntime = "process"
+	HooksSaveInputRuntimeHttp        HooksSaveInputRuntime = "http"
+	HooksSaveInputRuntimeWasm        HooksSaveInputRuntime = "wasm"
+)
+
+// HooksSaveInputAction 枚举：prepend | append | replace | block | log
+type HooksSaveInputAction = string
+
+const (
+	HooksSaveInputActionPrepend HooksSaveInputAction = "prepend"
+	HooksSaveInputActionAppend  HooksSaveInputAction = "append"
+	HooksSaveInputActionReplace HooksSaveInputAction = "replace"
+	HooksSaveInputActionBlock   HooksSaveInputAction = "block"
+	HooksSaveInputActionLog     HooksSaveInputAction = "log"
+)
+
+type HooksSaveInput struct {
+	Id            string                `json:"id"`
+	Name          string                `json:"name"`
+	Source        string                `json:"source"`
+	Enabled       bool                  `json:"enabled"`
+	Event         HooksSaveInputEvent   `json:"event"`
+	Runtime       HooksSaveInputRuntime `json:"runtime"`
+	Priority      int64                 `json:"priority"`
+	TimeoutMs     int64                 `json:"timeoutMs"`
+	Command       *string               `json:"command,omitempty"`
+	Args          []string              `json:"args,omitempty"`
+	Endpoint      *string               `json:"endpoint,omitempty"`
+	Headers       map[string]string     `json:"headers,omitempty"`
+	AllowLoopback bool                  `json:"allowLoopback"`
+	WasmEntry     *string               `json:"wasmEntry,omitempty"`
+	Pattern       *string               `json:"pattern,omitempty"`
+	Action        *HooksSaveInputAction `json:"action,omitempty"`
+	Value         *string               `json:"value,omitempty"`
+	UpdatedAt     int64                 `json:"updatedAt"`
+}
+
+// HooksSaveOutputEvent 枚举：prompt:beforeBuild | prompt:afterBuild | llm:beforeRequest | llm:afterResponse | tool:beforeCall | tool:afterCall | turn:finished | mascot:moodChanged | schedule:tick | file:changed
+type HooksSaveOutputEvent = string
+
+const (
+	HooksSaveOutputEventPromptBeforeBuild HooksSaveOutputEvent = "prompt:beforeBuild"
+	HooksSaveOutputEventPromptAfterBuild  HooksSaveOutputEvent = "prompt:afterBuild"
+	HooksSaveOutputEventLlmBeforeRequest  HooksSaveOutputEvent = "llm:beforeRequest"
+	HooksSaveOutputEventLlmAfterResponse  HooksSaveOutputEvent = "llm:afterResponse"
+	HooksSaveOutputEventToolBeforeCall    HooksSaveOutputEvent = "tool:beforeCall"
+	HooksSaveOutputEventToolAfterCall     HooksSaveOutputEvent = "tool:afterCall"
+	HooksSaveOutputEventTurnFinished      HooksSaveOutputEvent = "turn:finished"
+	HooksSaveOutputEventMascotMoodChanged HooksSaveOutputEvent = "mascot:moodChanged"
+	HooksSaveOutputEventScheduleTick      HooksSaveOutputEvent = "schedule:tick"
+	HooksSaveOutputEventFileChanged       HooksSaveOutputEvent = "file:changed"
+)
+
+// HooksSaveOutputRuntime 枚举：declarative | process | http | wasm
+type HooksSaveOutputRuntime = string
+
+const (
+	HooksSaveOutputRuntimeDeclarative HooksSaveOutputRuntime = "declarative"
+	HooksSaveOutputRuntimeProcess     HooksSaveOutputRuntime = "process"
+	HooksSaveOutputRuntimeHttp        HooksSaveOutputRuntime = "http"
+	HooksSaveOutputRuntimeWasm        HooksSaveOutputRuntime = "wasm"
+)
+
+// HooksSaveOutputAction 枚举：prepend | append | replace | block | log
+type HooksSaveOutputAction = string
+
+const (
+	HooksSaveOutputActionPrepend HooksSaveOutputAction = "prepend"
+	HooksSaveOutputActionAppend  HooksSaveOutputAction = "append"
+	HooksSaveOutputActionReplace HooksSaveOutputAction = "replace"
+	HooksSaveOutputActionBlock   HooksSaveOutputAction = "block"
+	HooksSaveOutputActionLog     HooksSaveOutputAction = "log"
+)
+
+type HooksSaveOutput struct {
+	Id            string                 `json:"id"`
+	Name          string                 `json:"name"`
+	Source        string                 `json:"source"`
+	Enabled       bool                   `json:"enabled"`
+	Event         HooksSaveOutputEvent   `json:"event"`
+	Runtime       HooksSaveOutputRuntime `json:"runtime"`
+	Priority      int64                  `json:"priority"`
+	TimeoutMs     int64                  `json:"timeoutMs"`
+	Command       *string                `json:"command,omitempty"`
+	Args          []string               `json:"args,omitempty"`
+	Endpoint      *string                `json:"endpoint,omitempty"`
+	Headers       map[string]string      `json:"headers,omitempty"`
+	AllowLoopback bool                   `json:"allowLoopback"`
+	WasmEntry     *string                `json:"wasmEntry,omitempty"`
+	Pattern       *string                `json:"pattern,omitempty"`
+	Action        *HooksSaveOutputAction `json:"action,omitempty"`
+	Value         *string                `json:"value,omitempty"`
+	UpdatedAt     int64                  `json:"updatedAt"`
+}
+
 type HubExportInput struct {
 	Include       []string `json:"include"`
 	Conversations any      `json:"conversations,omitempty"`
@@ -38281,6 +44121,7 @@ type MobileCpCancelPairingOutput struct {
 	Listening           bool                                           `json:"listening"`
 	Address             string                                         `json:"address"`
 	LanAddresses        []string                                       `json:"lanAddresses"`
+	Hostname            string                                         `json:"hostname"`
 	AdvertisedHost      string                                         `json:"advertisedHost"`
 	Discoverable        bool                                           `json:"discoverable"`
 	PairingHost         string                                         `json:"pairingHost"`
@@ -38310,7 +44151,7 @@ func (x *MobileCpCancelPairingOutput) UnmarshalJSON(data []byte) error {
 	if err := json.Unmarshal(data, &raw); err == nil {
 		for k := range raw {
 			switch k {
-			case "enabled", "listening", "address", "lanAddresses", "advertisedHost", "discoverable", "pairingHost", "pairingReachability", "pairingOpen", "pairingSecs", "shortCodeOpen", "shortCodeSecs", "pendingPair", "devices", "relay", "push", "fileTransfer":
+			case "enabled", "listening", "address", "lanAddresses", "hostname", "advertisedHost", "discoverable", "pairingHost", "pairingReachability", "pairingOpen", "pairingSecs", "shortCodeOpen", "shortCodeSecs", "pendingPair", "devices", "relay", "push", "fileTransfer":
 				delete(raw, k)
 			}
 		}
@@ -38631,6 +44472,7 @@ type MobileCpCancelShortCodeOutput struct {
 	Listening           bool                                             `json:"listening"`
 	Address             string                                           `json:"address"`
 	LanAddresses        []string                                         `json:"lanAddresses"`
+	Hostname            string                                           `json:"hostname"`
 	AdvertisedHost      string                                           `json:"advertisedHost"`
 	Discoverable        bool                                             `json:"discoverable"`
 	PairingHost         string                                           `json:"pairingHost"`
@@ -38660,7 +44502,7 @@ func (x *MobileCpCancelShortCodeOutput) UnmarshalJSON(data []byte) error {
 	if err := json.Unmarshal(data, &raw); err == nil {
 		for k := range raw {
 			switch k {
-			case "enabled", "listening", "address", "lanAddresses", "advertisedHost", "discoverable", "pairingHost", "pairingReachability", "pairingOpen", "pairingSecs", "shortCodeOpen", "shortCodeSecs", "pendingPair", "devices", "relay", "push", "fileTransfer":
+			case "enabled", "listening", "address", "lanAddresses", "hostname", "advertisedHost", "discoverable", "pairingHost", "pairingReachability", "pairingOpen", "pairingSecs", "shortCodeOpen", "shortCodeSecs", "pendingPair", "devices", "relay", "push", "fileTransfer":
 				delete(raw, k)
 			}
 		}
@@ -38985,6 +44827,7 @@ type MobileCpConfirmPairOutput struct {
 	Listening           bool                                         `json:"listening"`
 	Address             string                                       `json:"address"`
 	LanAddresses        []string                                     `json:"lanAddresses"`
+	Hostname            string                                       `json:"hostname"`
 	AdvertisedHost      string                                       `json:"advertisedHost"`
 	Discoverable        bool                                         `json:"discoverable"`
 	PairingHost         string                                       `json:"pairingHost"`
@@ -39014,7 +44857,7 @@ func (x *MobileCpConfirmPairOutput) UnmarshalJSON(data []byte) error {
 	if err := json.Unmarshal(data, &raw); err == nil {
 		for k := range raw {
 			switch k {
-			case "enabled", "listening", "address", "lanAddresses", "advertisedHost", "discoverable", "pairingHost", "pairingReachability", "pairingOpen", "pairingSecs", "shortCodeOpen", "shortCodeSecs", "pendingPair", "devices", "relay", "push", "fileTransfer":
+			case "enabled", "listening", "address", "lanAddresses", "hostname", "advertisedHost", "discoverable", "pairingHost", "pairingReachability", "pairingOpen", "pairingSecs", "shortCodeOpen", "shortCodeSecs", "pendingPair", "devices", "relay", "push", "fileTransfer":
 				delete(raw, k)
 			}
 		}
@@ -39393,6 +45236,7 @@ type MobileCpRejectPairOutput struct {
 	Listening           bool                                        `json:"listening"`
 	Address             string                                      `json:"address"`
 	LanAddresses        []string                                    `json:"lanAddresses"`
+	Hostname            string                                      `json:"hostname"`
 	AdvertisedHost      string                                      `json:"advertisedHost"`
 	Discoverable        bool                                        `json:"discoverable"`
 	PairingHost         string                                      `json:"pairingHost"`
@@ -39422,7 +45266,7 @@ func (x *MobileCpRejectPairOutput) UnmarshalJSON(data []byte) error {
 	if err := json.Unmarshal(data, &raw); err == nil {
 		for k := range raw {
 			switch k {
-			case "enabled", "listening", "address", "lanAddresses", "advertisedHost", "discoverable", "pairingHost", "pairingReachability", "pairingOpen", "pairingSecs", "shortCodeOpen", "shortCodeSecs", "pendingPair", "devices", "relay", "push", "fileTransfer":
+			case "enabled", "listening", "address", "lanAddresses", "hostname", "advertisedHost", "discoverable", "pairingHost", "pairingReachability", "pairingOpen", "pairingSecs", "shortCodeOpen", "shortCodeSecs", "pendingPair", "devices", "relay", "push", "fileTransfer":
 				delete(raw, k)
 			}
 		}
@@ -39747,6 +45591,7 @@ type MobileCpRevokeDeviceOutput struct {
 	Listening           bool                                          `json:"listening"`
 	Address             string                                        `json:"address"`
 	LanAddresses        []string                                      `json:"lanAddresses"`
+	Hostname            string                                        `json:"hostname"`
 	AdvertisedHost      string                                        `json:"advertisedHost"`
 	Discoverable        bool                                          `json:"discoverable"`
 	PairingHost         string                                        `json:"pairingHost"`
@@ -39776,7 +45621,7 @@ func (x *MobileCpRevokeDeviceOutput) UnmarshalJSON(data []byte) error {
 	if err := json.Unmarshal(data, &raw); err == nil {
 		for k := range raw {
 			switch k {
-			case "enabled", "listening", "address", "lanAddresses", "advertisedHost", "discoverable", "pairingHost", "pairingReachability", "pairingOpen", "pairingSecs", "shortCodeOpen", "shortCodeSecs", "pendingPair", "devices", "relay", "push", "fileTransfer":
+			case "enabled", "listening", "address", "lanAddresses", "hostname", "advertisedHost", "discoverable", "pairingHost", "pairingReachability", "pairingOpen", "pairingSecs", "shortCodeOpen", "shortCodeSecs", "pendingPair", "devices", "relay", "push", "fileTransfer":
 				delete(raw, k)
 			}
 		}
@@ -40101,6 +45946,7 @@ type MobileCpSetAdvertisedHostOutput struct {
 	Listening           bool                                               `json:"listening"`
 	Address             string                                             `json:"address"`
 	LanAddresses        []string                                           `json:"lanAddresses"`
+	Hostname            string                                             `json:"hostname"`
 	AdvertisedHost      string                                             `json:"advertisedHost"`
 	Discoverable        bool                                               `json:"discoverable"`
 	PairingHost         string                                             `json:"pairingHost"`
@@ -40130,7 +45976,7 @@ func (x *MobileCpSetAdvertisedHostOutput) UnmarshalJSON(data []byte) error {
 	if err := json.Unmarshal(data, &raw); err == nil {
 		for k := range raw {
 			switch k {
-			case "enabled", "listening", "address", "lanAddresses", "advertisedHost", "discoverable", "pairingHost", "pairingReachability", "pairingOpen", "pairingSecs", "shortCodeOpen", "shortCodeSecs", "pendingPair", "devices", "relay", "push", "fileTransfer":
+			case "enabled", "listening", "address", "lanAddresses", "hostname", "advertisedHost", "discoverable", "pairingHost", "pairingReachability", "pairingOpen", "pairingSecs", "shortCodeOpen", "shortCodeSecs", "pendingPair", "devices", "relay", "push", "fileTransfer":
 				delete(raw, k)
 			}
 		}
@@ -40455,6 +46301,7 @@ type MobileCpSetAllowPhoneOutput struct {
 	Listening           bool                                           `json:"listening"`
 	Address             string                                         `json:"address"`
 	LanAddresses        []string                                       `json:"lanAddresses"`
+	Hostname            string                                         `json:"hostname"`
 	AdvertisedHost      string                                         `json:"advertisedHost"`
 	Discoverable        bool                                           `json:"discoverable"`
 	PairingHost         string                                         `json:"pairingHost"`
@@ -40484,7 +46331,7 @@ func (x *MobileCpSetAllowPhoneOutput) UnmarshalJSON(data []byte) error {
 	if err := json.Unmarshal(data, &raw); err == nil {
 		for k := range raw {
 			switch k {
-			case "enabled", "listening", "address", "lanAddresses", "advertisedHost", "discoverable", "pairingHost", "pairingReachability", "pairingOpen", "pairingSecs", "shortCodeOpen", "shortCodeSecs", "pendingPair", "devices", "relay", "push", "fileTransfer":
+			case "enabled", "listening", "address", "lanAddresses", "hostname", "advertisedHost", "discoverable", "pairingHost", "pairingReachability", "pairingOpen", "pairingSecs", "shortCodeOpen", "shortCodeSecs", "pendingPair", "devices", "relay", "push", "fileTransfer":
 				delete(raw, k)
 			}
 		}
@@ -40809,6 +46656,7 @@ type MobileCpSetDiscoverableOutput struct {
 	Listening           bool                                             `json:"listening"`
 	Address             string                                           `json:"address"`
 	LanAddresses        []string                                         `json:"lanAddresses"`
+	Hostname            string                                           `json:"hostname"`
 	AdvertisedHost      string                                           `json:"advertisedHost"`
 	Discoverable        bool                                             `json:"discoverable"`
 	PairingHost         string                                           `json:"pairingHost"`
@@ -40838,7 +46686,7 @@ func (x *MobileCpSetDiscoverableOutput) UnmarshalJSON(data []byte) error {
 	if err := json.Unmarshal(data, &raw); err == nil {
 		for k := range raw {
 			switch k {
-			case "enabled", "listening", "address", "lanAddresses", "advertisedHost", "discoverable", "pairingHost", "pairingReachability", "pairingOpen", "pairingSecs", "shortCodeOpen", "shortCodeSecs", "pendingPair", "devices", "relay", "push", "fileTransfer":
+			case "enabled", "listening", "address", "lanAddresses", "hostname", "advertisedHost", "discoverable", "pairingHost", "pairingReachability", "pairingOpen", "pairingSecs", "shortCodeOpen", "shortCodeSecs", "pendingPair", "devices", "relay", "push", "fileTransfer":
 				delete(raw, k)
 			}
 		}
@@ -41165,6 +47013,7 @@ type MobileCpSetPushOutput struct {
 	Listening           bool                                     `json:"listening"`
 	Address             string                                   `json:"address"`
 	LanAddresses        []string                                 `json:"lanAddresses"`
+	Hostname            string                                   `json:"hostname"`
 	AdvertisedHost      string                                   `json:"advertisedHost"`
 	Discoverable        bool                                     `json:"discoverable"`
 	PairingHost         string                                   `json:"pairingHost"`
@@ -41194,7 +47043,7 @@ func (x *MobileCpSetPushOutput) UnmarshalJSON(data []byte) error {
 	if err := json.Unmarshal(data, &raw); err == nil {
 		for k := range raw {
 			switch k {
-			case "enabled", "listening", "address", "lanAddresses", "advertisedHost", "discoverable", "pairingHost", "pairingReachability", "pairingOpen", "pairingSecs", "shortCodeOpen", "shortCodeSecs", "pendingPair", "devices", "relay", "push", "fileTransfer":
+			case "enabled", "listening", "address", "lanAddresses", "hostname", "advertisedHost", "discoverable", "pairingHost", "pairingReachability", "pairingOpen", "pairingSecs", "shortCodeOpen", "shortCodeSecs", "pendingPair", "devices", "relay", "push", "fileTransfer":
 				delete(raw, k)
 			}
 		}
@@ -41521,6 +47370,7 @@ type MobileCpSetRelayOutput struct {
 	Listening           bool                                      `json:"listening"`
 	Address             string                                    `json:"address"`
 	LanAddresses        []string                                  `json:"lanAddresses"`
+	Hostname            string                                    `json:"hostname"`
 	AdvertisedHost      string                                    `json:"advertisedHost"`
 	Discoverable        bool                                      `json:"discoverable"`
 	PairingHost         string                                    `json:"pairingHost"`
@@ -41550,7 +47400,7 @@ func (x *MobileCpSetRelayOutput) UnmarshalJSON(data []byte) error {
 	if err := json.Unmarshal(data, &raw); err == nil {
 		for k := range raw {
 			switch k {
-			case "enabled", "listening", "address", "lanAddresses", "advertisedHost", "discoverable", "pairingHost", "pairingReachability", "pairingOpen", "pairingSecs", "shortCodeOpen", "shortCodeSecs", "pendingPair", "devices", "relay", "push", "fileTransfer":
+			case "enabled", "listening", "address", "lanAddresses", "hostname", "advertisedHost", "discoverable", "pairingHost", "pairingReachability", "pairingOpen", "pairingSecs", "shortCodeOpen", "shortCodeSecs", "pendingPair", "devices", "relay", "push", "fileTransfer":
 				delete(raw, k)
 			}
 		}
@@ -41923,6 +47773,7 @@ type MobileCpStateOutput struct {
 	Listening           bool                                   `json:"listening"`
 	Address             string                                 `json:"address"`
 	LanAddresses        []string                               `json:"lanAddresses"`
+	Hostname            string                                 `json:"hostname"`
 	AdvertisedHost      string                                 `json:"advertisedHost"`
 	Discoverable        bool                                   `json:"discoverable"`
 	PairingHost         string                                 `json:"pairingHost"`
@@ -41952,7 +47803,7 @@ func (x *MobileCpStateOutput) UnmarshalJSON(data []byte) error {
 	if err := json.Unmarshal(data, &raw); err == nil {
 		for k := range raw {
 			switch k {
-			case "enabled", "listening", "address", "lanAddresses", "advertisedHost", "discoverable", "pairingHost", "pairingReachability", "pairingOpen", "pairingSecs", "shortCodeOpen", "shortCodeSecs", "pendingPair", "devices", "relay", "push", "fileTransfer":
+			case "enabled", "listening", "address", "lanAddresses", "hostname", "advertisedHost", "discoverable", "pairingHost", "pairingReachability", "pairingOpen", "pairingSecs", "shortCodeOpen", "shortCodeSecs", "pendingPair", "devices", "relay", "push", "fileTransfer":
 				delete(raw, k)
 			}
 		}
@@ -42273,6 +48124,7 @@ type MobileCpTestPushOutput struct {
 	Listening           bool                                      `json:"listening"`
 	Address             string                                    `json:"address"`
 	LanAddresses        []string                                  `json:"lanAddresses"`
+	Hostname            string                                    `json:"hostname"`
 	AdvertisedHost      string                                    `json:"advertisedHost"`
 	Discoverable        bool                                      `json:"discoverable"`
 	PairingHost         string                                    `json:"pairingHost"`
@@ -42302,7 +48154,7 @@ func (x *MobileCpTestPushOutput) UnmarshalJSON(data []byte) error {
 	if err := json.Unmarshal(data, &raw); err == nil {
 		for k := range raw {
 			switch k {
-			case "enabled", "listening", "address", "lanAddresses", "advertisedHost", "discoverable", "pairingHost", "pairingReachability", "pairingOpen", "pairingSecs", "shortCodeOpen", "shortCodeSecs", "pendingPair", "devices", "relay", "push", "fileTransfer":
+			case "enabled", "listening", "address", "lanAddresses", "hostname", "advertisedHost", "discoverable", "pairingHost", "pairingReachability", "pairingOpen", "pairingSecs", "shortCodeOpen", "shortCodeSecs", "pendingPair", "devices", "relay", "push", "fileTransfer":
 				delete(raw, k)
 			}
 		}
@@ -42882,6 +48734,1359 @@ func (x PersonaGetOutput) MarshalJSON() ([]byte, error) {
 		}
 	}
 	return json.Marshal(m)
+}
+
+type PluginsBridgeCallInput struct {
+	PluginId string         `json:"pluginId"`
+	MountId  string         `json:"mountId"`
+	Method   string         `json:"method"`
+	Params   map[string]any `json:"params,omitempty"`
+}
+
+type PluginsBridgeCallOutput struct {
+	Ok           bool    `json:"ok"`
+	Result       any     `json:"result,omitempty"`
+	ErrorCode    *string `json:"errorCode,omitempty"`
+	ErrorMessage *string `json:"errorMessage,omitempty"`
+}
+
+type PluginsDeleteMarketplaceSourceInput struct {
+	Id string `json:"id"`
+}
+
+type PluginsExportBundleInput struct {
+	Id                     string            `json:"id"`
+	Version                string            `json:"version"`
+	Name                   map[string]string `json:"name"`
+	Description            map[string]string `json:"description,omitempty"`
+	Author                 *string           `json:"author,omitempty"`
+	IncludeCssSnippetIds   []string          `json:"includeCssSnippetIds,omitempty"`
+	IncludeBackground      *bool             `json:"includeBackground,omitempty"`
+	IncludeLayoutPresetIds []string          `json:"includeLayoutPresetIds,omitempty"`
+	IncludeCustomThemeIds  []string          `json:"includeCustomThemeIds,omitempty"`
+}
+
+type PluginsGrantInput struct {
+	Id          string   `json:"id"`
+	Permissions []string `json:"permissions"`
+}
+
+// PluginsGrantOutputManifestContributesAgentsItemType 枚举：custom | acp | http
+type PluginsGrantOutputManifestContributesAgentsItemType = string
+
+const (
+	PluginsGrantOutputManifestContributesAgentsItemTypeCustom PluginsGrantOutputManifestContributesAgentsItemType = "custom"
+	PluginsGrantOutputManifestContributesAgentsItemTypeAcp    PluginsGrantOutputManifestContributesAgentsItemType = "acp"
+	PluginsGrantOutputManifestContributesAgentsItemTypeHttp   PluginsGrantOutputManifestContributesAgentsItemType = "http"
+)
+
+type PluginsGrantOutputManifestContributesAgentsItem struct {
+	Type  PluginsGrantOutputManifestContributesAgentsItemType `json:"type"`
+	Entry string                                              `json:"entry"`
+}
+
+// PluginsGrantOutputManifestContributesHooksItemRuntime 枚举：declarative | wasm | process | http
+type PluginsGrantOutputManifestContributesHooksItemRuntime = string
+
+const (
+	PluginsGrantOutputManifestContributesHooksItemRuntimeDeclarative PluginsGrantOutputManifestContributesHooksItemRuntime = "declarative"
+	PluginsGrantOutputManifestContributesHooksItemRuntimeWasm        PluginsGrantOutputManifestContributesHooksItemRuntime = "wasm"
+	PluginsGrantOutputManifestContributesHooksItemRuntimeProcess     PluginsGrantOutputManifestContributesHooksItemRuntime = "process"
+	PluginsGrantOutputManifestContributesHooksItemRuntimeHttp        PluginsGrantOutputManifestContributesHooksItemRuntime = "http"
+)
+
+type PluginsGrantOutputManifestContributesHooksItem struct {
+	Event   string                                                `json:"event"`
+	Runtime PluginsGrantOutputManifestContributesHooksItemRuntime `json:"runtime"`
+	Entry   string                                                `json:"entry"`
+}
+
+type PluginsGrantOutputManifestContributesUiSlotsItem struct {
+	Slot  string `json:"slot"`
+	Id    string `json:"id"`
+	Title string `json:"title"`
+	Entry string `json:"entry"`
+}
+
+type PluginsGrantOutputManifestContributesStudiosItem struct {
+	StudioType     string            `json:"studioType"`
+	Id             string            `json:"id"`
+	Title          map[string]string `json:"title"`
+	Icon           *string           `json:"icon,omitempty"`
+	Entry          string            `json:"entry"`
+	FileExtensions []string          `json:"fileExtensions,omitempty"`
+	Capabilities   []string          `json:"capabilities,omitempty"`
+}
+
+type PluginsGrantOutputManifestContributesCommandsItem struct {
+	Id       string            `json:"id"`
+	Title    map[string]string `json:"title"`
+	Category *string           `json:"category,omitempty"`
+}
+
+type PluginsGrantOutputManifestContributes struct {
+	Themes      []string                                            `json:"themes,omitempty"`
+	Styles      []string                                            `json:"styles,omitempty"`
+	Backgrounds []string                                            `json:"backgrounds,omitempty"`
+	Layouts     []string                                            `json:"layouts,omitempty"`
+	Characters  []string                                            `json:"characters,omitempty"`
+	Agents      []PluginsGrantOutputManifestContributesAgentsItem   `json:"agents,omitempty"`
+	Skills      []string                                            `json:"skills,omitempty"`
+	McpServers  []string                                            `json:"mcpServers,omitempty"`
+	Hooks       []PluginsGrantOutputManifestContributesHooksItem    `json:"hooks,omitempty"`
+	UiSlots     []PluginsGrantOutputManifestContributesUiSlotsItem  `json:"uiSlots,omitempty"`
+	Bots        []string                                            `json:"bots,omitempty"`
+	Connectors  []string                                            `json:"connectors,omitempty"`
+	Studios     []PluginsGrantOutputManifestContributesStudiosItem  `json:"studios,omitempty"`
+	Commands    []PluginsGrantOutputManifestContributesCommandsItem `json:"commands,omitempty"`
+}
+
+type PluginsGrantOutputManifest struct {
+	SchemaVersion    int64                                  `json:"schemaVersion"`
+	Id               string                                 `json:"id"`
+	Version          string                                 `json:"version"`
+	BridgeApiVersion *string                                `json:"bridgeApiVersion,omitempty"`
+	Name             map[string]string                      `json:"name"`
+	Description      map[string]string                      `json:"description,omitempty"`
+	Author           *string                                `json:"author,omitempty"`
+	MinNomiVersion   *string                                `json:"minNomiVersion,omitempty"`
+	Permissions      []string                               `json:"permissions,omitempty"`
+	SettingsSchema   map[string]any                         `json:"settingsSchema,omitempty"`
+	Contributes      *PluginsGrantOutputManifestContributes `json:"contributes,omitempty"`
+}
+
+// PluginsGrantOutputTier 枚举：safe | sandboxed | native
+type PluginsGrantOutputTier = string
+
+const (
+	PluginsGrantOutputTierSafe      PluginsGrantOutputTier = "safe"
+	PluginsGrantOutputTierSandboxed PluginsGrantOutputTier = "sandboxed"
+	PluginsGrantOutputTierNative    PluginsGrantOutputTier = "native"
+)
+
+type PluginsGrantOutputResolvedStylesItem struct {
+	Path string `json:"path"`
+	Code string `json:"code"`
+}
+
+type PluginsGrantOutputResolvedUISlotsItem struct {
+	Slot  string `json:"slot"`
+	Id    string `json:"id"`
+	Title string `json:"title"`
+	Entry string `json:"entry"`
+	Url   string `json:"url"`
+}
+
+type PluginsGrantOutputResolvedStudiosItem struct {
+	PluginId       *string           `json:"pluginId,omitempty"`
+	StudioType     string            `json:"studioType"`
+	Id             string            `json:"id"`
+	Title          map[string]string `json:"title"`
+	IconUrl        *string           `json:"iconUrl,omitempty"`
+	Entry          string            `json:"entry"`
+	Url            string            `json:"url"`
+	FileExtensions []string          `json:"fileExtensions,omitempty"`
+	Capabilities   []string          `json:"capabilities,omitempty"`
+}
+
+type PluginsGrantOutput struct {
+	Id                 string                                  `json:"id"`
+	Manifest           PluginsGrantOutputManifest              `json:"manifest"`
+	Enabled            bool                                    `json:"enabled"`
+	Tier               PluginsGrantOutputTier                  `json:"tier"`
+	Settings           map[string]any                          `json:"settings,omitempty"`
+	DevPath            *string                                 `json:"devPath,omitempty"`
+	InstalledAt        int64                                   `json:"installedAt"`
+	GrantedPermissions []string                                `json:"grantedPermissions,omitempty"`
+	GrantedAt          *int64                                  `json:"grantedAt,omitempty"`
+	Error              *string                                 `json:"error,omitempty"`
+	ResolvedStyles     []PluginsGrantOutputResolvedStylesItem  `json:"resolvedStyles,omitempty"`
+	ResolvedUISlots    []PluginsGrantOutputResolvedUISlotsItem `json:"resolvedUISlots,omitempty"`
+	ResolvedStudios    []PluginsGrantOutputResolvedStudiosItem `json:"resolvedStudios,omitempty"`
+}
+
+type PluginsInstallDataInput struct {
+	Data any `json:"data"`
+}
+
+// PluginsInstallDataOutputManifestContributesAgentsItemType 枚举：custom | acp | http
+type PluginsInstallDataOutputManifestContributesAgentsItemType = string
+
+const (
+	PluginsInstallDataOutputManifestContributesAgentsItemTypeCustom PluginsInstallDataOutputManifestContributesAgentsItemType = "custom"
+	PluginsInstallDataOutputManifestContributesAgentsItemTypeAcp    PluginsInstallDataOutputManifestContributesAgentsItemType = "acp"
+	PluginsInstallDataOutputManifestContributesAgentsItemTypeHttp   PluginsInstallDataOutputManifestContributesAgentsItemType = "http"
+)
+
+type PluginsInstallDataOutputManifestContributesAgentsItem struct {
+	Type  PluginsInstallDataOutputManifestContributesAgentsItemType `json:"type"`
+	Entry string                                                    `json:"entry"`
+}
+
+// PluginsInstallDataOutputManifestContributesHooksItemRuntime 枚举：declarative | wasm | process | http
+type PluginsInstallDataOutputManifestContributesHooksItemRuntime = string
+
+const (
+	PluginsInstallDataOutputManifestContributesHooksItemRuntimeDeclarative PluginsInstallDataOutputManifestContributesHooksItemRuntime = "declarative"
+	PluginsInstallDataOutputManifestContributesHooksItemRuntimeWasm        PluginsInstallDataOutputManifestContributesHooksItemRuntime = "wasm"
+	PluginsInstallDataOutputManifestContributesHooksItemRuntimeProcess     PluginsInstallDataOutputManifestContributesHooksItemRuntime = "process"
+	PluginsInstallDataOutputManifestContributesHooksItemRuntimeHttp        PluginsInstallDataOutputManifestContributesHooksItemRuntime = "http"
+)
+
+type PluginsInstallDataOutputManifestContributesHooksItem struct {
+	Event   string                                                      `json:"event"`
+	Runtime PluginsInstallDataOutputManifestContributesHooksItemRuntime `json:"runtime"`
+	Entry   string                                                      `json:"entry"`
+}
+
+type PluginsInstallDataOutputManifestContributesUiSlotsItem struct {
+	Slot  string `json:"slot"`
+	Id    string `json:"id"`
+	Title string `json:"title"`
+	Entry string `json:"entry"`
+}
+
+type PluginsInstallDataOutputManifestContributesStudiosItem struct {
+	StudioType     string            `json:"studioType"`
+	Id             string            `json:"id"`
+	Title          map[string]string `json:"title"`
+	Icon           *string           `json:"icon,omitempty"`
+	Entry          string            `json:"entry"`
+	FileExtensions []string          `json:"fileExtensions,omitempty"`
+	Capabilities   []string          `json:"capabilities,omitempty"`
+}
+
+type PluginsInstallDataOutputManifestContributesCommandsItem struct {
+	Id       string            `json:"id"`
+	Title    map[string]string `json:"title"`
+	Category *string           `json:"category,omitempty"`
+}
+
+type PluginsInstallDataOutputManifestContributes struct {
+	Themes      []string                                                  `json:"themes,omitempty"`
+	Styles      []string                                                  `json:"styles,omitempty"`
+	Backgrounds []string                                                  `json:"backgrounds,omitempty"`
+	Layouts     []string                                                  `json:"layouts,omitempty"`
+	Characters  []string                                                  `json:"characters,omitempty"`
+	Agents      []PluginsInstallDataOutputManifestContributesAgentsItem   `json:"agents,omitempty"`
+	Skills      []string                                                  `json:"skills,omitempty"`
+	McpServers  []string                                                  `json:"mcpServers,omitempty"`
+	Hooks       []PluginsInstallDataOutputManifestContributesHooksItem    `json:"hooks,omitempty"`
+	UiSlots     []PluginsInstallDataOutputManifestContributesUiSlotsItem  `json:"uiSlots,omitempty"`
+	Bots        []string                                                  `json:"bots,omitempty"`
+	Connectors  []string                                                  `json:"connectors,omitempty"`
+	Studios     []PluginsInstallDataOutputManifestContributesStudiosItem  `json:"studios,omitempty"`
+	Commands    []PluginsInstallDataOutputManifestContributesCommandsItem `json:"commands,omitempty"`
+}
+
+type PluginsInstallDataOutputManifest struct {
+	SchemaVersion    int64                                        `json:"schemaVersion"`
+	Id               string                                       `json:"id"`
+	Version          string                                       `json:"version"`
+	BridgeApiVersion *string                                      `json:"bridgeApiVersion,omitempty"`
+	Name             map[string]string                            `json:"name"`
+	Description      map[string]string                            `json:"description,omitempty"`
+	Author           *string                                      `json:"author,omitempty"`
+	MinNomiVersion   *string                                      `json:"minNomiVersion,omitempty"`
+	Permissions      []string                                     `json:"permissions,omitempty"`
+	SettingsSchema   map[string]any                               `json:"settingsSchema,omitempty"`
+	Contributes      *PluginsInstallDataOutputManifestContributes `json:"contributes,omitempty"`
+}
+
+// PluginsInstallDataOutputTier 枚举：safe | sandboxed | native
+type PluginsInstallDataOutputTier = string
+
+const (
+	PluginsInstallDataOutputTierSafe      PluginsInstallDataOutputTier = "safe"
+	PluginsInstallDataOutputTierSandboxed PluginsInstallDataOutputTier = "sandboxed"
+	PluginsInstallDataOutputTierNative    PluginsInstallDataOutputTier = "native"
+)
+
+type PluginsInstallDataOutputResolvedStylesItem struct {
+	Path string `json:"path"`
+	Code string `json:"code"`
+}
+
+type PluginsInstallDataOutputResolvedUISlotsItem struct {
+	Slot  string `json:"slot"`
+	Id    string `json:"id"`
+	Title string `json:"title"`
+	Entry string `json:"entry"`
+	Url   string `json:"url"`
+}
+
+type PluginsInstallDataOutputResolvedStudiosItem struct {
+	PluginId       *string           `json:"pluginId,omitempty"`
+	StudioType     string            `json:"studioType"`
+	Id             string            `json:"id"`
+	Title          map[string]string `json:"title"`
+	IconUrl        *string           `json:"iconUrl,omitempty"`
+	Entry          string            `json:"entry"`
+	Url            string            `json:"url"`
+	FileExtensions []string          `json:"fileExtensions,omitempty"`
+	Capabilities   []string          `json:"capabilities,omitempty"`
+}
+
+type PluginsInstallDataOutput struct {
+	Id                 string                                        `json:"id"`
+	Manifest           PluginsInstallDataOutputManifest              `json:"manifest"`
+	Enabled            bool                                          `json:"enabled"`
+	Tier               PluginsInstallDataOutputTier                  `json:"tier"`
+	Settings           map[string]any                                `json:"settings,omitempty"`
+	DevPath            *string                                       `json:"devPath,omitempty"`
+	InstalledAt        int64                                         `json:"installedAt"`
+	GrantedPermissions []string                                      `json:"grantedPermissions,omitempty"`
+	GrantedAt          *int64                                        `json:"grantedAt,omitempty"`
+	Error              *string                                       `json:"error,omitempty"`
+	ResolvedStyles     []PluginsInstallDataOutputResolvedStylesItem  `json:"resolvedStyles,omitempty"`
+	ResolvedUISlots    []PluginsInstallDataOutputResolvedUISlotsItem `json:"resolvedUISlots,omitempty"`
+	ResolvedStudios    []PluginsInstallDataOutputResolvedStudiosItem `json:"resolvedStudios,omitempty"`
+}
+
+// PluginsInstallFileOutputManifestContributesAgentsItemType 枚举：custom | acp | http
+type PluginsInstallFileOutputManifestContributesAgentsItemType = string
+
+const (
+	PluginsInstallFileOutputManifestContributesAgentsItemTypeCustom PluginsInstallFileOutputManifestContributesAgentsItemType = "custom"
+	PluginsInstallFileOutputManifestContributesAgentsItemTypeAcp    PluginsInstallFileOutputManifestContributesAgentsItemType = "acp"
+	PluginsInstallFileOutputManifestContributesAgentsItemTypeHttp   PluginsInstallFileOutputManifestContributesAgentsItemType = "http"
+)
+
+type PluginsInstallFileOutputManifestContributesAgentsItem struct {
+	Type  PluginsInstallFileOutputManifestContributesAgentsItemType `json:"type"`
+	Entry string                                                    `json:"entry"`
+}
+
+// PluginsInstallFileOutputManifestContributesHooksItemRuntime 枚举：declarative | wasm | process | http
+type PluginsInstallFileOutputManifestContributesHooksItemRuntime = string
+
+const (
+	PluginsInstallFileOutputManifestContributesHooksItemRuntimeDeclarative PluginsInstallFileOutputManifestContributesHooksItemRuntime = "declarative"
+	PluginsInstallFileOutputManifestContributesHooksItemRuntimeWasm        PluginsInstallFileOutputManifestContributesHooksItemRuntime = "wasm"
+	PluginsInstallFileOutputManifestContributesHooksItemRuntimeProcess     PluginsInstallFileOutputManifestContributesHooksItemRuntime = "process"
+	PluginsInstallFileOutputManifestContributesHooksItemRuntimeHttp        PluginsInstallFileOutputManifestContributesHooksItemRuntime = "http"
+)
+
+type PluginsInstallFileOutputManifestContributesHooksItem struct {
+	Event   string                                                      `json:"event"`
+	Runtime PluginsInstallFileOutputManifestContributesHooksItemRuntime `json:"runtime"`
+	Entry   string                                                      `json:"entry"`
+}
+
+type PluginsInstallFileOutputManifestContributesUiSlotsItem struct {
+	Slot  string `json:"slot"`
+	Id    string `json:"id"`
+	Title string `json:"title"`
+	Entry string `json:"entry"`
+}
+
+type PluginsInstallFileOutputManifestContributesStudiosItem struct {
+	StudioType     string            `json:"studioType"`
+	Id             string            `json:"id"`
+	Title          map[string]string `json:"title"`
+	Icon           *string           `json:"icon,omitempty"`
+	Entry          string            `json:"entry"`
+	FileExtensions []string          `json:"fileExtensions,omitempty"`
+	Capabilities   []string          `json:"capabilities,omitempty"`
+}
+
+type PluginsInstallFileOutputManifestContributesCommandsItem struct {
+	Id       string            `json:"id"`
+	Title    map[string]string `json:"title"`
+	Category *string           `json:"category,omitempty"`
+}
+
+type PluginsInstallFileOutputManifestContributes struct {
+	Themes      []string                                                  `json:"themes,omitempty"`
+	Styles      []string                                                  `json:"styles,omitempty"`
+	Backgrounds []string                                                  `json:"backgrounds,omitempty"`
+	Layouts     []string                                                  `json:"layouts,omitempty"`
+	Characters  []string                                                  `json:"characters,omitempty"`
+	Agents      []PluginsInstallFileOutputManifestContributesAgentsItem   `json:"agents,omitempty"`
+	Skills      []string                                                  `json:"skills,omitempty"`
+	McpServers  []string                                                  `json:"mcpServers,omitempty"`
+	Hooks       []PluginsInstallFileOutputManifestContributesHooksItem    `json:"hooks,omitempty"`
+	UiSlots     []PluginsInstallFileOutputManifestContributesUiSlotsItem  `json:"uiSlots,omitempty"`
+	Bots        []string                                                  `json:"bots,omitempty"`
+	Connectors  []string                                                  `json:"connectors,omitempty"`
+	Studios     []PluginsInstallFileOutputManifestContributesStudiosItem  `json:"studios,omitempty"`
+	Commands    []PluginsInstallFileOutputManifestContributesCommandsItem `json:"commands,omitempty"`
+}
+
+type PluginsInstallFileOutputManifest struct {
+	SchemaVersion    int64                                        `json:"schemaVersion"`
+	Id               string                                       `json:"id"`
+	Version          string                                       `json:"version"`
+	BridgeApiVersion *string                                      `json:"bridgeApiVersion,omitempty"`
+	Name             map[string]string                            `json:"name"`
+	Description      map[string]string                            `json:"description,omitempty"`
+	Author           *string                                      `json:"author,omitempty"`
+	MinNomiVersion   *string                                      `json:"minNomiVersion,omitempty"`
+	Permissions      []string                                     `json:"permissions,omitempty"`
+	SettingsSchema   map[string]any                               `json:"settingsSchema,omitempty"`
+	Contributes      *PluginsInstallFileOutputManifestContributes `json:"contributes,omitempty"`
+}
+
+// PluginsInstallFileOutputTier 枚举：safe | sandboxed | native
+type PluginsInstallFileOutputTier = string
+
+const (
+	PluginsInstallFileOutputTierSafe      PluginsInstallFileOutputTier = "safe"
+	PluginsInstallFileOutputTierSandboxed PluginsInstallFileOutputTier = "sandboxed"
+	PluginsInstallFileOutputTierNative    PluginsInstallFileOutputTier = "native"
+)
+
+type PluginsInstallFileOutputResolvedStylesItem struct {
+	Path string `json:"path"`
+	Code string `json:"code"`
+}
+
+type PluginsInstallFileOutputResolvedUISlotsItem struct {
+	Slot  string `json:"slot"`
+	Id    string `json:"id"`
+	Title string `json:"title"`
+	Entry string `json:"entry"`
+	Url   string `json:"url"`
+}
+
+type PluginsInstallFileOutputResolvedStudiosItem struct {
+	PluginId       *string           `json:"pluginId,omitempty"`
+	StudioType     string            `json:"studioType"`
+	Id             string            `json:"id"`
+	Title          map[string]string `json:"title"`
+	IconUrl        *string           `json:"iconUrl,omitempty"`
+	Entry          string            `json:"entry"`
+	Url            string            `json:"url"`
+	FileExtensions []string          `json:"fileExtensions,omitempty"`
+	Capabilities   []string          `json:"capabilities,omitempty"`
+}
+
+type PluginsInstallFileOutput struct {
+	Id                 string                                        `json:"id"`
+	Manifest           PluginsInstallFileOutputManifest              `json:"manifest"`
+	Enabled            bool                                          `json:"enabled"`
+	Tier               PluginsInstallFileOutputTier                  `json:"tier"`
+	Settings           map[string]any                                `json:"settings,omitempty"`
+	DevPath            *string                                       `json:"devPath,omitempty"`
+	InstalledAt        int64                                         `json:"installedAt"`
+	GrantedPermissions []string                                      `json:"grantedPermissions,omitempty"`
+	GrantedAt          *int64                                        `json:"grantedAt,omitempty"`
+	Error              *string                                       `json:"error,omitempty"`
+	ResolvedStyles     []PluginsInstallFileOutputResolvedStylesItem  `json:"resolvedStyles,omitempty"`
+	ResolvedUISlots    []PluginsInstallFileOutputResolvedUISlotsItem `json:"resolvedUISlots,omitempty"`
+	ResolvedStudios    []PluginsInstallFileOutputResolvedStudiosItem `json:"resolvedStudios,omitempty"`
+}
+
+type PluginsInstallFromMarketplaceInput struct {
+	SourceId string  `json:"sourceId"`
+	PluginId string  `json:"pluginId"`
+	Version  *string `json:"version,omitempty"`
+}
+
+// PluginsInstallFromMarketplaceOutputManifestContributesAgentsItemType 枚举：custom | acp | http
+type PluginsInstallFromMarketplaceOutputManifestContributesAgentsItemType = string
+
+const (
+	PluginsInstallFromMarketplaceOutputManifestContributesAgentsItemTypeCustom PluginsInstallFromMarketplaceOutputManifestContributesAgentsItemType = "custom"
+	PluginsInstallFromMarketplaceOutputManifestContributesAgentsItemTypeAcp    PluginsInstallFromMarketplaceOutputManifestContributesAgentsItemType = "acp"
+	PluginsInstallFromMarketplaceOutputManifestContributesAgentsItemTypeHttp   PluginsInstallFromMarketplaceOutputManifestContributesAgentsItemType = "http"
+)
+
+type PluginsInstallFromMarketplaceOutputManifestContributesAgentsItem struct {
+	Type  PluginsInstallFromMarketplaceOutputManifestContributesAgentsItemType `json:"type"`
+	Entry string                                                               `json:"entry"`
+}
+
+// PluginsInstallFromMarketplaceOutputManifestContributesHooksItemRuntime 枚举：declarative | wasm | process | http
+type PluginsInstallFromMarketplaceOutputManifestContributesHooksItemRuntime = string
+
+const (
+	PluginsInstallFromMarketplaceOutputManifestContributesHooksItemRuntimeDeclarative PluginsInstallFromMarketplaceOutputManifestContributesHooksItemRuntime = "declarative"
+	PluginsInstallFromMarketplaceOutputManifestContributesHooksItemRuntimeWasm        PluginsInstallFromMarketplaceOutputManifestContributesHooksItemRuntime = "wasm"
+	PluginsInstallFromMarketplaceOutputManifestContributesHooksItemRuntimeProcess     PluginsInstallFromMarketplaceOutputManifestContributesHooksItemRuntime = "process"
+	PluginsInstallFromMarketplaceOutputManifestContributesHooksItemRuntimeHttp        PluginsInstallFromMarketplaceOutputManifestContributesHooksItemRuntime = "http"
+)
+
+type PluginsInstallFromMarketplaceOutputManifestContributesHooksItem struct {
+	Event   string                                                                 `json:"event"`
+	Runtime PluginsInstallFromMarketplaceOutputManifestContributesHooksItemRuntime `json:"runtime"`
+	Entry   string                                                                 `json:"entry"`
+}
+
+type PluginsInstallFromMarketplaceOutputManifestContributesUiSlotsItem struct {
+	Slot  string `json:"slot"`
+	Id    string `json:"id"`
+	Title string `json:"title"`
+	Entry string `json:"entry"`
+}
+
+type PluginsInstallFromMarketplaceOutputManifestContributesStudiosItem struct {
+	StudioType     string            `json:"studioType"`
+	Id             string            `json:"id"`
+	Title          map[string]string `json:"title"`
+	Icon           *string           `json:"icon,omitempty"`
+	Entry          string            `json:"entry"`
+	FileExtensions []string          `json:"fileExtensions,omitempty"`
+	Capabilities   []string          `json:"capabilities,omitempty"`
+}
+
+type PluginsInstallFromMarketplaceOutputManifestContributesCommandsItem struct {
+	Id       string            `json:"id"`
+	Title    map[string]string `json:"title"`
+	Category *string           `json:"category,omitempty"`
+}
+
+type PluginsInstallFromMarketplaceOutputManifestContributes struct {
+	Themes      []string                                                             `json:"themes,omitempty"`
+	Styles      []string                                                             `json:"styles,omitempty"`
+	Backgrounds []string                                                             `json:"backgrounds,omitempty"`
+	Layouts     []string                                                             `json:"layouts,omitempty"`
+	Characters  []string                                                             `json:"characters,omitempty"`
+	Agents      []PluginsInstallFromMarketplaceOutputManifestContributesAgentsItem   `json:"agents,omitempty"`
+	Skills      []string                                                             `json:"skills,omitempty"`
+	McpServers  []string                                                             `json:"mcpServers,omitempty"`
+	Hooks       []PluginsInstallFromMarketplaceOutputManifestContributesHooksItem    `json:"hooks,omitempty"`
+	UiSlots     []PluginsInstallFromMarketplaceOutputManifestContributesUiSlotsItem  `json:"uiSlots,omitempty"`
+	Bots        []string                                                             `json:"bots,omitempty"`
+	Connectors  []string                                                             `json:"connectors,omitempty"`
+	Studios     []PluginsInstallFromMarketplaceOutputManifestContributesStudiosItem  `json:"studios,omitempty"`
+	Commands    []PluginsInstallFromMarketplaceOutputManifestContributesCommandsItem `json:"commands,omitempty"`
+}
+
+type PluginsInstallFromMarketplaceOutputManifest struct {
+	SchemaVersion    int64                                                   `json:"schemaVersion"`
+	Id               string                                                  `json:"id"`
+	Version          string                                                  `json:"version"`
+	BridgeApiVersion *string                                                 `json:"bridgeApiVersion,omitempty"`
+	Name             map[string]string                                       `json:"name"`
+	Description      map[string]string                                       `json:"description,omitempty"`
+	Author           *string                                                 `json:"author,omitempty"`
+	MinNomiVersion   *string                                                 `json:"minNomiVersion,omitempty"`
+	Permissions      []string                                                `json:"permissions,omitempty"`
+	SettingsSchema   map[string]any                                          `json:"settingsSchema,omitempty"`
+	Contributes      *PluginsInstallFromMarketplaceOutputManifestContributes `json:"contributes,omitempty"`
+}
+
+// PluginsInstallFromMarketplaceOutputTier 枚举：safe | sandboxed | native
+type PluginsInstallFromMarketplaceOutputTier = string
+
+const (
+	PluginsInstallFromMarketplaceOutputTierSafe      PluginsInstallFromMarketplaceOutputTier = "safe"
+	PluginsInstallFromMarketplaceOutputTierSandboxed PluginsInstallFromMarketplaceOutputTier = "sandboxed"
+	PluginsInstallFromMarketplaceOutputTierNative    PluginsInstallFromMarketplaceOutputTier = "native"
+)
+
+type PluginsInstallFromMarketplaceOutputResolvedStylesItem struct {
+	Path string `json:"path"`
+	Code string `json:"code"`
+}
+
+type PluginsInstallFromMarketplaceOutputResolvedUISlotsItem struct {
+	Slot  string `json:"slot"`
+	Id    string `json:"id"`
+	Title string `json:"title"`
+	Entry string `json:"entry"`
+	Url   string `json:"url"`
+}
+
+type PluginsInstallFromMarketplaceOutputResolvedStudiosItem struct {
+	PluginId       *string           `json:"pluginId,omitempty"`
+	StudioType     string            `json:"studioType"`
+	Id             string            `json:"id"`
+	Title          map[string]string `json:"title"`
+	IconUrl        *string           `json:"iconUrl,omitempty"`
+	Entry          string            `json:"entry"`
+	Url            string            `json:"url"`
+	FileExtensions []string          `json:"fileExtensions,omitempty"`
+	Capabilities   []string          `json:"capabilities,omitempty"`
+}
+
+type PluginsInstallFromMarketplaceOutput struct {
+	Id                 string                                                   `json:"id"`
+	Manifest           PluginsInstallFromMarketplaceOutputManifest              `json:"manifest"`
+	Enabled            bool                                                     `json:"enabled"`
+	Tier               PluginsInstallFromMarketplaceOutputTier                  `json:"tier"`
+	Settings           map[string]any                                           `json:"settings,omitempty"`
+	DevPath            *string                                                  `json:"devPath,omitempty"`
+	InstalledAt        int64                                                    `json:"installedAt"`
+	GrantedPermissions []string                                                 `json:"grantedPermissions,omitempty"`
+	GrantedAt          *int64                                                   `json:"grantedAt,omitempty"`
+	Error              *string                                                  `json:"error,omitempty"`
+	ResolvedStyles     []PluginsInstallFromMarketplaceOutputResolvedStylesItem  `json:"resolvedStyles,omitempty"`
+	ResolvedUISlots    []PluginsInstallFromMarketplaceOutputResolvedUISlotsItem `json:"resolvedUISlots,omitempty"`
+	ResolvedStudios    []PluginsInstallFromMarketplaceOutputResolvedStudiosItem `json:"resolvedStudios,omitempty"`
+}
+
+// PluginsListOutputItemManifestContributesAgentsItemType 枚举：custom | acp | http
+type PluginsListOutputItemManifestContributesAgentsItemType = string
+
+const (
+	PluginsListOutputItemManifestContributesAgentsItemTypeCustom PluginsListOutputItemManifestContributesAgentsItemType = "custom"
+	PluginsListOutputItemManifestContributesAgentsItemTypeAcp    PluginsListOutputItemManifestContributesAgentsItemType = "acp"
+	PluginsListOutputItemManifestContributesAgentsItemTypeHttp   PluginsListOutputItemManifestContributesAgentsItemType = "http"
+)
+
+type PluginsListOutputItemManifestContributesAgentsItem struct {
+	Type  PluginsListOutputItemManifestContributesAgentsItemType `json:"type"`
+	Entry string                                                 `json:"entry"`
+}
+
+// PluginsListOutputItemManifestContributesHooksItemRuntime 枚举：declarative | wasm | process | http
+type PluginsListOutputItemManifestContributesHooksItemRuntime = string
+
+const (
+	PluginsListOutputItemManifestContributesHooksItemRuntimeDeclarative PluginsListOutputItemManifestContributesHooksItemRuntime = "declarative"
+	PluginsListOutputItemManifestContributesHooksItemRuntimeWasm        PluginsListOutputItemManifestContributesHooksItemRuntime = "wasm"
+	PluginsListOutputItemManifestContributesHooksItemRuntimeProcess     PluginsListOutputItemManifestContributesHooksItemRuntime = "process"
+	PluginsListOutputItemManifestContributesHooksItemRuntimeHttp        PluginsListOutputItemManifestContributesHooksItemRuntime = "http"
+)
+
+type PluginsListOutputItemManifestContributesHooksItem struct {
+	Event   string                                                   `json:"event"`
+	Runtime PluginsListOutputItemManifestContributesHooksItemRuntime `json:"runtime"`
+	Entry   string                                                   `json:"entry"`
+}
+
+type PluginsListOutputItemManifestContributesUiSlotsItem struct {
+	Slot  string `json:"slot"`
+	Id    string `json:"id"`
+	Title string `json:"title"`
+	Entry string `json:"entry"`
+}
+
+type PluginsListOutputItemManifestContributesStudiosItem struct {
+	StudioType     string            `json:"studioType"`
+	Id             string            `json:"id"`
+	Title          map[string]string `json:"title"`
+	Icon           *string           `json:"icon,omitempty"`
+	Entry          string            `json:"entry"`
+	FileExtensions []string          `json:"fileExtensions,omitempty"`
+	Capabilities   []string          `json:"capabilities,omitempty"`
+}
+
+type PluginsListOutputItemManifestContributesCommandsItem struct {
+	Id       string            `json:"id"`
+	Title    map[string]string `json:"title"`
+	Category *string           `json:"category,omitempty"`
+}
+
+type PluginsListOutputItemManifestContributes struct {
+	Themes      []string                                               `json:"themes,omitempty"`
+	Styles      []string                                               `json:"styles,omitempty"`
+	Backgrounds []string                                               `json:"backgrounds,omitempty"`
+	Layouts     []string                                               `json:"layouts,omitempty"`
+	Characters  []string                                               `json:"characters,omitempty"`
+	Agents      []PluginsListOutputItemManifestContributesAgentsItem   `json:"agents,omitempty"`
+	Skills      []string                                               `json:"skills,omitempty"`
+	McpServers  []string                                               `json:"mcpServers,omitempty"`
+	Hooks       []PluginsListOutputItemManifestContributesHooksItem    `json:"hooks,omitempty"`
+	UiSlots     []PluginsListOutputItemManifestContributesUiSlotsItem  `json:"uiSlots,omitempty"`
+	Bots        []string                                               `json:"bots,omitempty"`
+	Connectors  []string                                               `json:"connectors,omitempty"`
+	Studios     []PluginsListOutputItemManifestContributesStudiosItem  `json:"studios,omitempty"`
+	Commands    []PluginsListOutputItemManifestContributesCommandsItem `json:"commands,omitempty"`
+}
+
+type PluginsListOutputItemManifest struct {
+	SchemaVersion    int64                                     `json:"schemaVersion"`
+	Id               string                                    `json:"id"`
+	Version          string                                    `json:"version"`
+	BridgeApiVersion *string                                   `json:"bridgeApiVersion,omitempty"`
+	Name             map[string]string                         `json:"name"`
+	Description      map[string]string                         `json:"description,omitempty"`
+	Author           *string                                   `json:"author,omitempty"`
+	MinNomiVersion   *string                                   `json:"minNomiVersion,omitempty"`
+	Permissions      []string                                  `json:"permissions,omitempty"`
+	SettingsSchema   map[string]any                            `json:"settingsSchema,omitempty"`
+	Contributes      *PluginsListOutputItemManifestContributes `json:"contributes,omitempty"`
+}
+
+// PluginsListOutputItemTier 枚举：safe | sandboxed | native
+type PluginsListOutputItemTier = string
+
+const (
+	PluginsListOutputItemTierSafe      PluginsListOutputItemTier = "safe"
+	PluginsListOutputItemTierSandboxed PluginsListOutputItemTier = "sandboxed"
+	PluginsListOutputItemTierNative    PluginsListOutputItemTier = "native"
+)
+
+type PluginsListOutputItemResolvedStylesItem struct {
+	Path string `json:"path"`
+	Code string `json:"code"`
+}
+
+type PluginsListOutputItemResolvedUISlotsItem struct {
+	Slot  string `json:"slot"`
+	Id    string `json:"id"`
+	Title string `json:"title"`
+	Entry string `json:"entry"`
+	Url   string `json:"url"`
+}
+
+type PluginsListOutputItemResolvedStudiosItem struct {
+	PluginId       *string           `json:"pluginId,omitempty"`
+	StudioType     string            `json:"studioType"`
+	Id             string            `json:"id"`
+	Title          map[string]string `json:"title"`
+	IconUrl        *string           `json:"iconUrl,omitempty"`
+	Entry          string            `json:"entry"`
+	Url            string            `json:"url"`
+	FileExtensions []string          `json:"fileExtensions,omitempty"`
+	Capabilities   []string          `json:"capabilities,omitempty"`
+}
+
+type PluginsListOutputItem struct {
+	Id                 string                                     `json:"id"`
+	Manifest           PluginsListOutputItemManifest              `json:"manifest"`
+	Enabled            bool                                       `json:"enabled"`
+	Tier               PluginsListOutputItemTier                  `json:"tier"`
+	Settings           map[string]any                             `json:"settings,omitempty"`
+	DevPath            *string                                    `json:"devPath,omitempty"`
+	InstalledAt        int64                                      `json:"installedAt"`
+	GrantedPermissions []string                                   `json:"grantedPermissions,omitempty"`
+	GrantedAt          *int64                                     `json:"grantedAt,omitempty"`
+	Error              *string                                    `json:"error,omitempty"`
+	ResolvedStyles     []PluginsListOutputItemResolvedStylesItem  `json:"resolvedStyles,omitempty"`
+	ResolvedUISlots    []PluginsListOutputItemResolvedUISlotsItem `json:"resolvedUISlots,omitempty"`
+	ResolvedStudios    []PluginsListOutputItemResolvedStudiosItem `json:"resolvedStudios,omitempty"`
+}
+
+type PluginsMarketplaceCatalogOutputEntriesItem struct {
+	Id          string            `json:"id"`
+	Version     string            `json:"version"`
+	Name        map[string]string `json:"name"`
+	Description map[string]string `json:"description,omitempty"`
+	Author      *string           `json:"author,omitempty"`
+	DownloadUrl string            `json:"downloadUrl"`
+	Sha256      string            `json:"sha256"`
+	Tags        []string          `json:"tags,omitempty"`
+	Tier        *string           `json:"tier,omitempty"`
+	SourceId    string            `json:"sourceId"`
+}
+
+type PluginsMarketplaceCatalogOutputSourcesItem struct {
+	Id    string  `json:"id"`
+	Ok    bool    `json:"ok"`
+	Error *string `json:"error,omitempty"`
+}
+
+type PluginsMarketplaceCatalogOutput struct {
+	Entries []PluginsMarketplaceCatalogOutputEntriesItem `json:"entries"`
+	Sources []PluginsMarketplaceCatalogOutputSourcesItem `json:"sources"`
+}
+
+type PluginsMarketplaceSourcesOutputItem struct {
+	Id            string `json:"id"`
+	Name          string `json:"name"`
+	Url           string `json:"url"`
+	Enabled       bool   `json:"enabled"`
+	AllowLoopback bool   `json:"allowLoopback"`
+	UpdatedAt     int64  `json:"updatedAt"`
+}
+
+type PluginsMountCloseInput struct {
+	MountId string `json:"mountId"`
+}
+
+// PluginsMountDevOutputManifestContributesAgentsItemType 枚举：custom | acp | http
+type PluginsMountDevOutputManifestContributesAgentsItemType = string
+
+const (
+	PluginsMountDevOutputManifestContributesAgentsItemTypeCustom PluginsMountDevOutputManifestContributesAgentsItemType = "custom"
+	PluginsMountDevOutputManifestContributesAgentsItemTypeAcp    PluginsMountDevOutputManifestContributesAgentsItemType = "acp"
+	PluginsMountDevOutputManifestContributesAgentsItemTypeHttp   PluginsMountDevOutputManifestContributesAgentsItemType = "http"
+)
+
+type PluginsMountDevOutputManifestContributesAgentsItem struct {
+	Type  PluginsMountDevOutputManifestContributesAgentsItemType `json:"type"`
+	Entry string                                                 `json:"entry"`
+}
+
+// PluginsMountDevOutputManifestContributesHooksItemRuntime 枚举：declarative | wasm | process | http
+type PluginsMountDevOutputManifestContributesHooksItemRuntime = string
+
+const (
+	PluginsMountDevOutputManifestContributesHooksItemRuntimeDeclarative PluginsMountDevOutputManifestContributesHooksItemRuntime = "declarative"
+	PluginsMountDevOutputManifestContributesHooksItemRuntimeWasm        PluginsMountDevOutputManifestContributesHooksItemRuntime = "wasm"
+	PluginsMountDevOutputManifestContributesHooksItemRuntimeProcess     PluginsMountDevOutputManifestContributesHooksItemRuntime = "process"
+	PluginsMountDevOutputManifestContributesHooksItemRuntimeHttp        PluginsMountDevOutputManifestContributesHooksItemRuntime = "http"
+)
+
+type PluginsMountDevOutputManifestContributesHooksItem struct {
+	Event   string                                                   `json:"event"`
+	Runtime PluginsMountDevOutputManifestContributesHooksItemRuntime `json:"runtime"`
+	Entry   string                                                   `json:"entry"`
+}
+
+type PluginsMountDevOutputManifestContributesUiSlotsItem struct {
+	Slot  string `json:"slot"`
+	Id    string `json:"id"`
+	Title string `json:"title"`
+	Entry string `json:"entry"`
+}
+
+type PluginsMountDevOutputManifestContributesStudiosItem struct {
+	StudioType     string            `json:"studioType"`
+	Id             string            `json:"id"`
+	Title          map[string]string `json:"title"`
+	Icon           *string           `json:"icon,omitempty"`
+	Entry          string            `json:"entry"`
+	FileExtensions []string          `json:"fileExtensions,omitempty"`
+	Capabilities   []string          `json:"capabilities,omitempty"`
+}
+
+type PluginsMountDevOutputManifestContributesCommandsItem struct {
+	Id       string            `json:"id"`
+	Title    map[string]string `json:"title"`
+	Category *string           `json:"category,omitempty"`
+}
+
+type PluginsMountDevOutputManifestContributes struct {
+	Themes      []string                                               `json:"themes,omitempty"`
+	Styles      []string                                               `json:"styles,omitempty"`
+	Backgrounds []string                                               `json:"backgrounds,omitempty"`
+	Layouts     []string                                               `json:"layouts,omitempty"`
+	Characters  []string                                               `json:"characters,omitempty"`
+	Agents      []PluginsMountDevOutputManifestContributesAgentsItem   `json:"agents,omitempty"`
+	Skills      []string                                               `json:"skills,omitempty"`
+	McpServers  []string                                               `json:"mcpServers,omitempty"`
+	Hooks       []PluginsMountDevOutputManifestContributesHooksItem    `json:"hooks,omitempty"`
+	UiSlots     []PluginsMountDevOutputManifestContributesUiSlotsItem  `json:"uiSlots,omitempty"`
+	Bots        []string                                               `json:"bots,omitempty"`
+	Connectors  []string                                               `json:"connectors,omitempty"`
+	Studios     []PluginsMountDevOutputManifestContributesStudiosItem  `json:"studios,omitempty"`
+	Commands    []PluginsMountDevOutputManifestContributesCommandsItem `json:"commands,omitempty"`
+}
+
+type PluginsMountDevOutputManifest struct {
+	SchemaVersion    int64                                     `json:"schemaVersion"`
+	Id               string                                    `json:"id"`
+	Version          string                                    `json:"version"`
+	BridgeApiVersion *string                                   `json:"bridgeApiVersion,omitempty"`
+	Name             map[string]string                         `json:"name"`
+	Description      map[string]string                         `json:"description,omitempty"`
+	Author           *string                                   `json:"author,omitempty"`
+	MinNomiVersion   *string                                   `json:"minNomiVersion,omitempty"`
+	Permissions      []string                                  `json:"permissions,omitempty"`
+	SettingsSchema   map[string]any                            `json:"settingsSchema,omitempty"`
+	Contributes      *PluginsMountDevOutputManifestContributes `json:"contributes,omitempty"`
+}
+
+// PluginsMountDevOutputTier 枚举：safe | sandboxed | native
+type PluginsMountDevOutputTier = string
+
+const (
+	PluginsMountDevOutputTierSafe      PluginsMountDevOutputTier = "safe"
+	PluginsMountDevOutputTierSandboxed PluginsMountDevOutputTier = "sandboxed"
+	PluginsMountDevOutputTierNative    PluginsMountDevOutputTier = "native"
+)
+
+type PluginsMountDevOutputResolvedStylesItem struct {
+	Path string `json:"path"`
+	Code string `json:"code"`
+}
+
+type PluginsMountDevOutputResolvedUISlotsItem struct {
+	Slot  string `json:"slot"`
+	Id    string `json:"id"`
+	Title string `json:"title"`
+	Entry string `json:"entry"`
+	Url   string `json:"url"`
+}
+
+type PluginsMountDevOutputResolvedStudiosItem struct {
+	PluginId       *string           `json:"pluginId,omitempty"`
+	StudioType     string            `json:"studioType"`
+	Id             string            `json:"id"`
+	Title          map[string]string `json:"title"`
+	IconUrl        *string           `json:"iconUrl,omitempty"`
+	Entry          string            `json:"entry"`
+	Url            string            `json:"url"`
+	FileExtensions []string          `json:"fileExtensions,omitempty"`
+	Capabilities   []string          `json:"capabilities,omitempty"`
+}
+
+type PluginsMountDevOutput struct {
+	Id                 string                                     `json:"id"`
+	Manifest           PluginsMountDevOutputManifest              `json:"manifest"`
+	Enabled            bool                                       `json:"enabled"`
+	Tier               PluginsMountDevOutputTier                  `json:"tier"`
+	Settings           map[string]any                             `json:"settings,omitempty"`
+	DevPath            *string                                    `json:"devPath,omitempty"`
+	InstalledAt        int64                                      `json:"installedAt"`
+	GrantedPermissions []string                                   `json:"grantedPermissions,omitempty"`
+	GrantedAt          *int64                                     `json:"grantedAt,omitempty"`
+	Error              *string                                    `json:"error,omitempty"`
+	ResolvedStyles     []PluginsMountDevOutputResolvedStylesItem  `json:"resolvedStyles,omitempty"`
+	ResolvedUISlots    []PluginsMountDevOutputResolvedUISlotsItem `json:"resolvedUISlots,omitempty"`
+	ResolvedStudios    []PluginsMountDevOutputResolvedStudiosItem `json:"resolvedStudios,omitempty"`
+}
+
+type PluginsMountOpenInput struct {
+	PluginId   string  `json:"pluginId"`
+	MountId    string  `json:"mountId"`
+	Slot       string  `json:"slot"`
+	SlotId     string  `json:"slotId"`
+	DocId      *string `json:"docId,omitempty"`
+	ProjectId  *string `json:"projectId,omitempty"`
+	SessionId  *string `json:"sessionId,omitempty"`
+	StudioType *string `json:"studioType,omitempty"`
+}
+
+type PluginsReloadInput struct {
+	Id string `json:"id"`
+}
+
+// PluginsReloadOutputManifestContributesAgentsItemType 枚举：custom | acp | http
+type PluginsReloadOutputManifestContributesAgentsItemType = string
+
+const (
+	PluginsReloadOutputManifestContributesAgentsItemTypeCustom PluginsReloadOutputManifestContributesAgentsItemType = "custom"
+	PluginsReloadOutputManifestContributesAgentsItemTypeAcp    PluginsReloadOutputManifestContributesAgentsItemType = "acp"
+	PluginsReloadOutputManifestContributesAgentsItemTypeHttp   PluginsReloadOutputManifestContributesAgentsItemType = "http"
+)
+
+type PluginsReloadOutputManifestContributesAgentsItem struct {
+	Type  PluginsReloadOutputManifestContributesAgentsItemType `json:"type"`
+	Entry string                                               `json:"entry"`
+}
+
+// PluginsReloadOutputManifestContributesHooksItemRuntime 枚举：declarative | wasm | process | http
+type PluginsReloadOutputManifestContributesHooksItemRuntime = string
+
+const (
+	PluginsReloadOutputManifestContributesHooksItemRuntimeDeclarative PluginsReloadOutputManifestContributesHooksItemRuntime = "declarative"
+	PluginsReloadOutputManifestContributesHooksItemRuntimeWasm        PluginsReloadOutputManifestContributesHooksItemRuntime = "wasm"
+	PluginsReloadOutputManifestContributesHooksItemRuntimeProcess     PluginsReloadOutputManifestContributesHooksItemRuntime = "process"
+	PluginsReloadOutputManifestContributesHooksItemRuntimeHttp        PluginsReloadOutputManifestContributesHooksItemRuntime = "http"
+)
+
+type PluginsReloadOutputManifestContributesHooksItem struct {
+	Event   string                                                 `json:"event"`
+	Runtime PluginsReloadOutputManifestContributesHooksItemRuntime `json:"runtime"`
+	Entry   string                                                 `json:"entry"`
+}
+
+type PluginsReloadOutputManifestContributesUiSlotsItem struct {
+	Slot  string `json:"slot"`
+	Id    string `json:"id"`
+	Title string `json:"title"`
+	Entry string `json:"entry"`
+}
+
+type PluginsReloadOutputManifestContributesStudiosItem struct {
+	StudioType     string            `json:"studioType"`
+	Id             string            `json:"id"`
+	Title          map[string]string `json:"title"`
+	Icon           *string           `json:"icon,omitempty"`
+	Entry          string            `json:"entry"`
+	FileExtensions []string          `json:"fileExtensions,omitempty"`
+	Capabilities   []string          `json:"capabilities,omitempty"`
+}
+
+type PluginsReloadOutputManifestContributesCommandsItem struct {
+	Id       string            `json:"id"`
+	Title    map[string]string `json:"title"`
+	Category *string           `json:"category,omitempty"`
+}
+
+type PluginsReloadOutputManifestContributes struct {
+	Themes      []string                                             `json:"themes,omitempty"`
+	Styles      []string                                             `json:"styles,omitempty"`
+	Backgrounds []string                                             `json:"backgrounds,omitempty"`
+	Layouts     []string                                             `json:"layouts,omitempty"`
+	Characters  []string                                             `json:"characters,omitempty"`
+	Agents      []PluginsReloadOutputManifestContributesAgentsItem   `json:"agents,omitempty"`
+	Skills      []string                                             `json:"skills,omitempty"`
+	McpServers  []string                                             `json:"mcpServers,omitempty"`
+	Hooks       []PluginsReloadOutputManifestContributesHooksItem    `json:"hooks,omitempty"`
+	UiSlots     []PluginsReloadOutputManifestContributesUiSlotsItem  `json:"uiSlots,omitempty"`
+	Bots        []string                                             `json:"bots,omitempty"`
+	Connectors  []string                                             `json:"connectors,omitempty"`
+	Studios     []PluginsReloadOutputManifestContributesStudiosItem  `json:"studios,omitempty"`
+	Commands    []PluginsReloadOutputManifestContributesCommandsItem `json:"commands,omitempty"`
+}
+
+type PluginsReloadOutputManifest struct {
+	SchemaVersion    int64                                   `json:"schemaVersion"`
+	Id               string                                  `json:"id"`
+	Version          string                                  `json:"version"`
+	BridgeApiVersion *string                                 `json:"bridgeApiVersion,omitempty"`
+	Name             map[string]string                       `json:"name"`
+	Description      map[string]string                       `json:"description,omitempty"`
+	Author           *string                                 `json:"author,omitempty"`
+	MinNomiVersion   *string                                 `json:"minNomiVersion,omitempty"`
+	Permissions      []string                                `json:"permissions,omitempty"`
+	SettingsSchema   map[string]any                          `json:"settingsSchema,omitempty"`
+	Contributes      *PluginsReloadOutputManifestContributes `json:"contributes,omitempty"`
+}
+
+// PluginsReloadOutputTier 枚举：safe | sandboxed | native
+type PluginsReloadOutputTier = string
+
+const (
+	PluginsReloadOutputTierSafe      PluginsReloadOutputTier = "safe"
+	PluginsReloadOutputTierSandboxed PluginsReloadOutputTier = "sandboxed"
+	PluginsReloadOutputTierNative    PluginsReloadOutputTier = "native"
+)
+
+type PluginsReloadOutputResolvedStylesItem struct {
+	Path string `json:"path"`
+	Code string `json:"code"`
+}
+
+type PluginsReloadOutputResolvedUISlotsItem struct {
+	Slot  string `json:"slot"`
+	Id    string `json:"id"`
+	Title string `json:"title"`
+	Entry string `json:"entry"`
+	Url   string `json:"url"`
+}
+
+type PluginsReloadOutputResolvedStudiosItem struct {
+	PluginId       *string           `json:"pluginId,omitempty"`
+	StudioType     string            `json:"studioType"`
+	Id             string            `json:"id"`
+	Title          map[string]string `json:"title"`
+	IconUrl        *string           `json:"iconUrl,omitempty"`
+	Entry          string            `json:"entry"`
+	Url            string            `json:"url"`
+	FileExtensions []string          `json:"fileExtensions,omitempty"`
+	Capabilities   []string          `json:"capabilities,omitempty"`
+}
+
+type PluginsReloadOutput struct {
+	Id                 string                                   `json:"id"`
+	Manifest           PluginsReloadOutputManifest              `json:"manifest"`
+	Enabled            bool                                     `json:"enabled"`
+	Tier               PluginsReloadOutputTier                  `json:"tier"`
+	Settings           map[string]any                           `json:"settings,omitempty"`
+	DevPath            *string                                  `json:"devPath,omitempty"`
+	InstalledAt        int64                                    `json:"installedAt"`
+	GrantedPermissions []string                                 `json:"grantedPermissions,omitempty"`
+	GrantedAt          *int64                                   `json:"grantedAt,omitempty"`
+	Error              *string                                  `json:"error,omitempty"`
+	ResolvedStyles     []PluginsReloadOutputResolvedStylesItem  `json:"resolvedStyles,omitempty"`
+	ResolvedUISlots    []PluginsReloadOutputResolvedUISlotsItem `json:"resolvedUISlots,omitempty"`
+	ResolvedStudios    []PluginsReloadOutputResolvedStudiosItem `json:"resolvedStudios,omitempty"`
+}
+
+type PluginsSaveLoopbackMarketplaceSourceInput struct {
+	Id            string `json:"id"`
+	Name          string `json:"name"`
+	Url           string `json:"url"`
+	Enabled       bool   `json:"enabled"`
+	AllowLoopback bool   `json:"allowLoopback"`
+	UpdatedAt     int64  `json:"updatedAt"`
+}
+
+type PluginsSaveLoopbackMarketplaceSourceOutput struct {
+	Id            string `json:"id"`
+	Name          string `json:"name"`
+	Url           string `json:"url"`
+	Enabled       bool   `json:"enabled"`
+	AllowLoopback bool   `json:"allowLoopback"`
+	UpdatedAt     int64  `json:"updatedAt"`
+}
+
+type PluginsSaveMarketplaceSourceInput struct {
+	Id            string `json:"id"`
+	Name          string `json:"name"`
+	Url           string `json:"url"`
+	Enabled       bool   `json:"enabled"`
+	AllowLoopback bool   `json:"allowLoopback"`
+	UpdatedAt     int64  `json:"updatedAt"`
+}
+
+type PluginsSaveMarketplaceSourceOutput struct {
+	Id            string `json:"id"`
+	Name          string `json:"name"`
+	Url           string `json:"url"`
+	Enabled       bool   `json:"enabled"`
+	AllowLoopback bool   `json:"allowLoopback"`
+	UpdatedAt     int64  `json:"updatedAt"`
+}
+
+type PluginsSetEnabledInput struct {
+	Id      string `json:"id"`
+	Enabled bool   `json:"enabled"`
+}
+
+// PluginsSetEnabledOutputManifestContributesAgentsItemType 枚举：custom | acp | http
+type PluginsSetEnabledOutputManifestContributesAgentsItemType = string
+
+const (
+	PluginsSetEnabledOutputManifestContributesAgentsItemTypeCustom PluginsSetEnabledOutputManifestContributesAgentsItemType = "custom"
+	PluginsSetEnabledOutputManifestContributesAgentsItemTypeAcp    PluginsSetEnabledOutputManifestContributesAgentsItemType = "acp"
+	PluginsSetEnabledOutputManifestContributesAgentsItemTypeHttp   PluginsSetEnabledOutputManifestContributesAgentsItemType = "http"
+)
+
+type PluginsSetEnabledOutputManifestContributesAgentsItem struct {
+	Type  PluginsSetEnabledOutputManifestContributesAgentsItemType `json:"type"`
+	Entry string                                                   `json:"entry"`
+}
+
+// PluginsSetEnabledOutputManifestContributesHooksItemRuntime 枚举：declarative | wasm | process | http
+type PluginsSetEnabledOutputManifestContributesHooksItemRuntime = string
+
+const (
+	PluginsSetEnabledOutputManifestContributesHooksItemRuntimeDeclarative PluginsSetEnabledOutputManifestContributesHooksItemRuntime = "declarative"
+	PluginsSetEnabledOutputManifestContributesHooksItemRuntimeWasm        PluginsSetEnabledOutputManifestContributesHooksItemRuntime = "wasm"
+	PluginsSetEnabledOutputManifestContributesHooksItemRuntimeProcess     PluginsSetEnabledOutputManifestContributesHooksItemRuntime = "process"
+	PluginsSetEnabledOutputManifestContributesHooksItemRuntimeHttp        PluginsSetEnabledOutputManifestContributesHooksItemRuntime = "http"
+)
+
+type PluginsSetEnabledOutputManifestContributesHooksItem struct {
+	Event   string                                                     `json:"event"`
+	Runtime PluginsSetEnabledOutputManifestContributesHooksItemRuntime `json:"runtime"`
+	Entry   string                                                     `json:"entry"`
+}
+
+type PluginsSetEnabledOutputManifestContributesUiSlotsItem struct {
+	Slot  string `json:"slot"`
+	Id    string `json:"id"`
+	Title string `json:"title"`
+	Entry string `json:"entry"`
+}
+
+type PluginsSetEnabledOutputManifestContributesStudiosItem struct {
+	StudioType     string            `json:"studioType"`
+	Id             string            `json:"id"`
+	Title          map[string]string `json:"title"`
+	Icon           *string           `json:"icon,omitempty"`
+	Entry          string            `json:"entry"`
+	FileExtensions []string          `json:"fileExtensions,omitempty"`
+	Capabilities   []string          `json:"capabilities,omitempty"`
+}
+
+type PluginsSetEnabledOutputManifestContributesCommandsItem struct {
+	Id       string            `json:"id"`
+	Title    map[string]string `json:"title"`
+	Category *string           `json:"category,omitempty"`
+}
+
+type PluginsSetEnabledOutputManifestContributes struct {
+	Themes      []string                                                 `json:"themes,omitempty"`
+	Styles      []string                                                 `json:"styles,omitempty"`
+	Backgrounds []string                                                 `json:"backgrounds,omitempty"`
+	Layouts     []string                                                 `json:"layouts,omitempty"`
+	Characters  []string                                                 `json:"characters,omitempty"`
+	Agents      []PluginsSetEnabledOutputManifestContributesAgentsItem   `json:"agents,omitempty"`
+	Skills      []string                                                 `json:"skills,omitempty"`
+	McpServers  []string                                                 `json:"mcpServers,omitempty"`
+	Hooks       []PluginsSetEnabledOutputManifestContributesHooksItem    `json:"hooks,omitempty"`
+	UiSlots     []PluginsSetEnabledOutputManifestContributesUiSlotsItem  `json:"uiSlots,omitempty"`
+	Bots        []string                                                 `json:"bots,omitempty"`
+	Connectors  []string                                                 `json:"connectors,omitempty"`
+	Studios     []PluginsSetEnabledOutputManifestContributesStudiosItem  `json:"studios,omitempty"`
+	Commands    []PluginsSetEnabledOutputManifestContributesCommandsItem `json:"commands,omitempty"`
+}
+
+type PluginsSetEnabledOutputManifest struct {
+	SchemaVersion    int64                                       `json:"schemaVersion"`
+	Id               string                                      `json:"id"`
+	Version          string                                      `json:"version"`
+	BridgeApiVersion *string                                     `json:"bridgeApiVersion,omitempty"`
+	Name             map[string]string                           `json:"name"`
+	Description      map[string]string                           `json:"description,omitempty"`
+	Author           *string                                     `json:"author,omitempty"`
+	MinNomiVersion   *string                                     `json:"minNomiVersion,omitempty"`
+	Permissions      []string                                    `json:"permissions,omitempty"`
+	SettingsSchema   map[string]any                              `json:"settingsSchema,omitempty"`
+	Contributes      *PluginsSetEnabledOutputManifestContributes `json:"contributes,omitempty"`
+}
+
+// PluginsSetEnabledOutputTier 枚举：safe | sandboxed | native
+type PluginsSetEnabledOutputTier = string
+
+const (
+	PluginsSetEnabledOutputTierSafe      PluginsSetEnabledOutputTier = "safe"
+	PluginsSetEnabledOutputTierSandboxed PluginsSetEnabledOutputTier = "sandboxed"
+	PluginsSetEnabledOutputTierNative    PluginsSetEnabledOutputTier = "native"
+)
+
+type PluginsSetEnabledOutputResolvedStylesItem struct {
+	Path string `json:"path"`
+	Code string `json:"code"`
+}
+
+type PluginsSetEnabledOutputResolvedUISlotsItem struct {
+	Slot  string `json:"slot"`
+	Id    string `json:"id"`
+	Title string `json:"title"`
+	Entry string `json:"entry"`
+	Url   string `json:"url"`
+}
+
+type PluginsSetEnabledOutputResolvedStudiosItem struct {
+	PluginId       *string           `json:"pluginId,omitempty"`
+	StudioType     string            `json:"studioType"`
+	Id             string            `json:"id"`
+	Title          map[string]string `json:"title"`
+	IconUrl        *string           `json:"iconUrl,omitempty"`
+	Entry          string            `json:"entry"`
+	Url            string            `json:"url"`
+	FileExtensions []string          `json:"fileExtensions,omitempty"`
+	Capabilities   []string          `json:"capabilities,omitempty"`
+}
+
+type PluginsSetEnabledOutput struct {
+	Id                 string                                       `json:"id"`
+	Manifest           PluginsSetEnabledOutputManifest              `json:"manifest"`
+	Enabled            bool                                         `json:"enabled"`
+	Tier               PluginsSetEnabledOutputTier                  `json:"tier"`
+	Settings           map[string]any                               `json:"settings,omitempty"`
+	DevPath            *string                                      `json:"devPath,omitempty"`
+	InstalledAt        int64                                        `json:"installedAt"`
+	GrantedPermissions []string                                     `json:"grantedPermissions,omitempty"`
+	GrantedAt          *int64                                       `json:"grantedAt,omitempty"`
+	Error              *string                                      `json:"error,omitempty"`
+	ResolvedStyles     []PluginsSetEnabledOutputResolvedStylesItem  `json:"resolvedStyles,omitempty"`
+	ResolvedUISlots    []PluginsSetEnabledOutputResolvedUISlotsItem `json:"resolvedUISlots,omitempty"`
+	ResolvedStudios    []PluginsSetEnabledOutputResolvedStudiosItem `json:"resolvedStudios,omitempty"`
+}
+
+type PluginsSetSettingsInput struct {
+	Id       string         `json:"id"`
+	Settings map[string]any `json:"settings"`
+}
+
+// PluginsSetSettingsOutputManifestContributesAgentsItemType 枚举：custom | acp | http
+type PluginsSetSettingsOutputManifestContributesAgentsItemType = string
+
+const (
+	PluginsSetSettingsOutputManifestContributesAgentsItemTypeCustom PluginsSetSettingsOutputManifestContributesAgentsItemType = "custom"
+	PluginsSetSettingsOutputManifestContributesAgentsItemTypeAcp    PluginsSetSettingsOutputManifestContributesAgentsItemType = "acp"
+	PluginsSetSettingsOutputManifestContributesAgentsItemTypeHttp   PluginsSetSettingsOutputManifestContributesAgentsItemType = "http"
+)
+
+type PluginsSetSettingsOutputManifestContributesAgentsItem struct {
+	Type  PluginsSetSettingsOutputManifestContributesAgentsItemType `json:"type"`
+	Entry string                                                    `json:"entry"`
+}
+
+// PluginsSetSettingsOutputManifestContributesHooksItemRuntime 枚举：declarative | wasm | process | http
+type PluginsSetSettingsOutputManifestContributesHooksItemRuntime = string
+
+const (
+	PluginsSetSettingsOutputManifestContributesHooksItemRuntimeDeclarative PluginsSetSettingsOutputManifestContributesHooksItemRuntime = "declarative"
+	PluginsSetSettingsOutputManifestContributesHooksItemRuntimeWasm        PluginsSetSettingsOutputManifestContributesHooksItemRuntime = "wasm"
+	PluginsSetSettingsOutputManifestContributesHooksItemRuntimeProcess     PluginsSetSettingsOutputManifestContributesHooksItemRuntime = "process"
+	PluginsSetSettingsOutputManifestContributesHooksItemRuntimeHttp        PluginsSetSettingsOutputManifestContributesHooksItemRuntime = "http"
+)
+
+type PluginsSetSettingsOutputManifestContributesHooksItem struct {
+	Event   string                                                      `json:"event"`
+	Runtime PluginsSetSettingsOutputManifestContributesHooksItemRuntime `json:"runtime"`
+	Entry   string                                                      `json:"entry"`
+}
+
+type PluginsSetSettingsOutputManifestContributesUiSlotsItem struct {
+	Slot  string `json:"slot"`
+	Id    string `json:"id"`
+	Title string `json:"title"`
+	Entry string `json:"entry"`
+}
+
+type PluginsSetSettingsOutputManifestContributesStudiosItem struct {
+	StudioType     string            `json:"studioType"`
+	Id             string            `json:"id"`
+	Title          map[string]string `json:"title"`
+	Icon           *string           `json:"icon,omitempty"`
+	Entry          string            `json:"entry"`
+	FileExtensions []string          `json:"fileExtensions,omitempty"`
+	Capabilities   []string          `json:"capabilities,omitempty"`
+}
+
+type PluginsSetSettingsOutputManifestContributesCommandsItem struct {
+	Id       string            `json:"id"`
+	Title    map[string]string `json:"title"`
+	Category *string           `json:"category,omitempty"`
+}
+
+type PluginsSetSettingsOutputManifestContributes struct {
+	Themes      []string                                                  `json:"themes,omitempty"`
+	Styles      []string                                                  `json:"styles,omitempty"`
+	Backgrounds []string                                                  `json:"backgrounds,omitempty"`
+	Layouts     []string                                                  `json:"layouts,omitempty"`
+	Characters  []string                                                  `json:"characters,omitempty"`
+	Agents      []PluginsSetSettingsOutputManifestContributesAgentsItem   `json:"agents,omitempty"`
+	Skills      []string                                                  `json:"skills,omitempty"`
+	McpServers  []string                                                  `json:"mcpServers,omitempty"`
+	Hooks       []PluginsSetSettingsOutputManifestContributesHooksItem    `json:"hooks,omitempty"`
+	UiSlots     []PluginsSetSettingsOutputManifestContributesUiSlotsItem  `json:"uiSlots,omitempty"`
+	Bots        []string                                                  `json:"bots,omitempty"`
+	Connectors  []string                                                  `json:"connectors,omitempty"`
+	Studios     []PluginsSetSettingsOutputManifestContributesStudiosItem  `json:"studios,omitempty"`
+	Commands    []PluginsSetSettingsOutputManifestContributesCommandsItem `json:"commands,omitempty"`
+}
+
+type PluginsSetSettingsOutputManifest struct {
+	SchemaVersion    int64                                        `json:"schemaVersion"`
+	Id               string                                       `json:"id"`
+	Version          string                                       `json:"version"`
+	BridgeApiVersion *string                                      `json:"bridgeApiVersion,omitempty"`
+	Name             map[string]string                            `json:"name"`
+	Description      map[string]string                            `json:"description,omitempty"`
+	Author           *string                                      `json:"author,omitempty"`
+	MinNomiVersion   *string                                      `json:"minNomiVersion,omitempty"`
+	Permissions      []string                                     `json:"permissions,omitempty"`
+	SettingsSchema   map[string]any                               `json:"settingsSchema,omitempty"`
+	Contributes      *PluginsSetSettingsOutputManifestContributes `json:"contributes,omitempty"`
+}
+
+// PluginsSetSettingsOutputTier 枚举：safe | sandboxed | native
+type PluginsSetSettingsOutputTier = string
+
+const (
+	PluginsSetSettingsOutputTierSafe      PluginsSetSettingsOutputTier = "safe"
+	PluginsSetSettingsOutputTierSandboxed PluginsSetSettingsOutputTier = "sandboxed"
+	PluginsSetSettingsOutputTierNative    PluginsSetSettingsOutputTier = "native"
+)
+
+type PluginsSetSettingsOutputResolvedStylesItem struct {
+	Path string `json:"path"`
+	Code string `json:"code"`
+}
+
+type PluginsSetSettingsOutputResolvedUISlotsItem struct {
+	Slot  string `json:"slot"`
+	Id    string `json:"id"`
+	Title string `json:"title"`
+	Entry string `json:"entry"`
+	Url   string `json:"url"`
+}
+
+type PluginsSetSettingsOutputResolvedStudiosItem struct {
+	PluginId       *string           `json:"pluginId,omitempty"`
+	StudioType     string            `json:"studioType"`
+	Id             string            `json:"id"`
+	Title          map[string]string `json:"title"`
+	IconUrl        *string           `json:"iconUrl,omitempty"`
+	Entry          string            `json:"entry"`
+	Url            string            `json:"url"`
+	FileExtensions []string          `json:"fileExtensions,omitempty"`
+	Capabilities   []string          `json:"capabilities,omitempty"`
+}
+
+type PluginsSetSettingsOutput struct {
+	Id                 string                                        `json:"id"`
+	Manifest           PluginsSetSettingsOutputManifest              `json:"manifest"`
+	Enabled            bool                                          `json:"enabled"`
+	Tier               PluginsSetSettingsOutputTier                  `json:"tier"`
+	Settings           map[string]any                                `json:"settings,omitempty"`
+	DevPath            *string                                       `json:"devPath,omitempty"`
+	InstalledAt        int64                                         `json:"installedAt"`
+	GrantedPermissions []string                                      `json:"grantedPermissions,omitempty"`
+	GrantedAt          *int64                                        `json:"grantedAt,omitempty"`
+	Error              *string                                       `json:"error,omitempty"`
+	ResolvedStyles     []PluginsSetSettingsOutputResolvedStylesItem  `json:"resolvedStyles,omitempty"`
+	ResolvedUISlots    []PluginsSetSettingsOutputResolvedUISlotsItem `json:"resolvedUISlots,omitempty"`
+	ResolvedStudios    []PluginsSetSettingsOutputResolvedStudiosItem `json:"resolvedStudios,omitempty"`
+}
+
+type PluginsUninstallInput struct {
+	Id string `json:"id"`
 }
 
 // ProjectCreateInputColor 枚举：blue | purple | green | amber | rose | teal | orange | slate
@@ -46251,6 +53456,1746 @@ func (x StartupSetOutput) MarshalJSON() ([]byte, error) {
 		}
 	}
 	return json.Marshal(m)
+}
+
+type StudioAcceptRevisionInput struct {
+	DocId   string   `json:"docId"`
+	ItemIds []string `json:"itemIds,omitempty"`
+}
+
+type StudioAcceptRevisionOutputPagesItem struct {
+	Id    string `json:"id"`
+	Title string `json:"title"`
+	Order int64  `json:"order"`
+}
+
+type StudioAcceptRevisionOutputItemsValueLayout struct {
+	X      float64 `json:"x"`
+	Y      float64 `json:"y"`
+	W      float64 `json:"w"`
+	H      float64 `json:"h"`
+	Order  int64   `json:"order"`
+	ZIndex int64   `json:"zIndex"`
+}
+
+type StudioAcceptRevisionOutputItemsValueProvenance struct {
+	SessionId          *string  `json:"sessionId,omitempty"`
+	MessageId          *string  `json:"messageId,omitempty"`
+	BotRunId           *string  `json:"botRunId,omitempty"`
+	DerivedFromItemIds []string `json:"derivedFromItemIds,omitempty"`
+	Tainted            *bool    `json:"tainted,omitempty"`
+}
+
+type StudioAcceptRevisionOutputItemsValue struct {
+	Id           string                                          `json:"id"`
+	PageId       string                                          `json:"pageId"`
+	Title        string                                          `json:"title"`
+	Group        *string                                         `json:"group,omitempty"`
+	Variant      *string                                         `json:"variant,omitempty"`
+	Layout       StudioAcceptRevisionOutputItemsValueLayout      `json:"layout"`
+	ContentType  string                                          `json:"contentType"`
+	PayloadRef   string                                          `json:"payloadRef"`
+	ThumbnailRef *string                                         `json:"thumbnailRef,omitempty"`
+	CurrentHash  string                                          `json:"currentHash"`
+	BaselineHash string                                          `json:"baselineHash"`
+	Changed      bool                                            `json:"changed"`
+	Provenance   *StudioAcceptRevisionOutputItemsValueProvenance `json:"provenance,omitempty"`
+	Meta         map[string]any                                  `json:"meta,omitempty"`
+	UpdatedAt    float64                                         `json:"updatedAt"`
+}
+
+type StudioAcceptRevisionOutputEdgesItem struct {
+	Id         string  `json:"id"`
+	FromItemId string  `json:"fromItemId"`
+	ToItemId   string  `json:"toItemId"`
+	Kind       string  `json:"kind"`
+	Label      *string `json:"label,omitempty"`
+}
+
+type StudioAcceptRevisionOutputAnnotationsItemAnchor struct {
+	XPct        float64 `json:"xPct"`
+	YPct        float64 `json:"yPct"`
+	Selector    *string `json:"selector,omitempty"`
+	ElementText *string `json:"elementText,omitempty"`
+}
+
+type StudioAcceptRevisionOutputAnnotationsItemRepliesItem struct {
+	Id        string  `json:"id"`
+	Author    string  `json:"author"`
+	Body      string  `json:"body"`
+	CreatedAt float64 `json:"createdAt"`
+}
+
+type StudioAcceptRevisionOutputAnnotationsItem struct {
+	Id                string                                                 `json:"id"`
+	ItemId            string                                                 `json:"itemId"`
+	Author            string                                                 `json:"author"`
+	Anchor            *StudioAcceptRevisionOutputAnnotationsItemAnchor       `json:"anchor,omitempty"`
+	Body              string                                                 `json:"body"`
+	Status            string                                                 `json:"status"`
+	Replies           []StudioAcceptRevisionOutputAnnotationsItemRepliesItem `json:"replies"`
+	ResolvedByRunId   *string                                                `json:"resolvedByRunId,omitempty"`
+	ResolutionSummary *string                                                `json:"resolutionSummary,omitempty"`
+	CreatedAt         float64                                                `json:"createdAt"`
+	UpdatedAt         float64                                                `json:"updatedAt"`
+}
+
+type StudioAcceptRevisionOutput struct {
+	Id           string                                          `json:"id"`
+	StudioType   string                                          `json:"studioType"`
+	Title        string                                          `json:"title"`
+	ProjectId    *string                                         `json:"projectId,omitempty"`
+	SessionId    *string                                         `json:"sessionId,omitempty"`
+	ThemePreset  *string                                         `json:"themePreset,omitempty"`
+	Pages        []StudioAcceptRevisionOutputPagesItem           `json:"pages"`
+	Items        map[string]StudioAcceptRevisionOutputItemsValue `json:"items"`
+	Edges        []StudioAcceptRevisionOutputEdgesItem           `json:"edges"`
+	Annotations  []StudioAcceptRevisionOutputAnnotationsItem     `json:"annotations"`
+	HeadRevision int64                                           `json:"headRevision"`
+	CreatedAt    float64                                         `json:"createdAt"`
+	UpdatedAt    float64                                         `json:"updatedAt"`
+}
+
+type StudioAddCommentInputAnchor struct {
+	XPct        float64 `json:"xPct"`
+	YPct        float64 `json:"yPct"`
+	Selector    *string `json:"selector,omitempty"`
+	ElementText *string `json:"elementText,omitempty"`
+}
+
+type StudioAddCommentInput struct {
+	DocId  string                       `json:"docId"`
+	ItemId string                       `json:"itemId"`
+	Author *string                      `json:"author,omitempty"`
+	Anchor *StudioAddCommentInputAnchor `json:"anchor,omitempty"`
+	Body   string                       `json:"body"`
+}
+
+type StudioAddCommentOutputAnnotationAnchor struct {
+	XPct        float64 `json:"xPct"`
+	YPct        float64 `json:"yPct"`
+	Selector    *string `json:"selector,omitempty"`
+	ElementText *string `json:"elementText,omitempty"`
+}
+
+type StudioAddCommentOutputAnnotationRepliesItem struct {
+	Id        string  `json:"id"`
+	Author    string  `json:"author"`
+	Body      string  `json:"body"`
+	CreatedAt float64 `json:"createdAt"`
+}
+
+type StudioAddCommentOutputAnnotation struct {
+	Id                string                                        `json:"id"`
+	ItemId            string                                        `json:"itemId"`
+	Author            string                                        `json:"author"`
+	Anchor            *StudioAddCommentOutputAnnotationAnchor       `json:"anchor,omitempty"`
+	Body              string                                        `json:"body"`
+	Status            string                                        `json:"status"`
+	Replies           []StudioAddCommentOutputAnnotationRepliesItem `json:"replies"`
+	ResolvedByRunId   *string                                       `json:"resolvedByRunId,omitempty"`
+	ResolutionSummary *string                                       `json:"resolutionSummary,omitempty"`
+	CreatedAt         float64                                       `json:"createdAt"`
+	UpdatedAt         float64                                       `json:"updatedAt"`
+}
+
+type StudioAddCommentOutputDocumentPagesItem struct {
+	Id    string `json:"id"`
+	Title string `json:"title"`
+	Order int64  `json:"order"`
+}
+
+type StudioAddCommentOutputDocumentItemsValueLayout struct {
+	X      float64 `json:"x"`
+	Y      float64 `json:"y"`
+	W      float64 `json:"w"`
+	H      float64 `json:"h"`
+	Order  int64   `json:"order"`
+	ZIndex int64   `json:"zIndex"`
+}
+
+type StudioAddCommentOutputDocumentItemsValueProvenance struct {
+	SessionId          *string  `json:"sessionId,omitempty"`
+	MessageId          *string  `json:"messageId,omitempty"`
+	BotRunId           *string  `json:"botRunId,omitempty"`
+	DerivedFromItemIds []string `json:"derivedFromItemIds,omitempty"`
+	Tainted            *bool    `json:"tainted,omitempty"`
+}
+
+type StudioAddCommentOutputDocumentItemsValue struct {
+	Id           string                                              `json:"id"`
+	PageId       string                                              `json:"pageId"`
+	Title        string                                              `json:"title"`
+	Group        *string                                             `json:"group,omitempty"`
+	Variant      *string                                             `json:"variant,omitempty"`
+	Layout       StudioAddCommentOutputDocumentItemsValueLayout      `json:"layout"`
+	ContentType  string                                              `json:"contentType"`
+	PayloadRef   string                                              `json:"payloadRef"`
+	ThumbnailRef *string                                             `json:"thumbnailRef,omitempty"`
+	CurrentHash  string                                              `json:"currentHash"`
+	BaselineHash string                                              `json:"baselineHash"`
+	Changed      bool                                                `json:"changed"`
+	Provenance   *StudioAddCommentOutputDocumentItemsValueProvenance `json:"provenance,omitempty"`
+	Meta         map[string]any                                      `json:"meta,omitempty"`
+	UpdatedAt    float64                                             `json:"updatedAt"`
+}
+
+type StudioAddCommentOutputDocumentEdgesItem struct {
+	Id         string  `json:"id"`
+	FromItemId string  `json:"fromItemId"`
+	ToItemId   string  `json:"toItemId"`
+	Kind       string  `json:"kind"`
+	Label      *string `json:"label,omitempty"`
+}
+
+type StudioAddCommentOutputDocumentAnnotationsItemAnchor struct {
+	XPct        float64 `json:"xPct"`
+	YPct        float64 `json:"yPct"`
+	Selector    *string `json:"selector,omitempty"`
+	ElementText *string `json:"elementText,omitempty"`
+}
+
+type StudioAddCommentOutputDocumentAnnotationsItemRepliesItem struct {
+	Id        string  `json:"id"`
+	Author    string  `json:"author"`
+	Body      string  `json:"body"`
+	CreatedAt float64 `json:"createdAt"`
+}
+
+type StudioAddCommentOutputDocumentAnnotationsItem struct {
+	Id                string                                                     `json:"id"`
+	ItemId            string                                                     `json:"itemId"`
+	Author            string                                                     `json:"author"`
+	Anchor            *StudioAddCommentOutputDocumentAnnotationsItemAnchor       `json:"anchor,omitempty"`
+	Body              string                                                     `json:"body"`
+	Status            string                                                     `json:"status"`
+	Replies           []StudioAddCommentOutputDocumentAnnotationsItemRepliesItem `json:"replies"`
+	ResolvedByRunId   *string                                                    `json:"resolvedByRunId,omitempty"`
+	ResolutionSummary *string                                                    `json:"resolutionSummary,omitempty"`
+	CreatedAt         float64                                                    `json:"createdAt"`
+	UpdatedAt         float64                                                    `json:"updatedAt"`
+}
+
+type StudioAddCommentOutputDocument struct {
+	Id           string                                              `json:"id"`
+	StudioType   string                                              `json:"studioType"`
+	Title        string                                              `json:"title"`
+	ProjectId    *string                                             `json:"projectId,omitempty"`
+	SessionId    *string                                             `json:"sessionId,omitempty"`
+	ThemePreset  *string                                             `json:"themePreset,omitempty"`
+	Pages        []StudioAddCommentOutputDocumentPagesItem           `json:"pages"`
+	Items        map[string]StudioAddCommentOutputDocumentItemsValue `json:"items"`
+	Edges        []StudioAddCommentOutputDocumentEdgesItem           `json:"edges"`
+	Annotations  []StudioAddCommentOutputDocumentAnnotationsItem     `json:"annotations"`
+	HeadRevision int64                                               `json:"headRevision"`
+	CreatedAt    float64                                             `json:"createdAt"`
+	UpdatedAt    float64                                             `json:"updatedAt"`
+}
+
+type StudioAddCommentOutput struct {
+	Annotation StudioAddCommentOutputAnnotation `json:"annotation"`
+	Document   StudioAddCommentOutputDocument   `json:"document"`
+}
+
+type StudioArrangeLayoutInput struct {
+	DocId   string   `json:"docId"`
+	PageId  *string  `json:"pageId,omitempty"`
+	Mode    string   `json:"mode"`
+	Columns *int64   `json:"columns,omitempty"`
+	GapX    *float64 `json:"gapX,omitempty"`
+	GapY    *float64 `json:"gapY,omitempty"`
+}
+
+type StudioArrangeLayoutOutputPagesItem struct {
+	Id    string `json:"id"`
+	Title string `json:"title"`
+	Order int64  `json:"order"`
+}
+
+type StudioArrangeLayoutOutputItemsValueLayout struct {
+	X      float64 `json:"x"`
+	Y      float64 `json:"y"`
+	W      float64 `json:"w"`
+	H      float64 `json:"h"`
+	Order  int64   `json:"order"`
+	ZIndex int64   `json:"zIndex"`
+}
+
+type StudioArrangeLayoutOutputItemsValueProvenance struct {
+	SessionId          *string  `json:"sessionId,omitempty"`
+	MessageId          *string  `json:"messageId,omitempty"`
+	BotRunId           *string  `json:"botRunId,omitempty"`
+	DerivedFromItemIds []string `json:"derivedFromItemIds,omitempty"`
+	Tainted            *bool    `json:"tainted,omitempty"`
+}
+
+type StudioArrangeLayoutOutputItemsValue struct {
+	Id           string                                         `json:"id"`
+	PageId       string                                         `json:"pageId"`
+	Title        string                                         `json:"title"`
+	Group        *string                                        `json:"group,omitempty"`
+	Variant      *string                                        `json:"variant,omitempty"`
+	Layout       StudioArrangeLayoutOutputItemsValueLayout      `json:"layout"`
+	ContentType  string                                         `json:"contentType"`
+	PayloadRef   string                                         `json:"payloadRef"`
+	ThumbnailRef *string                                        `json:"thumbnailRef,omitempty"`
+	CurrentHash  string                                         `json:"currentHash"`
+	BaselineHash string                                         `json:"baselineHash"`
+	Changed      bool                                           `json:"changed"`
+	Provenance   *StudioArrangeLayoutOutputItemsValueProvenance `json:"provenance,omitempty"`
+	Meta         map[string]any                                 `json:"meta,omitempty"`
+	UpdatedAt    float64                                        `json:"updatedAt"`
+}
+
+type StudioArrangeLayoutOutputEdgesItem struct {
+	Id         string  `json:"id"`
+	FromItemId string  `json:"fromItemId"`
+	ToItemId   string  `json:"toItemId"`
+	Kind       string  `json:"kind"`
+	Label      *string `json:"label,omitempty"`
+}
+
+type StudioArrangeLayoutOutputAnnotationsItemAnchor struct {
+	XPct        float64 `json:"xPct"`
+	YPct        float64 `json:"yPct"`
+	Selector    *string `json:"selector,omitempty"`
+	ElementText *string `json:"elementText,omitempty"`
+}
+
+type StudioArrangeLayoutOutputAnnotationsItemRepliesItem struct {
+	Id        string  `json:"id"`
+	Author    string  `json:"author"`
+	Body      string  `json:"body"`
+	CreatedAt float64 `json:"createdAt"`
+}
+
+type StudioArrangeLayoutOutputAnnotationsItem struct {
+	Id                string                                                `json:"id"`
+	ItemId            string                                                `json:"itemId"`
+	Author            string                                                `json:"author"`
+	Anchor            *StudioArrangeLayoutOutputAnnotationsItemAnchor       `json:"anchor,omitempty"`
+	Body              string                                                `json:"body"`
+	Status            string                                                `json:"status"`
+	Replies           []StudioArrangeLayoutOutputAnnotationsItemRepliesItem `json:"replies"`
+	ResolvedByRunId   *string                                               `json:"resolvedByRunId,omitempty"`
+	ResolutionSummary *string                                               `json:"resolutionSummary,omitempty"`
+	CreatedAt         float64                                               `json:"createdAt"`
+	UpdatedAt         float64                                               `json:"updatedAt"`
+}
+
+type StudioArrangeLayoutOutput struct {
+	Id           string                                         `json:"id"`
+	StudioType   string                                         `json:"studioType"`
+	Title        string                                         `json:"title"`
+	ProjectId    *string                                        `json:"projectId,omitempty"`
+	SessionId    *string                                        `json:"sessionId,omitempty"`
+	ThemePreset  *string                                        `json:"themePreset,omitempty"`
+	Pages        []StudioArrangeLayoutOutputPagesItem           `json:"pages"`
+	Items        map[string]StudioArrangeLayoutOutputItemsValue `json:"items"`
+	Edges        []StudioArrangeLayoutOutputEdgesItem           `json:"edges"`
+	Annotations  []StudioArrangeLayoutOutputAnnotationsItem     `json:"annotations"`
+	HeadRevision int64                                          `json:"headRevision"`
+	CreatedAt    float64                                        `json:"createdAt"`
+	UpdatedAt    float64                                        `json:"updatedAt"`
+}
+
+type StudioCreateDocInputPagesItem struct {
+	Id    string `json:"id"`
+	Title string `json:"title"`
+	Order int64  `json:"order"`
+}
+
+type StudioCreateDocInput struct {
+	StudioType  string                          `json:"studioType"`
+	Title       string                          `json:"title"`
+	ProjectId   *string                         `json:"projectId,omitempty"`
+	SessionId   *string                         `json:"sessionId,omitempty"`
+	ThemePreset *string                         `json:"themePreset,omitempty"`
+	Pages       []StudioCreateDocInputPagesItem `json:"pages,omitempty"`
+}
+
+type StudioCreateDocOutputPagesItem struct {
+	Id    string `json:"id"`
+	Title string `json:"title"`
+	Order int64  `json:"order"`
+}
+
+type StudioCreateDocOutputItemsValueLayout struct {
+	X      float64 `json:"x"`
+	Y      float64 `json:"y"`
+	W      float64 `json:"w"`
+	H      float64 `json:"h"`
+	Order  int64   `json:"order"`
+	ZIndex int64   `json:"zIndex"`
+}
+
+type StudioCreateDocOutputItemsValueProvenance struct {
+	SessionId          *string  `json:"sessionId,omitempty"`
+	MessageId          *string  `json:"messageId,omitempty"`
+	BotRunId           *string  `json:"botRunId,omitempty"`
+	DerivedFromItemIds []string `json:"derivedFromItemIds,omitempty"`
+	Tainted            *bool    `json:"tainted,omitempty"`
+}
+
+type StudioCreateDocOutputItemsValue struct {
+	Id           string                                     `json:"id"`
+	PageId       string                                     `json:"pageId"`
+	Title        string                                     `json:"title"`
+	Group        *string                                    `json:"group,omitempty"`
+	Variant      *string                                    `json:"variant,omitempty"`
+	Layout       StudioCreateDocOutputItemsValueLayout      `json:"layout"`
+	ContentType  string                                     `json:"contentType"`
+	PayloadRef   string                                     `json:"payloadRef"`
+	ThumbnailRef *string                                    `json:"thumbnailRef,omitempty"`
+	CurrentHash  string                                     `json:"currentHash"`
+	BaselineHash string                                     `json:"baselineHash"`
+	Changed      bool                                       `json:"changed"`
+	Provenance   *StudioCreateDocOutputItemsValueProvenance `json:"provenance,omitempty"`
+	Meta         map[string]any                             `json:"meta,omitempty"`
+	UpdatedAt    float64                                    `json:"updatedAt"`
+}
+
+type StudioCreateDocOutputEdgesItem struct {
+	Id         string  `json:"id"`
+	FromItemId string  `json:"fromItemId"`
+	ToItemId   string  `json:"toItemId"`
+	Kind       string  `json:"kind"`
+	Label      *string `json:"label,omitempty"`
+}
+
+type StudioCreateDocOutputAnnotationsItemAnchor struct {
+	XPct        float64 `json:"xPct"`
+	YPct        float64 `json:"yPct"`
+	Selector    *string `json:"selector,omitempty"`
+	ElementText *string `json:"elementText,omitempty"`
+}
+
+type StudioCreateDocOutputAnnotationsItemRepliesItem struct {
+	Id        string  `json:"id"`
+	Author    string  `json:"author"`
+	Body      string  `json:"body"`
+	CreatedAt float64 `json:"createdAt"`
+}
+
+type StudioCreateDocOutputAnnotationsItem struct {
+	Id                string                                            `json:"id"`
+	ItemId            string                                            `json:"itemId"`
+	Author            string                                            `json:"author"`
+	Anchor            *StudioCreateDocOutputAnnotationsItemAnchor       `json:"anchor,omitempty"`
+	Body              string                                            `json:"body"`
+	Status            string                                            `json:"status"`
+	Replies           []StudioCreateDocOutputAnnotationsItemRepliesItem `json:"replies"`
+	ResolvedByRunId   *string                                           `json:"resolvedByRunId,omitempty"`
+	ResolutionSummary *string                                           `json:"resolutionSummary,omitempty"`
+	CreatedAt         float64                                           `json:"createdAt"`
+	UpdatedAt         float64                                           `json:"updatedAt"`
+}
+
+type StudioCreateDocOutput struct {
+	Id           string                                     `json:"id"`
+	StudioType   string                                     `json:"studioType"`
+	Title        string                                     `json:"title"`
+	ProjectId    *string                                    `json:"projectId,omitempty"`
+	SessionId    *string                                    `json:"sessionId,omitempty"`
+	ThemePreset  *string                                    `json:"themePreset,omitempty"`
+	Pages        []StudioCreateDocOutputPagesItem           `json:"pages"`
+	Items        map[string]StudioCreateDocOutputItemsValue `json:"items"`
+	Edges        []StudioCreateDocOutputEdgesItem           `json:"edges"`
+	Annotations  []StudioCreateDocOutputAnnotationsItem     `json:"annotations"`
+	HeadRevision int64                                      `json:"headRevision"`
+	CreatedAt    float64                                    `json:"createdAt"`
+	UpdatedAt    float64                                    `json:"updatedAt"`
+}
+
+type StudioDeleteDocInput struct {
+	DocId string `json:"docId"`
+}
+
+type StudioGetDocInput struct {
+	DocId           string `json:"docId"`
+	IncludePayloads *bool  `json:"includePayloads,omitempty"`
+}
+
+type StudioGetDocOutputDocumentPagesItem struct {
+	Id    string `json:"id"`
+	Title string `json:"title"`
+	Order int64  `json:"order"`
+}
+
+type StudioGetDocOutputDocumentItemsValueLayout struct {
+	X      float64 `json:"x"`
+	Y      float64 `json:"y"`
+	W      float64 `json:"w"`
+	H      float64 `json:"h"`
+	Order  int64   `json:"order"`
+	ZIndex int64   `json:"zIndex"`
+}
+
+type StudioGetDocOutputDocumentItemsValueProvenance struct {
+	SessionId          *string  `json:"sessionId,omitempty"`
+	MessageId          *string  `json:"messageId,omitempty"`
+	BotRunId           *string  `json:"botRunId,omitempty"`
+	DerivedFromItemIds []string `json:"derivedFromItemIds,omitempty"`
+	Tainted            *bool    `json:"tainted,omitempty"`
+}
+
+type StudioGetDocOutputDocumentItemsValue struct {
+	Id           string                                          `json:"id"`
+	PageId       string                                          `json:"pageId"`
+	Title        string                                          `json:"title"`
+	Group        *string                                         `json:"group,omitempty"`
+	Variant      *string                                         `json:"variant,omitempty"`
+	Layout       StudioGetDocOutputDocumentItemsValueLayout      `json:"layout"`
+	ContentType  string                                          `json:"contentType"`
+	PayloadRef   string                                          `json:"payloadRef"`
+	ThumbnailRef *string                                         `json:"thumbnailRef,omitempty"`
+	CurrentHash  string                                          `json:"currentHash"`
+	BaselineHash string                                          `json:"baselineHash"`
+	Changed      bool                                            `json:"changed"`
+	Provenance   *StudioGetDocOutputDocumentItemsValueProvenance `json:"provenance,omitempty"`
+	Meta         map[string]any                                  `json:"meta,omitempty"`
+	UpdatedAt    float64                                         `json:"updatedAt"`
+}
+
+type StudioGetDocOutputDocumentEdgesItem struct {
+	Id         string  `json:"id"`
+	FromItemId string  `json:"fromItemId"`
+	ToItemId   string  `json:"toItemId"`
+	Kind       string  `json:"kind"`
+	Label      *string `json:"label,omitempty"`
+}
+
+type StudioGetDocOutputDocumentAnnotationsItemAnchor struct {
+	XPct        float64 `json:"xPct"`
+	YPct        float64 `json:"yPct"`
+	Selector    *string `json:"selector,omitempty"`
+	ElementText *string `json:"elementText,omitempty"`
+}
+
+type StudioGetDocOutputDocumentAnnotationsItemRepliesItem struct {
+	Id        string  `json:"id"`
+	Author    string  `json:"author"`
+	Body      string  `json:"body"`
+	CreatedAt float64 `json:"createdAt"`
+}
+
+type StudioGetDocOutputDocumentAnnotationsItem struct {
+	Id                string                                                 `json:"id"`
+	ItemId            string                                                 `json:"itemId"`
+	Author            string                                                 `json:"author"`
+	Anchor            *StudioGetDocOutputDocumentAnnotationsItemAnchor       `json:"anchor,omitempty"`
+	Body              string                                                 `json:"body"`
+	Status            string                                                 `json:"status"`
+	Replies           []StudioGetDocOutputDocumentAnnotationsItemRepliesItem `json:"replies"`
+	ResolvedByRunId   *string                                                `json:"resolvedByRunId,omitempty"`
+	ResolutionSummary *string                                                `json:"resolutionSummary,omitempty"`
+	CreatedAt         float64                                                `json:"createdAt"`
+	UpdatedAt         float64                                                `json:"updatedAt"`
+}
+
+type StudioGetDocOutputDocument struct {
+	Id           string                                          `json:"id"`
+	StudioType   string                                          `json:"studioType"`
+	Title        string                                          `json:"title"`
+	ProjectId    *string                                         `json:"projectId,omitempty"`
+	SessionId    *string                                         `json:"sessionId,omitempty"`
+	ThemePreset  *string                                         `json:"themePreset,omitempty"`
+	Pages        []StudioGetDocOutputDocumentPagesItem           `json:"pages"`
+	Items        map[string]StudioGetDocOutputDocumentItemsValue `json:"items"`
+	Edges        []StudioGetDocOutputDocumentEdgesItem           `json:"edges"`
+	Annotations  []StudioGetDocOutputDocumentAnnotationsItem     `json:"annotations"`
+	HeadRevision int64                                           `json:"headRevision"`
+	CreatedAt    float64                                         `json:"createdAt"`
+	UpdatedAt    float64                                         `json:"updatedAt"`
+}
+
+type StudioGetDocOutput struct {
+	Document StudioGetDocOutputDocument `json:"document"`
+	Payloads map[string]string          `json:"payloads,omitempty"`
+}
+
+type StudioGetItemsInput struct {
+	DocId   string   `json:"docId"`
+	ItemIds []string `json:"itemIds,omitempty"`
+}
+
+type StudioGetItemsOutputItemItemLayout struct {
+	X      float64 `json:"x"`
+	Y      float64 `json:"y"`
+	W      float64 `json:"w"`
+	H      float64 `json:"h"`
+	Order  int64   `json:"order"`
+	ZIndex int64   `json:"zIndex"`
+}
+
+type StudioGetItemsOutputItemItemProvenance struct {
+	SessionId          *string  `json:"sessionId,omitempty"`
+	MessageId          *string  `json:"messageId,omitempty"`
+	BotRunId           *string  `json:"botRunId,omitempty"`
+	DerivedFromItemIds []string `json:"derivedFromItemIds,omitempty"`
+	Tainted            *bool    `json:"tainted,omitempty"`
+}
+
+type StudioGetItemsOutputItemItem struct {
+	Id           string                                  `json:"id"`
+	PageId       string                                  `json:"pageId"`
+	Title        string                                  `json:"title"`
+	Group        *string                                 `json:"group,omitempty"`
+	Variant      *string                                 `json:"variant,omitempty"`
+	Layout       StudioGetItemsOutputItemItemLayout      `json:"layout"`
+	ContentType  string                                  `json:"contentType"`
+	PayloadRef   string                                  `json:"payloadRef"`
+	ThumbnailRef *string                                 `json:"thumbnailRef,omitempty"`
+	CurrentHash  string                                  `json:"currentHash"`
+	BaselineHash string                                  `json:"baselineHash"`
+	Changed      bool                                    `json:"changed"`
+	Provenance   *StudioGetItemsOutputItemItemProvenance `json:"provenance,omitempty"`
+	Meta         map[string]any                          `json:"meta,omitempty"`
+	UpdatedAt    float64                                 `json:"updatedAt"`
+}
+
+type StudioGetItemsOutputItemAnnotationsItemAnchor struct {
+	XPct        float64 `json:"xPct"`
+	YPct        float64 `json:"yPct"`
+	Selector    *string `json:"selector,omitempty"`
+	ElementText *string `json:"elementText,omitempty"`
+}
+
+type StudioGetItemsOutputItemAnnotationsItemRepliesItem struct {
+	Id        string  `json:"id"`
+	Author    string  `json:"author"`
+	Body      string  `json:"body"`
+	CreatedAt float64 `json:"createdAt"`
+}
+
+type StudioGetItemsOutputItemAnnotationsItem struct {
+	Id                string                                               `json:"id"`
+	ItemId            string                                               `json:"itemId"`
+	Author            string                                               `json:"author"`
+	Anchor            *StudioGetItemsOutputItemAnnotationsItemAnchor       `json:"anchor,omitempty"`
+	Body              string                                               `json:"body"`
+	Status            string                                               `json:"status"`
+	Replies           []StudioGetItemsOutputItemAnnotationsItemRepliesItem `json:"replies"`
+	ResolvedByRunId   *string                                              `json:"resolvedByRunId,omitempty"`
+	ResolutionSummary *string                                              `json:"resolutionSummary,omitempty"`
+	CreatedAt         float64                                              `json:"createdAt"`
+	UpdatedAt         float64                                              `json:"updatedAt"`
+}
+
+type StudioGetItemsOutputItem struct {
+	Item        StudioGetItemsOutputItemItem              `json:"item"`
+	Payload     string                                    `json:"payload"`
+	Annotations []StudioGetItemsOutputItemAnnotationsItem `json:"annotations"`
+}
+
+type StudioGetOutlineInput struct {
+	DocId string `json:"docId"`
+}
+
+type StudioGetOutlineOutputPagesItemItemsItemLayout struct {
+	X      float64 `json:"x"`
+	Y      float64 `json:"y"`
+	W      float64 `json:"w"`
+	H      float64 `json:"h"`
+	Order  int64   `json:"order"`
+	ZIndex int64   `json:"zIndex"`
+}
+
+type StudioGetOutlineOutputPagesItemItemsItem struct {
+	Id           string                                         `json:"id"`
+	PageId       string                                         `json:"pageId"`
+	Title        string                                         `json:"title"`
+	Group        *string                                        `json:"group,omitempty"`
+	Variant      *string                                        `json:"variant,omitempty"`
+	Layout       StudioGetOutlineOutputPagesItemItemsItemLayout `json:"layout"`
+	ContentType  string                                         `json:"contentType"`
+	Changed      bool                                           `json:"changed"`
+	OpenComments int64                                          `json:"openComments"`
+	ThumbnailRef *string                                        `json:"thumbnailRef,omitempty"`
+}
+
+type StudioGetOutlineOutputPagesItem struct {
+	Id    string                                     `json:"id"`
+	Title string                                     `json:"title"`
+	Order int64                                      `json:"order"`
+	Items []StudioGetOutlineOutputPagesItemItemsItem `json:"items"`
+}
+
+type StudioGetOutlineOutput struct {
+	DocId        string                            `json:"docId"`
+	StudioType   string                            `json:"studioType"`
+	Title        string                            `json:"title"`
+	HeadRevision int64                             `json:"headRevision"`
+	TotalItems   int64                             `json:"totalItems"`
+	ChangedCount int64                             `json:"changedCount"`
+	OpenComments int64                             `json:"openComments"`
+	Pages        []StudioGetOutlineOutputPagesItem `json:"pages"`
+}
+
+type StudioGetRevisionDiffInput struct {
+	DocId    string `json:"docId"`
+	Revision *int64 `json:"revision,omitempty"`
+}
+
+type StudioGetRevisionDiffOutputItemsItem struct {
+	ItemId           string  `json:"itemId"`
+	Title            string  `json:"title"`
+	CurrentHash      string  `json:"currentHash"`
+	BaselineHash     string  `json:"baselineHash"`
+	RevisionHash     *string `json:"revisionHash,omitempty"`
+	Changed          bool    `json:"changed"`
+	ExistsInRevision bool    `json:"existsInRevision"`
+}
+
+type StudioGetRevisionDiffOutput struct {
+	DocId        string                                 `json:"docId"`
+	Revision     int64                                  `json:"revision"`
+	HeadRevision int64                                  `json:"headRevision"`
+	Summary      string                                 `json:"summary"`
+	Timestamp    float64                                `json:"timestamp"`
+	Items        []StudioGetRevisionDiffOutputItemsItem `json:"items"`
+}
+
+type StudioHandoffInput struct {
+	SourceDocId      string   `json:"sourceDocId"`
+	TargetStudioType string   `json:"targetStudioType"`
+	TargetDocId      *string  `json:"targetDocId,omitempty"`
+	TargetTitle      *string  `json:"targetTitle,omitempty"`
+	ProjectId        *string  `json:"projectId,omitempty"`
+	SessionId        *string  `json:"sessionId,omitempty"`
+	ItemIds          []string `json:"itemIds,omitempty"`
+}
+
+type StudioHandoffOutputTargetDocPagesItem struct {
+	Id    string `json:"id"`
+	Title string `json:"title"`
+	Order int64  `json:"order"`
+}
+
+type StudioHandoffOutputTargetDocItemsValueLayout struct {
+	X      float64 `json:"x"`
+	Y      float64 `json:"y"`
+	W      float64 `json:"w"`
+	H      float64 `json:"h"`
+	Order  int64   `json:"order"`
+	ZIndex int64   `json:"zIndex"`
+}
+
+type StudioHandoffOutputTargetDocItemsValueProvenance struct {
+	SessionId          *string  `json:"sessionId,omitempty"`
+	MessageId          *string  `json:"messageId,omitempty"`
+	BotRunId           *string  `json:"botRunId,omitempty"`
+	DerivedFromItemIds []string `json:"derivedFromItemIds,omitempty"`
+	Tainted            *bool    `json:"tainted,omitempty"`
+}
+
+type StudioHandoffOutputTargetDocItemsValue struct {
+	Id           string                                            `json:"id"`
+	PageId       string                                            `json:"pageId"`
+	Title        string                                            `json:"title"`
+	Group        *string                                           `json:"group,omitempty"`
+	Variant      *string                                           `json:"variant,omitempty"`
+	Layout       StudioHandoffOutputTargetDocItemsValueLayout      `json:"layout"`
+	ContentType  string                                            `json:"contentType"`
+	PayloadRef   string                                            `json:"payloadRef"`
+	ThumbnailRef *string                                           `json:"thumbnailRef,omitempty"`
+	CurrentHash  string                                            `json:"currentHash"`
+	BaselineHash string                                            `json:"baselineHash"`
+	Changed      bool                                              `json:"changed"`
+	Provenance   *StudioHandoffOutputTargetDocItemsValueProvenance `json:"provenance,omitempty"`
+	Meta         map[string]any                                    `json:"meta,omitempty"`
+	UpdatedAt    float64                                           `json:"updatedAt"`
+}
+
+type StudioHandoffOutputTargetDocEdgesItem struct {
+	Id         string  `json:"id"`
+	FromItemId string  `json:"fromItemId"`
+	ToItemId   string  `json:"toItemId"`
+	Kind       string  `json:"kind"`
+	Label      *string `json:"label,omitempty"`
+}
+
+type StudioHandoffOutputTargetDocAnnotationsItemAnchor struct {
+	XPct        float64 `json:"xPct"`
+	YPct        float64 `json:"yPct"`
+	Selector    *string `json:"selector,omitempty"`
+	ElementText *string `json:"elementText,omitempty"`
+}
+
+type StudioHandoffOutputTargetDocAnnotationsItemRepliesItem struct {
+	Id        string  `json:"id"`
+	Author    string  `json:"author"`
+	Body      string  `json:"body"`
+	CreatedAt float64 `json:"createdAt"`
+}
+
+type StudioHandoffOutputTargetDocAnnotationsItem struct {
+	Id                string                                                   `json:"id"`
+	ItemId            string                                                   `json:"itemId"`
+	Author            string                                                   `json:"author"`
+	Anchor            *StudioHandoffOutputTargetDocAnnotationsItemAnchor       `json:"anchor,omitempty"`
+	Body              string                                                   `json:"body"`
+	Status            string                                                   `json:"status"`
+	Replies           []StudioHandoffOutputTargetDocAnnotationsItemRepliesItem `json:"replies"`
+	ResolvedByRunId   *string                                                  `json:"resolvedByRunId,omitempty"`
+	ResolutionSummary *string                                                  `json:"resolutionSummary,omitempty"`
+	CreatedAt         float64                                                  `json:"createdAt"`
+	UpdatedAt         float64                                                  `json:"updatedAt"`
+}
+
+type StudioHandoffOutputTargetDoc struct {
+	Id           string                                            `json:"id"`
+	StudioType   string                                            `json:"studioType"`
+	Title        string                                            `json:"title"`
+	ProjectId    *string                                           `json:"projectId,omitempty"`
+	SessionId    *string                                           `json:"sessionId,omitempty"`
+	ThemePreset  *string                                           `json:"themePreset,omitempty"`
+	Pages        []StudioHandoffOutputTargetDocPagesItem           `json:"pages"`
+	Items        map[string]StudioHandoffOutputTargetDocItemsValue `json:"items"`
+	Edges        []StudioHandoffOutputTargetDocEdgesItem           `json:"edges"`
+	Annotations  []StudioHandoffOutputTargetDocAnnotationsItem     `json:"annotations"`
+	HeadRevision int64                                             `json:"headRevision"`
+	CreatedAt    float64                                           `json:"createdAt"`
+	UpdatedAt    float64                                           `json:"updatedAt"`
+}
+
+type StudioHandoffOutput struct {
+	TargetDoc        StudioHandoffOutputTargetDoc `json:"targetDoc"`
+	SourceDocId      string                       `json:"sourceDocId"`
+	TargetStudioType string                       `json:"targetStudioType"`
+	CopiedItemIds    []string                     `json:"copiedItemIds"`
+}
+
+type StudioListDocsInput struct {
+	ProjectId  *string `json:"projectId,omitempty"`
+	SessionId  *string `json:"sessionId,omitempty"`
+	StudioType *string `json:"studioType,omitempty"`
+}
+
+type StudioListDocsOutputItem struct {
+	Id           string  `json:"id"`
+	StudioType   string  `json:"studioType"`
+	Title        string  `json:"title"`
+	ProjectId    *string `json:"projectId,omitempty"`
+	SessionId    *string `json:"sessionId,omitempty"`
+	PageCount    int64   `json:"pageCount"`
+	ItemCount    int64   `json:"itemCount"`
+	ChangedCount int64   `json:"changedCount"`
+	OpenComments int64   `json:"openComments"`
+	HeadRevision int64   `json:"headRevision"`
+	UpdatedAt    float64 `json:"updatedAt"`
+}
+
+type StudioListRevisionsInput struct {
+	DocId string `json:"docId"`
+}
+
+type StudioListRevisionsOutputItemItemSnapshotsValueLayout struct {
+	X      float64 `json:"x"`
+	Y      float64 `json:"y"`
+	W      float64 `json:"w"`
+	H      float64 `json:"h"`
+	Order  int64   `json:"order"`
+	ZIndex int64   `json:"zIndex"`
+}
+
+type StudioListRevisionsOutputItemItemSnapshotsValueProvenance struct {
+	SessionId          *string  `json:"sessionId,omitempty"`
+	MessageId          *string  `json:"messageId,omitempty"`
+	BotRunId           *string  `json:"botRunId,omitempty"`
+	DerivedFromItemIds []string `json:"derivedFromItemIds,omitempty"`
+	Tainted            *bool    `json:"tainted,omitempty"`
+}
+
+type StudioListRevisionsOutputItemItemSnapshotsValue struct {
+	Id           string                                                     `json:"id"`
+	PageId       string                                                     `json:"pageId"`
+	Title        string                                                     `json:"title"`
+	Group        *string                                                    `json:"group,omitempty"`
+	Variant      *string                                                    `json:"variant,omitempty"`
+	Layout       StudioListRevisionsOutputItemItemSnapshotsValueLayout      `json:"layout"`
+	ContentType  string                                                     `json:"contentType"`
+	PayloadRef   string                                                     `json:"payloadRef"`
+	ThumbnailRef *string                                                    `json:"thumbnailRef,omitempty"`
+	CurrentHash  string                                                     `json:"currentHash"`
+	BaselineHash string                                                     `json:"baselineHash"`
+	Changed      bool                                                       `json:"changed"`
+	Provenance   *StudioListRevisionsOutputItemItemSnapshotsValueProvenance `json:"provenance,omitempty"`
+	Meta         map[string]any                                             `json:"meta,omitempty"`
+	UpdatedAt    float64                                                    `json:"updatedAt"`
+}
+
+type StudioListRevisionsOutputItem struct {
+	Revision        int64                                                      `json:"revision"`
+	Author          string                                                     `json:"author"`
+	Summary         string                                                     `json:"summary"`
+	Timestamp       float64                                                    `json:"timestamp"`
+	AffectedItemIds []string                                                   `json:"affectedItemIds"`
+	ItemSnapshots   map[string]StudioListRevisionsOutputItemItemSnapshotsValue `json:"itemSnapshots,omitempty"`
+}
+
+type StudioPatchItemsInputPatchesItemLayout struct {
+	X      float64 `json:"x"`
+	Y      float64 `json:"y"`
+	W      float64 `json:"w"`
+	H      float64 `json:"h"`
+	Order  int64   `json:"order"`
+	ZIndex int64   `json:"zIndex"`
+}
+
+type StudioPatchItemsInputPatchesItem struct {
+	Id      string                                  `json:"id"`
+	PageId  *string                                 `json:"pageId,omitempty"`
+	Title   *string                                 `json:"title,omitempty"`
+	Group   *string                                 `json:"group,omitempty"`
+	Variant *string                                 `json:"variant,omitempty"`
+	Layout  *StudioPatchItemsInputPatchesItemLayout `json:"layout,omitempty"`
+	Meta    map[string]any                          `json:"meta,omitempty"`
+}
+
+type StudioPatchItemsInput struct {
+	DocId            string                             `json:"docId"`
+	ExpectedRevision *int64                             `json:"expectedRevision,omitempty"`
+	Author           *string                            `json:"author,omitempty"`
+	Summary          *string                            `json:"summary,omitempty"`
+	Patches          []StudioPatchItemsInputPatchesItem `json:"patches,omitempty"`
+	DeleteItemIds    []string                           `json:"deleteItemIds,omitempty"`
+}
+
+type StudioPatchItemsOutputPagesItem struct {
+	Id    string `json:"id"`
+	Title string `json:"title"`
+	Order int64  `json:"order"`
+}
+
+type StudioPatchItemsOutputItemsValueLayout struct {
+	X      float64 `json:"x"`
+	Y      float64 `json:"y"`
+	W      float64 `json:"w"`
+	H      float64 `json:"h"`
+	Order  int64   `json:"order"`
+	ZIndex int64   `json:"zIndex"`
+}
+
+type StudioPatchItemsOutputItemsValueProvenance struct {
+	SessionId          *string  `json:"sessionId,omitempty"`
+	MessageId          *string  `json:"messageId,omitempty"`
+	BotRunId           *string  `json:"botRunId,omitempty"`
+	DerivedFromItemIds []string `json:"derivedFromItemIds,omitempty"`
+	Tainted            *bool    `json:"tainted,omitempty"`
+}
+
+type StudioPatchItemsOutputItemsValue struct {
+	Id           string                                      `json:"id"`
+	PageId       string                                      `json:"pageId"`
+	Title        string                                      `json:"title"`
+	Group        *string                                     `json:"group,omitempty"`
+	Variant      *string                                     `json:"variant,omitempty"`
+	Layout       StudioPatchItemsOutputItemsValueLayout      `json:"layout"`
+	ContentType  string                                      `json:"contentType"`
+	PayloadRef   string                                      `json:"payloadRef"`
+	ThumbnailRef *string                                     `json:"thumbnailRef,omitempty"`
+	CurrentHash  string                                      `json:"currentHash"`
+	BaselineHash string                                      `json:"baselineHash"`
+	Changed      bool                                        `json:"changed"`
+	Provenance   *StudioPatchItemsOutputItemsValueProvenance `json:"provenance,omitempty"`
+	Meta         map[string]any                              `json:"meta,omitempty"`
+	UpdatedAt    float64                                     `json:"updatedAt"`
+}
+
+type StudioPatchItemsOutputEdgesItem struct {
+	Id         string  `json:"id"`
+	FromItemId string  `json:"fromItemId"`
+	ToItemId   string  `json:"toItemId"`
+	Kind       string  `json:"kind"`
+	Label      *string `json:"label,omitempty"`
+}
+
+type StudioPatchItemsOutputAnnotationsItemAnchor struct {
+	XPct        float64 `json:"xPct"`
+	YPct        float64 `json:"yPct"`
+	Selector    *string `json:"selector,omitempty"`
+	ElementText *string `json:"elementText,omitempty"`
+}
+
+type StudioPatchItemsOutputAnnotationsItemRepliesItem struct {
+	Id        string  `json:"id"`
+	Author    string  `json:"author"`
+	Body      string  `json:"body"`
+	CreatedAt float64 `json:"createdAt"`
+}
+
+type StudioPatchItemsOutputAnnotationsItem struct {
+	Id                string                                             `json:"id"`
+	ItemId            string                                             `json:"itemId"`
+	Author            string                                             `json:"author"`
+	Anchor            *StudioPatchItemsOutputAnnotationsItemAnchor       `json:"anchor,omitempty"`
+	Body              string                                             `json:"body"`
+	Status            string                                             `json:"status"`
+	Replies           []StudioPatchItemsOutputAnnotationsItemRepliesItem `json:"replies"`
+	ResolvedByRunId   *string                                            `json:"resolvedByRunId,omitempty"`
+	ResolutionSummary *string                                            `json:"resolutionSummary,omitempty"`
+	CreatedAt         float64                                            `json:"createdAt"`
+	UpdatedAt         float64                                            `json:"updatedAt"`
+}
+
+type StudioPatchItemsOutput struct {
+	Id           string                                      `json:"id"`
+	StudioType   string                                      `json:"studioType"`
+	Title        string                                      `json:"title"`
+	ProjectId    *string                                     `json:"projectId,omitempty"`
+	SessionId    *string                                     `json:"sessionId,omitempty"`
+	ThemePreset  *string                                     `json:"themePreset,omitempty"`
+	Pages        []StudioPatchItemsOutputPagesItem           `json:"pages"`
+	Items        map[string]StudioPatchItemsOutputItemsValue `json:"items"`
+	Edges        []StudioPatchItemsOutputEdgesItem           `json:"edges"`
+	Annotations  []StudioPatchItemsOutputAnnotationsItem     `json:"annotations"`
+	HeadRevision int64                                       `json:"headRevision"`
+	CreatedAt    float64                                     `json:"createdAt"`
+	UpdatedAt    float64                                     `json:"updatedAt"`
+}
+
+type StudioReplyCommentInput struct {
+	DocId        string  `json:"docId"`
+	AnnotationId string  `json:"annotationId"`
+	Author       *string `json:"author,omitempty"`
+	Body         string  `json:"body"`
+}
+
+type StudioReplyCommentOutputAnnotationAnchor struct {
+	XPct        float64 `json:"xPct"`
+	YPct        float64 `json:"yPct"`
+	Selector    *string `json:"selector,omitempty"`
+	ElementText *string `json:"elementText,omitempty"`
+}
+
+type StudioReplyCommentOutputAnnotationRepliesItem struct {
+	Id        string  `json:"id"`
+	Author    string  `json:"author"`
+	Body      string  `json:"body"`
+	CreatedAt float64 `json:"createdAt"`
+}
+
+type StudioReplyCommentOutputAnnotation struct {
+	Id                string                                          `json:"id"`
+	ItemId            string                                          `json:"itemId"`
+	Author            string                                          `json:"author"`
+	Anchor            *StudioReplyCommentOutputAnnotationAnchor       `json:"anchor,omitempty"`
+	Body              string                                          `json:"body"`
+	Status            string                                          `json:"status"`
+	Replies           []StudioReplyCommentOutputAnnotationRepliesItem `json:"replies"`
+	ResolvedByRunId   *string                                         `json:"resolvedByRunId,omitempty"`
+	ResolutionSummary *string                                         `json:"resolutionSummary,omitempty"`
+	CreatedAt         float64                                         `json:"createdAt"`
+	UpdatedAt         float64                                         `json:"updatedAt"`
+}
+
+type StudioReplyCommentOutputDocumentPagesItem struct {
+	Id    string `json:"id"`
+	Title string `json:"title"`
+	Order int64  `json:"order"`
+}
+
+type StudioReplyCommentOutputDocumentItemsValueLayout struct {
+	X      float64 `json:"x"`
+	Y      float64 `json:"y"`
+	W      float64 `json:"w"`
+	H      float64 `json:"h"`
+	Order  int64   `json:"order"`
+	ZIndex int64   `json:"zIndex"`
+}
+
+type StudioReplyCommentOutputDocumentItemsValueProvenance struct {
+	SessionId          *string  `json:"sessionId,omitempty"`
+	MessageId          *string  `json:"messageId,omitempty"`
+	BotRunId           *string  `json:"botRunId,omitempty"`
+	DerivedFromItemIds []string `json:"derivedFromItemIds,omitempty"`
+	Tainted            *bool    `json:"tainted,omitempty"`
+}
+
+type StudioReplyCommentOutputDocumentItemsValue struct {
+	Id           string                                                `json:"id"`
+	PageId       string                                                `json:"pageId"`
+	Title        string                                                `json:"title"`
+	Group        *string                                               `json:"group,omitempty"`
+	Variant      *string                                               `json:"variant,omitempty"`
+	Layout       StudioReplyCommentOutputDocumentItemsValueLayout      `json:"layout"`
+	ContentType  string                                                `json:"contentType"`
+	PayloadRef   string                                                `json:"payloadRef"`
+	ThumbnailRef *string                                               `json:"thumbnailRef,omitempty"`
+	CurrentHash  string                                                `json:"currentHash"`
+	BaselineHash string                                                `json:"baselineHash"`
+	Changed      bool                                                  `json:"changed"`
+	Provenance   *StudioReplyCommentOutputDocumentItemsValueProvenance `json:"provenance,omitempty"`
+	Meta         map[string]any                                        `json:"meta,omitempty"`
+	UpdatedAt    float64                                               `json:"updatedAt"`
+}
+
+type StudioReplyCommentOutputDocumentEdgesItem struct {
+	Id         string  `json:"id"`
+	FromItemId string  `json:"fromItemId"`
+	ToItemId   string  `json:"toItemId"`
+	Kind       string  `json:"kind"`
+	Label      *string `json:"label,omitempty"`
+}
+
+type StudioReplyCommentOutputDocumentAnnotationsItemAnchor struct {
+	XPct        float64 `json:"xPct"`
+	YPct        float64 `json:"yPct"`
+	Selector    *string `json:"selector,omitempty"`
+	ElementText *string `json:"elementText,omitempty"`
+}
+
+type StudioReplyCommentOutputDocumentAnnotationsItemRepliesItem struct {
+	Id        string  `json:"id"`
+	Author    string  `json:"author"`
+	Body      string  `json:"body"`
+	CreatedAt float64 `json:"createdAt"`
+}
+
+type StudioReplyCommentOutputDocumentAnnotationsItem struct {
+	Id                string                                                       `json:"id"`
+	ItemId            string                                                       `json:"itemId"`
+	Author            string                                                       `json:"author"`
+	Anchor            *StudioReplyCommentOutputDocumentAnnotationsItemAnchor       `json:"anchor,omitempty"`
+	Body              string                                                       `json:"body"`
+	Status            string                                                       `json:"status"`
+	Replies           []StudioReplyCommentOutputDocumentAnnotationsItemRepliesItem `json:"replies"`
+	ResolvedByRunId   *string                                                      `json:"resolvedByRunId,omitempty"`
+	ResolutionSummary *string                                                      `json:"resolutionSummary,omitempty"`
+	CreatedAt         float64                                                      `json:"createdAt"`
+	UpdatedAt         float64                                                      `json:"updatedAt"`
+}
+
+type StudioReplyCommentOutputDocument struct {
+	Id           string                                                `json:"id"`
+	StudioType   string                                                `json:"studioType"`
+	Title        string                                                `json:"title"`
+	ProjectId    *string                                               `json:"projectId,omitempty"`
+	SessionId    *string                                               `json:"sessionId,omitempty"`
+	ThemePreset  *string                                               `json:"themePreset,omitempty"`
+	Pages        []StudioReplyCommentOutputDocumentPagesItem           `json:"pages"`
+	Items        map[string]StudioReplyCommentOutputDocumentItemsValue `json:"items"`
+	Edges        []StudioReplyCommentOutputDocumentEdgesItem           `json:"edges"`
+	Annotations  []StudioReplyCommentOutputDocumentAnnotationsItem     `json:"annotations"`
+	HeadRevision int64                                                 `json:"headRevision"`
+	CreatedAt    float64                                               `json:"createdAt"`
+	UpdatedAt    float64                                               `json:"updatedAt"`
+}
+
+type StudioReplyCommentOutput struct {
+	Annotation StudioReplyCommentOutputAnnotation `json:"annotation"`
+	Document   StudioReplyCommentOutputDocument   `json:"document"`
+}
+
+type StudioResolveCommentInput struct {
+	DocId             string  `json:"docId"`
+	AnnotationId      string  `json:"annotationId"`
+	Status            *string `json:"status,omitempty"`
+	ResolvedByRunId   *string `json:"resolvedByRunId,omitempty"`
+	ResolutionSummary *string `json:"resolutionSummary,omitempty"`
+}
+
+type StudioResolveCommentOutputAnnotationAnchor struct {
+	XPct        float64 `json:"xPct"`
+	YPct        float64 `json:"yPct"`
+	Selector    *string `json:"selector,omitempty"`
+	ElementText *string `json:"elementText,omitempty"`
+}
+
+type StudioResolveCommentOutputAnnotationRepliesItem struct {
+	Id        string  `json:"id"`
+	Author    string  `json:"author"`
+	Body      string  `json:"body"`
+	CreatedAt float64 `json:"createdAt"`
+}
+
+type StudioResolveCommentOutputAnnotation struct {
+	Id                string                                            `json:"id"`
+	ItemId            string                                            `json:"itemId"`
+	Author            string                                            `json:"author"`
+	Anchor            *StudioResolveCommentOutputAnnotationAnchor       `json:"anchor,omitempty"`
+	Body              string                                            `json:"body"`
+	Status            string                                            `json:"status"`
+	Replies           []StudioResolveCommentOutputAnnotationRepliesItem `json:"replies"`
+	ResolvedByRunId   *string                                           `json:"resolvedByRunId,omitempty"`
+	ResolutionSummary *string                                           `json:"resolutionSummary,omitempty"`
+	CreatedAt         float64                                           `json:"createdAt"`
+	UpdatedAt         float64                                           `json:"updatedAt"`
+}
+
+type StudioResolveCommentOutputDocumentPagesItem struct {
+	Id    string `json:"id"`
+	Title string `json:"title"`
+	Order int64  `json:"order"`
+}
+
+type StudioResolveCommentOutputDocumentItemsValueLayout struct {
+	X      float64 `json:"x"`
+	Y      float64 `json:"y"`
+	W      float64 `json:"w"`
+	H      float64 `json:"h"`
+	Order  int64   `json:"order"`
+	ZIndex int64   `json:"zIndex"`
+}
+
+type StudioResolveCommentOutputDocumentItemsValueProvenance struct {
+	SessionId          *string  `json:"sessionId,omitempty"`
+	MessageId          *string  `json:"messageId,omitempty"`
+	BotRunId           *string  `json:"botRunId,omitempty"`
+	DerivedFromItemIds []string `json:"derivedFromItemIds,omitempty"`
+	Tainted            *bool    `json:"tainted,omitempty"`
+}
+
+type StudioResolveCommentOutputDocumentItemsValue struct {
+	Id           string                                                  `json:"id"`
+	PageId       string                                                  `json:"pageId"`
+	Title        string                                                  `json:"title"`
+	Group        *string                                                 `json:"group,omitempty"`
+	Variant      *string                                                 `json:"variant,omitempty"`
+	Layout       StudioResolveCommentOutputDocumentItemsValueLayout      `json:"layout"`
+	ContentType  string                                                  `json:"contentType"`
+	PayloadRef   string                                                  `json:"payloadRef"`
+	ThumbnailRef *string                                                 `json:"thumbnailRef,omitempty"`
+	CurrentHash  string                                                  `json:"currentHash"`
+	BaselineHash string                                                  `json:"baselineHash"`
+	Changed      bool                                                    `json:"changed"`
+	Provenance   *StudioResolveCommentOutputDocumentItemsValueProvenance `json:"provenance,omitempty"`
+	Meta         map[string]any                                          `json:"meta,omitempty"`
+	UpdatedAt    float64                                                 `json:"updatedAt"`
+}
+
+type StudioResolveCommentOutputDocumentEdgesItem struct {
+	Id         string  `json:"id"`
+	FromItemId string  `json:"fromItemId"`
+	ToItemId   string  `json:"toItemId"`
+	Kind       string  `json:"kind"`
+	Label      *string `json:"label,omitempty"`
+}
+
+type StudioResolveCommentOutputDocumentAnnotationsItemAnchor struct {
+	XPct        float64 `json:"xPct"`
+	YPct        float64 `json:"yPct"`
+	Selector    *string `json:"selector,omitempty"`
+	ElementText *string `json:"elementText,omitempty"`
+}
+
+type StudioResolveCommentOutputDocumentAnnotationsItemRepliesItem struct {
+	Id        string  `json:"id"`
+	Author    string  `json:"author"`
+	Body      string  `json:"body"`
+	CreatedAt float64 `json:"createdAt"`
+}
+
+type StudioResolveCommentOutputDocumentAnnotationsItem struct {
+	Id                string                                                         `json:"id"`
+	ItemId            string                                                         `json:"itemId"`
+	Author            string                                                         `json:"author"`
+	Anchor            *StudioResolveCommentOutputDocumentAnnotationsItemAnchor       `json:"anchor,omitempty"`
+	Body              string                                                         `json:"body"`
+	Status            string                                                         `json:"status"`
+	Replies           []StudioResolveCommentOutputDocumentAnnotationsItemRepliesItem `json:"replies"`
+	ResolvedByRunId   *string                                                        `json:"resolvedByRunId,omitempty"`
+	ResolutionSummary *string                                                        `json:"resolutionSummary,omitempty"`
+	CreatedAt         float64                                                        `json:"createdAt"`
+	UpdatedAt         float64                                                        `json:"updatedAt"`
+}
+
+type StudioResolveCommentOutputDocument struct {
+	Id           string                                                  `json:"id"`
+	StudioType   string                                                  `json:"studioType"`
+	Title        string                                                  `json:"title"`
+	ProjectId    *string                                                 `json:"projectId,omitempty"`
+	SessionId    *string                                                 `json:"sessionId,omitempty"`
+	ThemePreset  *string                                                 `json:"themePreset,omitempty"`
+	Pages        []StudioResolveCommentOutputDocumentPagesItem           `json:"pages"`
+	Items        map[string]StudioResolveCommentOutputDocumentItemsValue `json:"items"`
+	Edges        []StudioResolveCommentOutputDocumentEdgesItem           `json:"edges"`
+	Annotations  []StudioResolveCommentOutputDocumentAnnotationsItem     `json:"annotations"`
+	HeadRevision int64                                                   `json:"headRevision"`
+	CreatedAt    float64                                                 `json:"createdAt"`
+	UpdatedAt    float64                                                 `json:"updatedAt"`
+}
+
+type StudioResolveCommentOutput struct {
+	Annotation StudioResolveCommentOutputAnnotation `json:"annotation"`
+	Document   StudioResolveCommentOutputDocument   `json:"document"`
+}
+
+type StudioRestoreRevisionInput struct {
+	DocId    string  `json:"docId"`
+	Revision int64   `json:"revision"`
+	Author   *string `json:"author,omitempty"`
+}
+
+type StudioRestoreRevisionOutputPagesItem struct {
+	Id    string `json:"id"`
+	Title string `json:"title"`
+	Order int64  `json:"order"`
+}
+
+type StudioRestoreRevisionOutputItemsValueLayout struct {
+	X      float64 `json:"x"`
+	Y      float64 `json:"y"`
+	W      float64 `json:"w"`
+	H      float64 `json:"h"`
+	Order  int64   `json:"order"`
+	ZIndex int64   `json:"zIndex"`
+}
+
+type StudioRestoreRevisionOutputItemsValueProvenance struct {
+	SessionId          *string  `json:"sessionId,omitempty"`
+	MessageId          *string  `json:"messageId,omitempty"`
+	BotRunId           *string  `json:"botRunId,omitempty"`
+	DerivedFromItemIds []string `json:"derivedFromItemIds,omitempty"`
+	Tainted            *bool    `json:"tainted,omitempty"`
+}
+
+type StudioRestoreRevisionOutputItemsValue struct {
+	Id           string                                           `json:"id"`
+	PageId       string                                           `json:"pageId"`
+	Title        string                                           `json:"title"`
+	Group        *string                                          `json:"group,omitempty"`
+	Variant      *string                                          `json:"variant,omitempty"`
+	Layout       StudioRestoreRevisionOutputItemsValueLayout      `json:"layout"`
+	ContentType  string                                           `json:"contentType"`
+	PayloadRef   string                                           `json:"payloadRef"`
+	ThumbnailRef *string                                          `json:"thumbnailRef,omitempty"`
+	CurrentHash  string                                           `json:"currentHash"`
+	BaselineHash string                                           `json:"baselineHash"`
+	Changed      bool                                             `json:"changed"`
+	Provenance   *StudioRestoreRevisionOutputItemsValueProvenance `json:"provenance,omitempty"`
+	Meta         map[string]any                                   `json:"meta,omitempty"`
+	UpdatedAt    float64                                          `json:"updatedAt"`
+}
+
+type StudioRestoreRevisionOutputEdgesItem struct {
+	Id         string  `json:"id"`
+	FromItemId string  `json:"fromItemId"`
+	ToItemId   string  `json:"toItemId"`
+	Kind       string  `json:"kind"`
+	Label      *string `json:"label,omitempty"`
+}
+
+type StudioRestoreRevisionOutputAnnotationsItemAnchor struct {
+	XPct        float64 `json:"xPct"`
+	YPct        float64 `json:"yPct"`
+	Selector    *string `json:"selector,omitempty"`
+	ElementText *string `json:"elementText,omitempty"`
+}
+
+type StudioRestoreRevisionOutputAnnotationsItemRepliesItem struct {
+	Id        string  `json:"id"`
+	Author    string  `json:"author"`
+	Body      string  `json:"body"`
+	CreatedAt float64 `json:"createdAt"`
+}
+
+type StudioRestoreRevisionOutputAnnotationsItem struct {
+	Id                string                                                  `json:"id"`
+	ItemId            string                                                  `json:"itemId"`
+	Author            string                                                  `json:"author"`
+	Anchor            *StudioRestoreRevisionOutputAnnotationsItemAnchor       `json:"anchor,omitempty"`
+	Body              string                                                  `json:"body"`
+	Status            string                                                  `json:"status"`
+	Replies           []StudioRestoreRevisionOutputAnnotationsItemRepliesItem `json:"replies"`
+	ResolvedByRunId   *string                                                 `json:"resolvedByRunId,omitempty"`
+	ResolutionSummary *string                                                 `json:"resolutionSummary,omitempty"`
+	CreatedAt         float64                                                 `json:"createdAt"`
+	UpdatedAt         float64                                                 `json:"updatedAt"`
+}
+
+type StudioRestoreRevisionOutput struct {
+	Id           string                                           `json:"id"`
+	StudioType   string                                           `json:"studioType"`
+	Title        string                                           `json:"title"`
+	ProjectId    *string                                          `json:"projectId,omitempty"`
+	SessionId    *string                                          `json:"sessionId,omitempty"`
+	ThemePreset  *string                                          `json:"themePreset,omitempty"`
+	Pages        []StudioRestoreRevisionOutputPagesItem           `json:"pages"`
+	Items        map[string]StudioRestoreRevisionOutputItemsValue `json:"items"`
+	Edges        []StudioRestoreRevisionOutputEdgesItem           `json:"edges"`
+	Annotations  []StudioRestoreRevisionOutputAnnotationsItem     `json:"annotations"`
+	HeadRevision int64                                            `json:"headRevision"`
+	CreatedAt    float64                                          `json:"createdAt"`
+	UpdatedAt    float64                                          `json:"updatedAt"`
+}
+
+type StudioSummaryOutputByProjectValue struct {
+	DocCount         int64   `json:"docCount"`
+	ItemCount        int64   `json:"itemCount"`
+	ChangedCount     int64   `json:"changedCount"`
+	OpenComments     int64   `json:"openComments"`
+	LatestDocId      *string `json:"latestDocId,omitempty"`
+	LatestStudioType *string `json:"latestStudioType,omitempty"`
+	LatestTitle      *string `json:"latestTitle,omitempty"`
+}
+
+type StudioSummaryOutputBySessionValue struct {
+	DocCount         int64   `json:"docCount"`
+	ItemCount        int64   `json:"itemCount"`
+	ChangedCount     int64   `json:"changedCount"`
+	OpenComments     int64   `json:"openComments"`
+	LatestDocId      *string `json:"latestDocId,omitempty"`
+	LatestStudioType *string `json:"latestStudioType,omitempty"`
+	LatestTitle      *string `json:"latestTitle,omitempty"`
+}
+
+type StudioSummaryOutput struct {
+	ByProject map[string]StudioSummaryOutputByProjectValue `json:"byProject"`
+	BySession map[string]StudioSummaryOutputBySessionValue `json:"bySession"`
+	TotalDocs int64                                        `json:"totalDocs"`
+}
+
+type StudioUpdatePagesInputPagesItem struct {
+	Id    string `json:"id"`
+	Title string `json:"title"`
+	Order int64  `json:"order"`
+}
+
+type StudioUpdatePagesInput struct {
+	DocId            string                            `json:"docId"`
+	ExpectedRevision *int64                            `json:"expectedRevision,omitempty"`
+	Pages            []StudioUpdatePagesInputPagesItem `json:"pages"`
+}
+
+type StudioUpdatePagesOutputPagesItem struct {
+	Id    string `json:"id"`
+	Title string `json:"title"`
+	Order int64  `json:"order"`
+}
+
+type StudioUpdatePagesOutputItemsValueLayout struct {
+	X      float64 `json:"x"`
+	Y      float64 `json:"y"`
+	W      float64 `json:"w"`
+	H      float64 `json:"h"`
+	Order  int64   `json:"order"`
+	ZIndex int64   `json:"zIndex"`
+}
+
+type StudioUpdatePagesOutputItemsValueProvenance struct {
+	SessionId          *string  `json:"sessionId,omitempty"`
+	MessageId          *string  `json:"messageId,omitempty"`
+	BotRunId           *string  `json:"botRunId,omitempty"`
+	DerivedFromItemIds []string `json:"derivedFromItemIds,omitempty"`
+	Tainted            *bool    `json:"tainted,omitempty"`
+}
+
+type StudioUpdatePagesOutputItemsValue struct {
+	Id           string                                       `json:"id"`
+	PageId       string                                       `json:"pageId"`
+	Title        string                                       `json:"title"`
+	Group        *string                                      `json:"group,omitempty"`
+	Variant      *string                                      `json:"variant,omitempty"`
+	Layout       StudioUpdatePagesOutputItemsValueLayout      `json:"layout"`
+	ContentType  string                                       `json:"contentType"`
+	PayloadRef   string                                       `json:"payloadRef"`
+	ThumbnailRef *string                                      `json:"thumbnailRef,omitempty"`
+	CurrentHash  string                                       `json:"currentHash"`
+	BaselineHash string                                       `json:"baselineHash"`
+	Changed      bool                                         `json:"changed"`
+	Provenance   *StudioUpdatePagesOutputItemsValueProvenance `json:"provenance,omitempty"`
+	Meta         map[string]any                               `json:"meta,omitempty"`
+	UpdatedAt    float64                                      `json:"updatedAt"`
+}
+
+type StudioUpdatePagesOutputEdgesItem struct {
+	Id         string  `json:"id"`
+	FromItemId string  `json:"fromItemId"`
+	ToItemId   string  `json:"toItemId"`
+	Kind       string  `json:"kind"`
+	Label      *string `json:"label,omitempty"`
+}
+
+type StudioUpdatePagesOutputAnnotationsItemAnchor struct {
+	XPct        float64 `json:"xPct"`
+	YPct        float64 `json:"yPct"`
+	Selector    *string `json:"selector,omitempty"`
+	ElementText *string `json:"elementText,omitempty"`
+}
+
+type StudioUpdatePagesOutputAnnotationsItemRepliesItem struct {
+	Id        string  `json:"id"`
+	Author    string  `json:"author"`
+	Body      string  `json:"body"`
+	CreatedAt float64 `json:"createdAt"`
+}
+
+type StudioUpdatePagesOutputAnnotationsItem struct {
+	Id                string                                              `json:"id"`
+	ItemId            string                                              `json:"itemId"`
+	Author            string                                              `json:"author"`
+	Anchor            *StudioUpdatePagesOutputAnnotationsItemAnchor       `json:"anchor,omitempty"`
+	Body              string                                              `json:"body"`
+	Status            string                                              `json:"status"`
+	Replies           []StudioUpdatePagesOutputAnnotationsItemRepliesItem `json:"replies"`
+	ResolvedByRunId   *string                                             `json:"resolvedByRunId,omitempty"`
+	ResolutionSummary *string                                             `json:"resolutionSummary,omitempty"`
+	CreatedAt         float64                                             `json:"createdAt"`
+	UpdatedAt         float64                                             `json:"updatedAt"`
+}
+
+type StudioUpdatePagesOutput struct {
+	Id           string                                       `json:"id"`
+	StudioType   string                                       `json:"studioType"`
+	Title        string                                       `json:"title"`
+	ProjectId    *string                                      `json:"projectId,omitempty"`
+	SessionId    *string                                      `json:"sessionId,omitempty"`
+	ThemePreset  *string                                      `json:"themePreset,omitempty"`
+	Pages        []StudioUpdatePagesOutputPagesItem           `json:"pages"`
+	Items        map[string]StudioUpdatePagesOutputItemsValue `json:"items"`
+	Edges        []StudioUpdatePagesOutputEdgesItem           `json:"edges"`
+	Annotations  []StudioUpdatePagesOutputAnnotationsItem     `json:"annotations"`
+	HeadRevision int64                                        `json:"headRevision"`
+	CreatedAt    float64                                      `json:"createdAt"`
+	UpdatedAt    float64                                      `json:"updatedAt"`
+}
+
+type StudioUpsertEdgesInputEdgesItem struct {
+	Id         string  `json:"id"`
+	FromItemId string  `json:"fromItemId"`
+	ToItemId   string  `json:"toItemId"`
+	Kind       string  `json:"kind"`
+	Label      *string `json:"label,omitempty"`
+}
+
+type StudioUpsertEdgesInput struct {
+	DocId            string                            `json:"docId"`
+	ExpectedRevision *int64                            `json:"expectedRevision,omitempty"`
+	Edges            []StudioUpsertEdgesInputEdgesItem `json:"edges"`
+	Replace          *bool                             `json:"replace,omitempty"`
+}
+
+type StudioUpsertEdgesOutputPagesItem struct {
+	Id    string `json:"id"`
+	Title string `json:"title"`
+	Order int64  `json:"order"`
+}
+
+type StudioUpsertEdgesOutputItemsValueLayout struct {
+	X      float64 `json:"x"`
+	Y      float64 `json:"y"`
+	W      float64 `json:"w"`
+	H      float64 `json:"h"`
+	Order  int64   `json:"order"`
+	ZIndex int64   `json:"zIndex"`
+}
+
+type StudioUpsertEdgesOutputItemsValueProvenance struct {
+	SessionId          *string  `json:"sessionId,omitempty"`
+	MessageId          *string  `json:"messageId,omitempty"`
+	BotRunId           *string  `json:"botRunId,omitempty"`
+	DerivedFromItemIds []string `json:"derivedFromItemIds,omitempty"`
+	Tainted            *bool    `json:"tainted,omitempty"`
+}
+
+type StudioUpsertEdgesOutputItemsValue struct {
+	Id           string                                       `json:"id"`
+	PageId       string                                       `json:"pageId"`
+	Title        string                                       `json:"title"`
+	Group        *string                                      `json:"group,omitempty"`
+	Variant      *string                                      `json:"variant,omitempty"`
+	Layout       StudioUpsertEdgesOutputItemsValueLayout      `json:"layout"`
+	ContentType  string                                       `json:"contentType"`
+	PayloadRef   string                                       `json:"payloadRef"`
+	ThumbnailRef *string                                      `json:"thumbnailRef,omitempty"`
+	CurrentHash  string                                       `json:"currentHash"`
+	BaselineHash string                                       `json:"baselineHash"`
+	Changed      bool                                         `json:"changed"`
+	Provenance   *StudioUpsertEdgesOutputItemsValueProvenance `json:"provenance,omitempty"`
+	Meta         map[string]any                               `json:"meta,omitempty"`
+	UpdatedAt    float64                                      `json:"updatedAt"`
+}
+
+type StudioUpsertEdgesOutputEdgesItem struct {
+	Id         string  `json:"id"`
+	FromItemId string  `json:"fromItemId"`
+	ToItemId   string  `json:"toItemId"`
+	Kind       string  `json:"kind"`
+	Label      *string `json:"label,omitempty"`
+}
+
+type StudioUpsertEdgesOutputAnnotationsItemAnchor struct {
+	XPct        float64 `json:"xPct"`
+	YPct        float64 `json:"yPct"`
+	Selector    *string `json:"selector,omitempty"`
+	ElementText *string `json:"elementText,omitempty"`
+}
+
+type StudioUpsertEdgesOutputAnnotationsItemRepliesItem struct {
+	Id        string  `json:"id"`
+	Author    string  `json:"author"`
+	Body      string  `json:"body"`
+	CreatedAt float64 `json:"createdAt"`
+}
+
+type StudioUpsertEdgesOutputAnnotationsItem struct {
+	Id                string                                              `json:"id"`
+	ItemId            string                                              `json:"itemId"`
+	Author            string                                              `json:"author"`
+	Anchor            *StudioUpsertEdgesOutputAnnotationsItemAnchor       `json:"anchor,omitempty"`
+	Body              string                                              `json:"body"`
+	Status            string                                              `json:"status"`
+	Replies           []StudioUpsertEdgesOutputAnnotationsItemRepliesItem `json:"replies"`
+	ResolvedByRunId   *string                                             `json:"resolvedByRunId,omitempty"`
+	ResolutionSummary *string                                             `json:"resolutionSummary,omitempty"`
+	CreatedAt         float64                                             `json:"createdAt"`
+	UpdatedAt         float64                                             `json:"updatedAt"`
+}
+
+type StudioUpsertEdgesOutput struct {
+	Id           string                                       `json:"id"`
+	StudioType   string                                       `json:"studioType"`
+	Title        string                                       `json:"title"`
+	ProjectId    *string                                      `json:"projectId,omitempty"`
+	SessionId    *string                                      `json:"sessionId,omitempty"`
+	ThemePreset  *string                                      `json:"themePreset,omitempty"`
+	Pages        []StudioUpsertEdgesOutputPagesItem           `json:"pages"`
+	Items        map[string]StudioUpsertEdgesOutputItemsValue `json:"items"`
+	Edges        []StudioUpsertEdgesOutputEdgesItem           `json:"edges"`
+	Annotations  []StudioUpsertEdgesOutputAnnotationsItem     `json:"annotations"`
+	HeadRevision int64                                        `json:"headRevision"`
+	CreatedAt    float64                                      `json:"createdAt"`
+	UpdatedAt    float64                                      `json:"updatedAt"`
+}
+
+type StudioUpsertItemsInputItemsItemLayout struct {
+	X      float64 `json:"x"`
+	Y      float64 `json:"y"`
+	W      float64 `json:"w"`
+	H      float64 `json:"h"`
+	Order  int64   `json:"order"`
+	ZIndex int64   `json:"zIndex"`
+}
+
+type StudioUpsertItemsInputItemsItemProvenance struct {
+	SessionId          *string  `json:"sessionId,omitempty"`
+	MessageId          *string  `json:"messageId,omitempty"`
+	BotRunId           *string  `json:"botRunId,omitempty"`
+	DerivedFromItemIds []string `json:"derivedFromItemIds,omitempty"`
+	Tainted            *bool    `json:"tainted,omitempty"`
+}
+
+type StudioUpsertItemsInputItemsItem struct {
+	Id           *string                                    `json:"id,omitempty"`
+	PageId       *string                                    `json:"pageId,omitempty"`
+	Title        string                                     `json:"title"`
+	Group        *string                                    `json:"group,omitempty"`
+	Variant      *string                                    `json:"variant,omitempty"`
+	Layout       *StudioUpsertItemsInputItemsItemLayout     `json:"layout,omitempty"`
+	ContentType  string                                     `json:"contentType"`
+	Payload      string                                     `json:"payload"`
+	ThumbnailRef *string                                    `json:"thumbnailRef,omitempty"`
+	Provenance   *StudioUpsertItemsInputItemsItemProvenance `json:"provenance,omitempty"`
+	Meta         map[string]any                             `json:"meta,omitempty"`
+	MarkBaseline *bool                                      `json:"markBaseline,omitempty"`
+}
+
+type StudioUpsertItemsInput struct {
+	DocId            string                            `json:"docId"`
+	ExpectedRevision *int64                            `json:"expectedRevision,omitempty"`
+	Author           *string                           `json:"author,omitempty"`
+	Summary          *string                           `json:"summary,omitempty"`
+	Items            []StudioUpsertItemsInputItemsItem `json:"items"`
+}
+
+type StudioUpsertItemsOutputDocumentPagesItem struct {
+	Id    string `json:"id"`
+	Title string `json:"title"`
+	Order int64  `json:"order"`
+}
+
+type StudioUpsertItemsOutputDocumentItemsValueLayout struct {
+	X      float64 `json:"x"`
+	Y      float64 `json:"y"`
+	W      float64 `json:"w"`
+	H      float64 `json:"h"`
+	Order  int64   `json:"order"`
+	ZIndex int64   `json:"zIndex"`
+}
+
+type StudioUpsertItemsOutputDocumentItemsValueProvenance struct {
+	SessionId          *string  `json:"sessionId,omitempty"`
+	MessageId          *string  `json:"messageId,omitempty"`
+	BotRunId           *string  `json:"botRunId,omitempty"`
+	DerivedFromItemIds []string `json:"derivedFromItemIds,omitempty"`
+	Tainted            *bool    `json:"tainted,omitempty"`
+}
+
+type StudioUpsertItemsOutputDocumentItemsValue struct {
+	Id           string                                               `json:"id"`
+	PageId       string                                               `json:"pageId"`
+	Title        string                                               `json:"title"`
+	Group        *string                                              `json:"group,omitempty"`
+	Variant      *string                                              `json:"variant,omitempty"`
+	Layout       StudioUpsertItemsOutputDocumentItemsValueLayout      `json:"layout"`
+	ContentType  string                                               `json:"contentType"`
+	PayloadRef   string                                               `json:"payloadRef"`
+	ThumbnailRef *string                                              `json:"thumbnailRef,omitempty"`
+	CurrentHash  string                                               `json:"currentHash"`
+	BaselineHash string                                               `json:"baselineHash"`
+	Changed      bool                                                 `json:"changed"`
+	Provenance   *StudioUpsertItemsOutputDocumentItemsValueProvenance `json:"provenance,omitempty"`
+	Meta         map[string]any                                       `json:"meta,omitempty"`
+	UpdatedAt    float64                                              `json:"updatedAt"`
+}
+
+type StudioUpsertItemsOutputDocumentEdgesItem struct {
+	Id         string  `json:"id"`
+	FromItemId string  `json:"fromItemId"`
+	ToItemId   string  `json:"toItemId"`
+	Kind       string  `json:"kind"`
+	Label      *string `json:"label,omitempty"`
+}
+
+type StudioUpsertItemsOutputDocumentAnnotationsItemAnchor struct {
+	XPct        float64 `json:"xPct"`
+	YPct        float64 `json:"yPct"`
+	Selector    *string `json:"selector,omitempty"`
+	ElementText *string `json:"elementText,omitempty"`
+}
+
+type StudioUpsertItemsOutputDocumentAnnotationsItemRepliesItem struct {
+	Id        string  `json:"id"`
+	Author    string  `json:"author"`
+	Body      string  `json:"body"`
+	CreatedAt float64 `json:"createdAt"`
+}
+
+type StudioUpsertItemsOutputDocumentAnnotationsItem struct {
+	Id                string                                                      `json:"id"`
+	ItemId            string                                                      `json:"itemId"`
+	Author            string                                                      `json:"author"`
+	Anchor            *StudioUpsertItemsOutputDocumentAnnotationsItemAnchor       `json:"anchor,omitempty"`
+	Body              string                                                      `json:"body"`
+	Status            string                                                      `json:"status"`
+	Replies           []StudioUpsertItemsOutputDocumentAnnotationsItemRepliesItem `json:"replies"`
+	ResolvedByRunId   *string                                                     `json:"resolvedByRunId,omitempty"`
+	ResolutionSummary *string                                                     `json:"resolutionSummary,omitempty"`
+	CreatedAt         float64                                                     `json:"createdAt"`
+	UpdatedAt         float64                                                     `json:"updatedAt"`
+}
+
+type StudioUpsertItemsOutputDocument struct {
+	Id           string                                               `json:"id"`
+	StudioType   string                                               `json:"studioType"`
+	Title        string                                               `json:"title"`
+	ProjectId    *string                                              `json:"projectId,omitempty"`
+	SessionId    *string                                              `json:"sessionId,omitempty"`
+	ThemePreset  *string                                              `json:"themePreset,omitempty"`
+	Pages        []StudioUpsertItemsOutputDocumentPagesItem           `json:"pages"`
+	Items        map[string]StudioUpsertItemsOutputDocumentItemsValue `json:"items"`
+	Edges        []StudioUpsertItemsOutputDocumentEdgesItem           `json:"edges"`
+	Annotations  []StudioUpsertItemsOutputDocumentAnnotationsItem     `json:"annotations"`
+	HeadRevision int64                                                `json:"headRevision"`
+	CreatedAt    float64                                              `json:"createdAt"`
+	UpdatedAt    float64                                              `json:"updatedAt"`
+}
+
+type StudioUpsertItemsOutput struct {
+	Document       StudioUpsertItemsOutputDocument `json:"document"`
+	UpdatedItemIds []string                        `json:"updatedItemIds"`
 }
 
 // SwarmAckNotificationInputStatus 枚举：acknowledged | dismissed
@@ -60237,6 +69182,1998 @@ type WindowSetPositionInput struct {
 	Y float64 `json:"y"`
 }
 
+type WorkbenchDeleteCssSnippetInput struct {
+	Id string `json:"id"`
+}
+
+// WorkbenchDeleteCssSnippetOutputCssSnippetsItemScope 枚举：global | chat | mascot
+type WorkbenchDeleteCssSnippetOutputCssSnippetsItemScope = string
+
+const (
+	WorkbenchDeleteCssSnippetOutputCssSnippetsItemScopeGlobal WorkbenchDeleteCssSnippetOutputCssSnippetsItemScope = "global"
+	WorkbenchDeleteCssSnippetOutputCssSnippetsItemScopeChat   WorkbenchDeleteCssSnippetOutputCssSnippetsItemScope = "chat"
+	WorkbenchDeleteCssSnippetOutputCssSnippetsItemScopeMascot WorkbenchDeleteCssSnippetOutputCssSnippetsItemScope = "mascot"
+)
+
+type WorkbenchDeleteCssSnippetOutputCssSnippetsItem struct {
+	Id       string                                              `json:"id"`
+	Name     string                                              `json:"name"`
+	Enabled  bool                                                `json:"enabled"`
+	Code     string                                              `json:"code"`
+	Scope    WorkbenchDeleteCssSnippetOutputCssSnippetsItemScope `json:"scope"`
+	Priority int64                                               `json:"priority"`
+}
+
+// WorkbenchDeleteCssSnippetOutputBackgroundLayersItemKind 枚举：image | video | shader | html | gradient
+type WorkbenchDeleteCssSnippetOutputBackgroundLayersItemKind = string
+
+const (
+	WorkbenchDeleteCssSnippetOutputBackgroundLayersItemKindImage    WorkbenchDeleteCssSnippetOutputBackgroundLayersItemKind = "image"
+	WorkbenchDeleteCssSnippetOutputBackgroundLayersItemKindVideo    WorkbenchDeleteCssSnippetOutputBackgroundLayersItemKind = "video"
+	WorkbenchDeleteCssSnippetOutputBackgroundLayersItemKindShader   WorkbenchDeleteCssSnippetOutputBackgroundLayersItemKind = "shader"
+	WorkbenchDeleteCssSnippetOutputBackgroundLayersItemKindHtml     WorkbenchDeleteCssSnippetOutputBackgroundLayersItemKind = "html"
+	WorkbenchDeleteCssSnippetOutputBackgroundLayersItemKindGradient WorkbenchDeleteCssSnippetOutputBackgroundLayersItemKind = "gradient"
+)
+
+// WorkbenchDeleteCssSnippetOutputBackgroundLayersItemShaderPreset 枚举：aurora | cyber-grid | rain | particles | custom |
+type WorkbenchDeleteCssSnippetOutputBackgroundLayersItemShaderPreset = string
+
+const (
+	WorkbenchDeleteCssSnippetOutputBackgroundLayersItemShaderPresetAurora    WorkbenchDeleteCssSnippetOutputBackgroundLayersItemShaderPreset = "aurora"
+	WorkbenchDeleteCssSnippetOutputBackgroundLayersItemShaderPresetCyberGrid WorkbenchDeleteCssSnippetOutputBackgroundLayersItemShaderPreset = "cyber-grid"
+	WorkbenchDeleteCssSnippetOutputBackgroundLayersItemShaderPresetRain      WorkbenchDeleteCssSnippetOutputBackgroundLayersItemShaderPreset = "rain"
+	WorkbenchDeleteCssSnippetOutputBackgroundLayersItemShaderPresetParticles WorkbenchDeleteCssSnippetOutputBackgroundLayersItemShaderPreset = "particles"
+	WorkbenchDeleteCssSnippetOutputBackgroundLayersItemShaderPresetCustom    WorkbenchDeleteCssSnippetOutputBackgroundLayersItemShaderPreset = "custom"
+	WorkbenchDeleteCssSnippetOutputBackgroundLayersItemShaderPresetX         WorkbenchDeleteCssSnippetOutputBackgroundLayersItemShaderPreset = ""
+)
+
+type WorkbenchDeleteCssSnippetOutputBackgroundLayersItem struct {
+	Id           string                                                           `json:"id"`
+	Name         string                                                           `json:"name"`
+	Kind         WorkbenchDeleteCssSnippetOutputBackgroundLayersItemKind          `json:"kind"`
+	Enabled      bool                                                             `json:"enabled"`
+	Src          *string                                                          `json:"src,omitempty"`
+	ShaderPreset *WorkbenchDeleteCssSnippetOutputBackgroundLayersItemShaderPreset `json:"shaderPreset,omitempty"`
+	ShaderCode   *string                                                          `json:"shaderCode,omitempty"`
+	HtmlCode     *string                                                          `json:"htmlCode,omitempty"`
+	Gradient     *string                                                          `json:"gradient,omitempty"`
+	Opacity      float64                                                          `json:"opacity"`
+	Blur         float64                                                          `json:"blur"`
+	BlendMode    *string                                                          `json:"blendMode,omitempty"`
+	Speed        float64                                                          `json:"speed"`
+	Interactive  bool                                                             `json:"interactive"`
+	PlaybackRate float64                                                          `json:"playbackRate"`
+}
+
+// WorkbenchDeleteCssSnippetOutputBackgroundScopedItemScope 枚举：project | agent | character
+type WorkbenchDeleteCssSnippetOutputBackgroundScopedItemScope = string
+
+const (
+	WorkbenchDeleteCssSnippetOutputBackgroundScopedItemScopeProject   WorkbenchDeleteCssSnippetOutputBackgroundScopedItemScope = "project"
+	WorkbenchDeleteCssSnippetOutputBackgroundScopedItemScopeAgent     WorkbenchDeleteCssSnippetOutputBackgroundScopedItemScope = "agent"
+	WorkbenchDeleteCssSnippetOutputBackgroundScopedItemScopeCharacter WorkbenchDeleteCssSnippetOutputBackgroundScopedItemScope = "character"
+)
+
+// WorkbenchDeleteCssSnippetOutputBackgroundScopedItemLayersItemKind 枚举：image | video | shader | html | gradient
+type WorkbenchDeleteCssSnippetOutputBackgroundScopedItemLayersItemKind = string
+
+const (
+	WorkbenchDeleteCssSnippetOutputBackgroundScopedItemLayersItemKindImage    WorkbenchDeleteCssSnippetOutputBackgroundScopedItemLayersItemKind = "image"
+	WorkbenchDeleteCssSnippetOutputBackgroundScopedItemLayersItemKindVideo    WorkbenchDeleteCssSnippetOutputBackgroundScopedItemLayersItemKind = "video"
+	WorkbenchDeleteCssSnippetOutputBackgroundScopedItemLayersItemKindShader   WorkbenchDeleteCssSnippetOutputBackgroundScopedItemLayersItemKind = "shader"
+	WorkbenchDeleteCssSnippetOutputBackgroundScopedItemLayersItemKindHtml     WorkbenchDeleteCssSnippetOutputBackgroundScopedItemLayersItemKind = "html"
+	WorkbenchDeleteCssSnippetOutputBackgroundScopedItemLayersItemKindGradient WorkbenchDeleteCssSnippetOutputBackgroundScopedItemLayersItemKind = "gradient"
+)
+
+// WorkbenchDeleteCssSnippetOutputBackgroundScopedItemLayersItemShaderPreset 枚举：aurora | cyber-grid | rain | particles | custom |
+type WorkbenchDeleteCssSnippetOutputBackgroundScopedItemLayersItemShaderPreset = string
+
+const (
+	WorkbenchDeleteCssSnippetOutputBackgroundScopedItemLayersItemShaderPresetAurora    WorkbenchDeleteCssSnippetOutputBackgroundScopedItemLayersItemShaderPreset = "aurora"
+	WorkbenchDeleteCssSnippetOutputBackgroundScopedItemLayersItemShaderPresetCyberGrid WorkbenchDeleteCssSnippetOutputBackgroundScopedItemLayersItemShaderPreset = "cyber-grid"
+	WorkbenchDeleteCssSnippetOutputBackgroundScopedItemLayersItemShaderPresetRain      WorkbenchDeleteCssSnippetOutputBackgroundScopedItemLayersItemShaderPreset = "rain"
+	WorkbenchDeleteCssSnippetOutputBackgroundScopedItemLayersItemShaderPresetParticles WorkbenchDeleteCssSnippetOutputBackgroundScopedItemLayersItemShaderPreset = "particles"
+	WorkbenchDeleteCssSnippetOutputBackgroundScopedItemLayersItemShaderPresetCustom    WorkbenchDeleteCssSnippetOutputBackgroundScopedItemLayersItemShaderPreset = "custom"
+	WorkbenchDeleteCssSnippetOutputBackgroundScopedItemLayersItemShaderPresetX         WorkbenchDeleteCssSnippetOutputBackgroundScopedItemLayersItemShaderPreset = ""
+)
+
+type WorkbenchDeleteCssSnippetOutputBackgroundScopedItemLayersItem struct {
+	Id           string                                                                     `json:"id"`
+	Name         string                                                                     `json:"name"`
+	Kind         WorkbenchDeleteCssSnippetOutputBackgroundScopedItemLayersItemKind          `json:"kind"`
+	Enabled      bool                                                                       `json:"enabled"`
+	Src          *string                                                                    `json:"src,omitempty"`
+	ShaderPreset *WorkbenchDeleteCssSnippetOutputBackgroundScopedItemLayersItemShaderPreset `json:"shaderPreset,omitempty"`
+	ShaderCode   *string                                                                    `json:"shaderCode,omitempty"`
+	HtmlCode     *string                                                                    `json:"htmlCode,omitempty"`
+	Gradient     *string                                                                    `json:"gradient,omitempty"`
+	Opacity      float64                                                                    `json:"opacity"`
+	Blur         float64                                                                    `json:"blur"`
+	BlendMode    *string                                                                    `json:"blendMode,omitempty"`
+	Speed        float64                                                                    `json:"speed"`
+	Interactive  bool                                                                       `json:"interactive"`
+	PlaybackRate float64                                                                    `json:"playbackRate"`
+}
+
+type WorkbenchDeleteCssSnippetOutputBackgroundScopedItem struct {
+	Id       string                                                          `json:"id"`
+	Scope    WorkbenchDeleteCssSnippetOutputBackgroundScopedItemScope        `json:"scope"`
+	TargetId string                                                          `json:"targetId"`
+	Layers   []WorkbenchDeleteCssSnippetOutputBackgroundScopedItemLayersItem `json:"layers"`
+}
+
+type WorkbenchDeleteCssSnippetOutputBackground struct {
+	Enabled bool                                                  `json:"enabled"`
+	Layers  []WorkbenchDeleteCssSnippetOutputBackgroundLayersItem `json:"layers"`
+	Scoped  []WorkbenchDeleteCssSnippetOutputBackgroundScopedItem `json:"scoped"`
+}
+
+// WorkbenchDeleteCssSnippetOutputLayoutPresetsItemMessageStyle 枚举：default | flat | bubble | card | document | terminal
+type WorkbenchDeleteCssSnippetOutputLayoutPresetsItemMessageStyle = string
+
+const (
+	WorkbenchDeleteCssSnippetOutputLayoutPresetsItemMessageStyleDefault  WorkbenchDeleteCssSnippetOutputLayoutPresetsItemMessageStyle = "default"
+	WorkbenchDeleteCssSnippetOutputLayoutPresetsItemMessageStyleFlat     WorkbenchDeleteCssSnippetOutputLayoutPresetsItemMessageStyle = "flat"
+	WorkbenchDeleteCssSnippetOutputLayoutPresetsItemMessageStyleBubble   WorkbenchDeleteCssSnippetOutputLayoutPresetsItemMessageStyle = "bubble"
+	WorkbenchDeleteCssSnippetOutputLayoutPresetsItemMessageStyleCard     WorkbenchDeleteCssSnippetOutputLayoutPresetsItemMessageStyle = "card"
+	WorkbenchDeleteCssSnippetOutputLayoutPresetsItemMessageStyleDocument WorkbenchDeleteCssSnippetOutputLayoutPresetsItemMessageStyle = "document"
+	WorkbenchDeleteCssSnippetOutputLayoutPresetsItemMessageStyleTerminal WorkbenchDeleteCssSnippetOutputLayoutPresetsItemMessageStyle = "terminal"
+)
+
+// WorkbenchDeleteCssSnippetOutputLayoutPresetsItemDensity 枚举：compact | comfortable | spacious
+type WorkbenchDeleteCssSnippetOutputLayoutPresetsItemDensity = string
+
+const (
+	WorkbenchDeleteCssSnippetOutputLayoutPresetsItemDensityCompact     WorkbenchDeleteCssSnippetOutputLayoutPresetsItemDensity = "compact"
+	WorkbenchDeleteCssSnippetOutputLayoutPresetsItemDensityComfortable WorkbenchDeleteCssSnippetOutputLayoutPresetsItemDensity = "comfortable"
+	WorkbenchDeleteCssSnippetOutputLayoutPresetsItemDensitySpacious    WorkbenchDeleteCssSnippetOutputLayoutPresetsItemDensity = "spacious"
+)
+
+// WorkbenchDeleteCssSnippetOutputLayoutPresetsItemSidebarPosition 枚举：left | right
+type WorkbenchDeleteCssSnippetOutputLayoutPresetsItemSidebarPosition = string
+
+const (
+	WorkbenchDeleteCssSnippetOutputLayoutPresetsItemSidebarPositionLeft  WorkbenchDeleteCssSnippetOutputLayoutPresetsItemSidebarPosition = "left"
+	WorkbenchDeleteCssSnippetOutputLayoutPresetsItemSidebarPositionRight WorkbenchDeleteCssSnippetOutputLayoutPresetsItemSidebarPosition = "right"
+)
+
+// WorkbenchDeleteCssSnippetOutputLayoutPresetsItemComposerPosition 枚举：bottom | floating
+type WorkbenchDeleteCssSnippetOutputLayoutPresetsItemComposerPosition = string
+
+const (
+	WorkbenchDeleteCssSnippetOutputLayoutPresetsItemComposerPositionBottom   WorkbenchDeleteCssSnippetOutputLayoutPresetsItemComposerPosition = "bottom"
+	WorkbenchDeleteCssSnippetOutputLayoutPresetsItemComposerPositionFloating WorkbenchDeleteCssSnippetOutputLayoutPresetsItemComposerPosition = "floating"
+)
+
+type WorkbenchDeleteCssSnippetOutputLayoutPresetsItem struct {
+	Id                string                                                           `json:"id"`
+	Name              string                                                           `json:"name"`
+	MessageStyle      WorkbenchDeleteCssSnippetOutputLayoutPresetsItemMessageStyle     `json:"messageStyle"`
+	Density           WorkbenchDeleteCssSnippetOutputLayoutPresetsItemDensity          `json:"density"`
+	GlassBlur         float64                                                          `json:"glassBlur"`
+	SurfaceOpacity    float64                                                          `json:"surfaceOpacity"`
+	RadiusScale       float64                                                          `json:"radiusScale"`
+	FontFamily        *string                                                          `json:"fontFamily,omitempty"`
+	MonoFontFamily    *string                                                          `json:"monoFontFamily,omitempty"`
+	HideTitlebar      bool                                                             `json:"hideTitlebar"`
+	HideSidebar       bool                                                             `json:"hideSidebar"`
+	HideRail          bool                                                             `json:"hideRail"`
+	HideSideWorkspace bool                                                             `json:"hideSideWorkspace"`
+	SidebarPosition   WorkbenchDeleteCssSnippetOutputLayoutPresetsItemSidebarPosition  `json:"sidebarPosition"`
+	ComposerPosition  WorkbenchDeleteCssSnippetOutputLayoutPresetsItemComposerPosition `json:"composerPosition"`
+	MaxContentWidth   int64                                                            `json:"maxContentWidth"`
+}
+
+type WorkbenchDeleteCssSnippetOutputLayout struct {
+	ActivePresetId string                                             `json:"activePresetId"`
+	Presets        []WorkbenchDeleteCssSnippetOutputLayoutPresetsItem `json:"presets"`
+}
+
+type WorkbenchDeleteCssSnippetOutput struct {
+	SafeMode    bool                                             `json:"safeMode"`
+	CssSnippets []WorkbenchDeleteCssSnippetOutputCssSnippetsItem `json:"cssSnippets"`
+	Background  WorkbenchDeleteCssSnippetOutputBackground        `json:"background"`
+	Layout      WorkbenchDeleteCssSnippetOutputLayout            `json:"layout"`
+}
+
+type WorkbenchDeleteLayoutPresetInput struct {
+	Id string `json:"id"`
+}
+
+// WorkbenchDeleteLayoutPresetOutputCssSnippetsItemScope 枚举：global | chat | mascot
+type WorkbenchDeleteLayoutPresetOutputCssSnippetsItemScope = string
+
+const (
+	WorkbenchDeleteLayoutPresetOutputCssSnippetsItemScopeGlobal WorkbenchDeleteLayoutPresetOutputCssSnippetsItemScope = "global"
+	WorkbenchDeleteLayoutPresetOutputCssSnippetsItemScopeChat   WorkbenchDeleteLayoutPresetOutputCssSnippetsItemScope = "chat"
+	WorkbenchDeleteLayoutPresetOutputCssSnippetsItemScopeMascot WorkbenchDeleteLayoutPresetOutputCssSnippetsItemScope = "mascot"
+)
+
+type WorkbenchDeleteLayoutPresetOutputCssSnippetsItem struct {
+	Id       string                                                `json:"id"`
+	Name     string                                                `json:"name"`
+	Enabled  bool                                                  `json:"enabled"`
+	Code     string                                                `json:"code"`
+	Scope    WorkbenchDeleteLayoutPresetOutputCssSnippetsItemScope `json:"scope"`
+	Priority int64                                                 `json:"priority"`
+}
+
+// WorkbenchDeleteLayoutPresetOutputBackgroundLayersItemKind 枚举：image | video | shader | html | gradient
+type WorkbenchDeleteLayoutPresetOutputBackgroundLayersItemKind = string
+
+const (
+	WorkbenchDeleteLayoutPresetOutputBackgroundLayersItemKindImage    WorkbenchDeleteLayoutPresetOutputBackgroundLayersItemKind = "image"
+	WorkbenchDeleteLayoutPresetOutputBackgroundLayersItemKindVideo    WorkbenchDeleteLayoutPresetOutputBackgroundLayersItemKind = "video"
+	WorkbenchDeleteLayoutPresetOutputBackgroundLayersItemKindShader   WorkbenchDeleteLayoutPresetOutputBackgroundLayersItemKind = "shader"
+	WorkbenchDeleteLayoutPresetOutputBackgroundLayersItemKindHtml     WorkbenchDeleteLayoutPresetOutputBackgroundLayersItemKind = "html"
+	WorkbenchDeleteLayoutPresetOutputBackgroundLayersItemKindGradient WorkbenchDeleteLayoutPresetOutputBackgroundLayersItemKind = "gradient"
+)
+
+// WorkbenchDeleteLayoutPresetOutputBackgroundLayersItemShaderPreset 枚举：aurora | cyber-grid | rain | particles | custom |
+type WorkbenchDeleteLayoutPresetOutputBackgroundLayersItemShaderPreset = string
+
+const (
+	WorkbenchDeleteLayoutPresetOutputBackgroundLayersItemShaderPresetAurora    WorkbenchDeleteLayoutPresetOutputBackgroundLayersItemShaderPreset = "aurora"
+	WorkbenchDeleteLayoutPresetOutputBackgroundLayersItemShaderPresetCyberGrid WorkbenchDeleteLayoutPresetOutputBackgroundLayersItemShaderPreset = "cyber-grid"
+	WorkbenchDeleteLayoutPresetOutputBackgroundLayersItemShaderPresetRain      WorkbenchDeleteLayoutPresetOutputBackgroundLayersItemShaderPreset = "rain"
+	WorkbenchDeleteLayoutPresetOutputBackgroundLayersItemShaderPresetParticles WorkbenchDeleteLayoutPresetOutputBackgroundLayersItemShaderPreset = "particles"
+	WorkbenchDeleteLayoutPresetOutputBackgroundLayersItemShaderPresetCustom    WorkbenchDeleteLayoutPresetOutputBackgroundLayersItemShaderPreset = "custom"
+	WorkbenchDeleteLayoutPresetOutputBackgroundLayersItemShaderPresetX         WorkbenchDeleteLayoutPresetOutputBackgroundLayersItemShaderPreset = ""
+)
+
+type WorkbenchDeleteLayoutPresetOutputBackgroundLayersItem struct {
+	Id           string                                                             `json:"id"`
+	Name         string                                                             `json:"name"`
+	Kind         WorkbenchDeleteLayoutPresetOutputBackgroundLayersItemKind          `json:"kind"`
+	Enabled      bool                                                               `json:"enabled"`
+	Src          *string                                                            `json:"src,omitempty"`
+	ShaderPreset *WorkbenchDeleteLayoutPresetOutputBackgroundLayersItemShaderPreset `json:"shaderPreset,omitempty"`
+	ShaderCode   *string                                                            `json:"shaderCode,omitempty"`
+	HtmlCode     *string                                                            `json:"htmlCode,omitempty"`
+	Gradient     *string                                                            `json:"gradient,omitempty"`
+	Opacity      float64                                                            `json:"opacity"`
+	Blur         float64                                                            `json:"blur"`
+	BlendMode    *string                                                            `json:"blendMode,omitempty"`
+	Speed        float64                                                            `json:"speed"`
+	Interactive  bool                                                               `json:"interactive"`
+	PlaybackRate float64                                                            `json:"playbackRate"`
+}
+
+// WorkbenchDeleteLayoutPresetOutputBackgroundScopedItemScope 枚举：project | agent | character
+type WorkbenchDeleteLayoutPresetOutputBackgroundScopedItemScope = string
+
+const (
+	WorkbenchDeleteLayoutPresetOutputBackgroundScopedItemScopeProject   WorkbenchDeleteLayoutPresetOutputBackgroundScopedItemScope = "project"
+	WorkbenchDeleteLayoutPresetOutputBackgroundScopedItemScopeAgent     WorkbenchDeleteLayoutPresetOutputBackgroundScopedItemScope = "agent"
+	WorkbenchDeleteLayoutPresetOutputBackgroundScopedItemScopeCharacter WorkbenchDeleteLayoutPresetOutputBackgroundScopedItemScope = "character"
+)
+
+// WorkbenchDeleteLayoutPresetOutputBackgroundScopedItemLayersItemKind 枚举：image | video | shader | html | gradient
+type WorkbenchDeleteLayoutPresetOutputBackgroundScopedItemLayersItemKind = string
+
+const (
+	WorkbenchDeleteLayoutPresetOutputBackgroundScopedItemLayersItemKindImage    WorkbenchDeleteLayoutPresetOutputBackgroundScopedItemLayersItemKind = "image"
+	WorkbenchDeleteLayoutPresetOutputBackgroundScopedItemLayersItemKindVideo    WorkbenchDeleteLayoutPresetOutputBackgroundScopedItemLayersItemKind = "video"
+	WorkbenchDeleteLayoutPresetOutputBackgroundScopedItemLayersItemKindShader   WorkbenchDeleteLayoutPresetOutputBackgroundScopedItemLayersItemKind = "shader"
+	WorkbenchDeleteLayoutPresetOutputBackgroundScopedItemLayersItemKindHtml     WorkbenchDeleteLayoutPresetOutputBackgroundScopedItemLayersItemKind = "html"
+	WorkbenchDeleteLayoutPresetOutputBackgroundScopedItemLayersItemKindGradient WorkbenchDeleteLayoutPresetOutputBackgroundScopedItemLayersItemKind = "gradient"
+)
+
+// WorkbenchDeleteLayoutPresetOutputBackgroundScopedItemLayersItemShaderPreset 枚举：aurora | cyber-grid | rain | particles | custom |
+type WorkbenchDeleteLayoutPresetOutputBackgroundScopedItemLayersItemShaderPreset = string
+
+const (
+	WorkbenchDeleteLayoutPresetOutputBackgroundScopedItemLayersItemShaderPresetAurora    WorkbenchDeleteLayoutPresetOutputBackgroundScopedItemLayersItemShaderPreset = "aurora"
+	WorkbenchDeleteLayoutPresetOutputBackgroundScopedItemLayersItemShaderPresetCyberGrid WorkbenchDeleteLayoutPresetOutputBackgroundScopedItemLayersItemShaderPreset = "cyber-grid"
+	WorkbenchDeleteLayoutPresetOutputBackgroundScopedItemLayersItemShaderPresetRain      WorkbenchDeleteLayoutPresetOutputBackgroundScopedItemLayersItemShaderPreset = "rain"
+	WorkbenchDeleteLayoutPresetOutputBackgroundScopedItemLayersItemShaderPresetParticles WorkbenchDeleteLayoutPresetOutputBackgroundScopedItemLayersItemShaderPreset = "particles"
+	WorkbenchDeleteLayoutPresetOutputBackgroundScopedItemLayersItemShaderPresetCustom    WorkbenchDeleteLayoutPresetOutputBackgroundScopedItemLayersItemShaderPreset = "custom"
+	WorkbenchDeleteLayoutPresetOutputBackgroundScopedItemLayersItemShaderPresetX         WorkbenchDeleteLayoutPresetOutputBackgroundScopedItemLayersItemShaderPreset = ""
+)
+
+type WorkbenchDeleteLayoutPresetOutputBackgroundScopedItemLayersItem struct {
+	Id           string                                                                       `json:"id"`
+	Name         string                                                                       `json:"name"`
+	Kind         WorkbenchDeleteLayoutPresetOutputBackgroundScopedItemLayersItemKind          `json:"kind"`
+	Enabled      bool                                                                         `json:"enabled"`
+	Src          *string                                                                      `json:"src,omitempty"`
+	ShaderPreset *WorkbenchDeleteLayoutPresetOutputBackgroundScopedItemLayersItemShaderPreset `json:"shaderPreset,omitempty"`
+	ShaderCode   *string                                                                      `json:"shaderCode,omitempty"`
+	HtmlCode     *string                                                                      `json:"htmlCode,omitempty"`
+	Gradient     *string                                                                      `json:"gradient,omitempty"`
+	Opacity      float64                                                                      `json:"opacity"`
+	Blur         float64                                                                      `json:"blur"`
+	BlendMode    *string                                                                      `json:"blendMode,omitempty"`
+	Speed        float64                                                                      `json:"speed"`
+	Interactive  bool                                                                         `json:"interactive"`
+	PlaybackRate float64                                                                      `json:"playbackRate"`
+}
+
+type WorkbenchDeleteLayoutPresetOutputBackgroundScopedItem struct {
+	Id       string                                                            `json:"id"`
+	Scope    WorkbenchDeleteLayoutPresetOutputBackgroundScopedItemScope        `json:"scope"`
+	TargetId string                                                            `json:"targetId"`
+	Layers   []WorkbenchDeleteLayoutPresetOutputBackgroundScopedItemLayersItem `json:"layers"`
+}
+
+type WorkbenchDeleteLayoutPresetOutputBackground struct {
+	Enabled bool                                                    `json:"enabled"`
+	Layers  []WorkbenchDeleteLayoutPresetOutputBackgroundLayersItem `json:"layers"`
+	Scoped  []WorkbenchDeleteLayoutPresetOutputBackgroundScopedItem `json:"scoped"`
+}
+
+// WorkbenchDeleteLayoutPresetOutputLayoutPresetsItemMessageStyle 枚举：default | flat | bubble | card | document | terminal
+type WorkbenchDeleteLayoutPresetOutputLayoutPresetsItemMessageStyle = string
+
+const (
+	WorkbenchDeleteLayoutPresetOutputLayoutPresetsItemMessageStyleDefault  WorkbenchDeleteLayoutPresetOutputLayoutPresetsItemMessageStyle = "default"
+	WorkbenchDeleteLayoutPresetOutputLayoutPresetsItemMessageStyleFlat     WorkbenchDeleteLayoutPresetOutputLayoutPresetsItemMessageStyle = "flat"
+	WorkbenchDeleteLayoutPresetOutputLayoutPresetsItemMessageStyleBubble   WorkbenchDeleteLayoutPresetOutputLayoutPresetsItemMessageStyle = "bubble"
+	WorkbenchDeleteLayoutPresetOutputLayoutPresetsItemMessageStyleCard     WorkbenchDeleteLayoutPresetOutputLayoutPresetsItemMessageStyle = "card"
+	WorkbenchDeleteLayoutPresetOutputLayoutPresetsItemMessageStyleDocument WorkbenchDeleteLayoutPresetOutputLayoutPresetsItemMessageStyle = "document"
+	WorkbenchDeleteLayoutPresetOutputLayoutPresetsItemMessageStyleTerminal WorkbenchDeleteLayoutPresetOutputLayoutPresetsItemMessageStyle = "terminal"
+)
+
+// WorkbenchDeleteLayoutPresetOutputLayoutPresetsItemDensity 枚举：compact | comfortable | spacious
+type WorkbenchDeleteLayoutPresetOutputLayoutPresetsItemDensity = string
+
+const (
+	WorkbenchDeleteLayoutPresetOutputLayoutPresetsItemDensityCompact     WorkbenchDeleteLayoutPresetOutputLayoutPresetsItemDensity = "compact"
+	WorkbenchDeleteLayoutPresetOutputLayoutPresetsItemDensityComfortable WorkbenchDeleteLayoutPresetOutputLayoutPresetsItemDensity = "comfortable"
+	WorkbenchDeleteLayoutPresetOutputLayoutPresetsItemDensitySpacious    WorkbenchDeleteLayoutPresetOutputLayoutPresetsItemDensity = "spacious"
+)
+
+// WorkbenchDeleteLayoutPresetOutputLayoutPresetsItemSidebarPosition 枚举：left | right
+type WorkbenchDeleteLayoutPresetOutputLayoutPresetsItemSidebarPosition = string
+
+const (
+	WorkbenchDeleteLayoutPresetOutputLayoutPresetsItemSidebarPositionLeft  WorkbenchDeleteLayoutPresetOutputLayoutPresetsItemSidebarPosition = "left"
+	WorkbenchDeleteLayoutPresetOutputLayoutPresetsItemSidebarPositionRight WorkbenchDeleteLayoutPresetOutputLayoutPresetsItemSidebarPosition = "right"
+)
+
+// WorkbenchDeleteLayoutPresetOutputLayoutPresetsItemComposerPosition 枚举：bottom | floating
+type WorkbenchDeleteLayoutPresetOutputLayoutPresetsItemComposerPosition = string
+
+const (
+	WorkbenchDeleteLayoutPresetOutputLayoutPresetsItemComposerPositionBottom   WorkbenchDeleteLayoutPresetOutputLayoutPresetsItemComposerPosition = "bottom"
+	WorkbenchDeleteLayoutPresetOutputLayoutPresetsItemComposerPositionFloating WorkbenchDeleteLayoutPresetOutputLayoutPresetsItemComposerPosition = "floating"
+)
+
+type WorkbenchDeleteLayoutPresetOutputLayoutPresetsItem struct {
+	Id                string                                                             `json:"id"`
+	Name              string                                                             `json:"name"`
+	MessageStyle      WorkbenchDeleteLayoutPresetOutputLayoutPresetsItemMessageStyle     `json:"messageStyle"`
+	Density           WorkbenchDeleteLayoutPresetOutputLayoutPresetsItemDensity          `json:"density"`
+	GlassBlur         float64                                                            `json:"glassBlur"`
+	SurfaceOpacity    float64                                                            `json:"surfaceOpacity"`
+	RadiusScale       float64                                                            `json:"radiusScale"`
+	FontFamily        *string                                                            `json:"fontFamily,omitempty"`
+	MonoFontFamily    *string                                                            `json:"monoFontFamily,omitempty"`
+	HideTitlebar      bool                                                               `json:"hideTitlebar"`
+	HideSidebar       bool                                                               `json:"hideSidebar"`
+	HideRail          bool                                                               `json:"hideRail"`
+	HideSideWorkspace bool                                                               `json:"hideSideWorkspace"`
+	SidebarPosition   WorkbenchDeleteLayoutPresetOutputLayoutPresetsItemSidebarPosition  `json:"sidebarPosition"`
+	ComposerPosition  WorkbenchDeleteLayoutPresetOutputLayoutPresetsItemComposerPosition `json:"composerPosition"`
+	MaxContentWidth   int64                                                              `json:"maxContentWidth"`
+}
+
+type WorkbenchDeleteLayoutPresetOutputLayout struct {
+	ActivePresetId string                                               `json:"activePresetId"`
+	Presets        []WorkbenchDeleteLayoutPresetOutputLayoutPresetsItem `json:"presets"`
+}
+
+type WorkbenchDeleteLayoutPresetOutput struct {
+	SafeMode    bool                                               `json:"safeMode"`
+	CssSnippets []WorkbenchDeleteLayoutPresetOutputCssSnippetsItem `json:"cssSnippets"`
+	Background  WorkbenchDeleteLayoutPresetOutputBackground        `json:"background"`
+	Layout      WorkbenchDeleteLayoutPresetOutputLayout            `json:"layout"`
+}
+
+// WorkbenchGetOutputCssSnippetsItemScope 枚举：global | chat | mascot
+type WorkbenchGetOutputCssSnippetsItemScope = string
+
+const (
+	WorkbenchGetOutputCssSnippetsItemScopeGlobal WorkbenchGetOutputCssSnippetsItemScope = "global"
+	WorkbenchGetOutputCssSnippetsItemScopeChat   WorkbenchGetOutputCssSnippetsItemScope = "chat"
+	WorkbenchGetOutputCssSnippetsItemScopeMascot WorkbenchGetOutputCssSnippetsItemScope = "mascot"
+)
+
+type WorkbenchGetOutputCssSnippetsItem struct {
+	Id       string                                 `json:"id"`
+	Name     string                                 `json:"name"`
+	Enabled  bool                                   `json:"enabled"`
+	Code     string                                 `json:"code"`
+	Scope    WorkbenchGetOutputCssSnippetsItemScope `json:"scope"`
+	Priority int64                                  `json:"priority"`
+}
+
+// WorkbenchGetOutputBackgroundLayersItemKind 枚举：image | video | shader | html | gradient
+type WorkbenchGetOutputBackgroundLayersItemKind = string
+
+const (
+	WorkbenchGetOutputBackgroundLayersItemKindImage    WorkbenchGetOutputBackgroundLayersItemKind = "image"
+	WorkbenchGetOutputBackgroundLayersItemKindVideo    WorkbenchGetOutputBackgroundLayersItemKind = "video"
+	WorkbenchGetOutputBackgroundLayersItemKindShader   WorkbenchGetOutputBackgroundLayersItemKind = "shader"
+	WorkbenchGetOutputBackgroundLayersItemKindHtml     WorkbenchGetOutputBackgroundLayersItemKind = "html"
+	WorkbenchGetOutputBackgroundLayersItemKindGradient WorkbenchGetOutputBackgroundLayersItemKind = "gradient"
+)
+
+// WorkbenchGetOutputBackgroundLayersItemShaderPreset 枚举：aurora | cyber-grid | rain | particles | custom |
+type WorkbenchGetOutputBackgroundLayersItemShaderPreset = string
+
+const (
+	WorkbenchGetOutputBackgroundLayersItemShaderPresetAurora    WorkbenchGetOutputBackgroundLayersItemShaderPreset = "aurora"
+	WorkbenchGetOutputBackgroundLayersItemShaderPresetCyberGrid WorkbenchGetOutputBackgroundLayersItemShaderPreset = "cyber-grid"
+	WorkbenchGetOutputBackgroundLayersItemShaderPresetRain      WorkbenchGetOutputBackgroundLayersItemShaderPreset = "rain"
+	WorkbenchGetOutputBackgroundLayersItemShaderPresetParticles WorkbenchGetOutputBackgroundLayersItemShaderPreset = "particles"
+	WorkbenchGetOutputBackgroundLayersItemShaderPresetCustom    WorkbenchGetOutputBackgroundLayersItemShaderPreset = "custom"
+	WorkbenchGetOutputBackgroundLayersItemShaderPresetX         WorkbenchGetOutputBackgroundLayersItemShaderPreset = ""
+)
+
+type WorkbenchGetOutputBackgroundLayersItem struct {
+	Id           string                                              `json:"id"`
+	Name         string                                              `json:"name"`
+	Kind         WorkbenchGetOutputBackgroundLayersItemKind          `json:"kind"`
+	Enabled      bool                                                `json:"enabled"`
+	Src          *string                                             `json:"src,omitempty"`
+	ShaderPreset *WorkbenchGetOutputBackgroundLayersItemShaderPreset `json:"shaderPreset,omitempty"`
+	ShaderCode   *string                                             `json:"shaderCode,omitempty"`
+	HtmlCode     *string                                             `json:"htmlCode,omitempty"`
+	Gradient     *string                                             `json:"gradient,omitempty"`
+	Opacity      float64                                             `json:"opacity"`
+	Blur         float64                                             `json:"blur"`
+	BlendMode    *string                                             `json:"blendMode,omitempty"`
+	Speed        float64                                             `json:"speed"`
+	Interactive  bool                                                `json:"interactive"`
+	PlaybackRate float64                                             `json:"playbackRate"`
+}
+
+// WorkbenchGetOutputBackgroundScopedItemScope 枚举：project | agent | character
+type WorkbenchGetOutputBackgroundScopedItemScope = string
+
+const (
+	WorkbenchGetOutputBackgroundScopedItemScopeProject   WorkbenchGetOutputBackgroundScopedItemScope = "project"
+	WorkbenchGetOutputBackgroundScopedItemScopeAgent     WorkbenchGetOutputBackgroundScopedItemScope = "agent"
+	WorkbenchGetOutputBackgroundScopedItemScopeCharacter WorkbenchGetOutputBackgroundScopedItemScope = "character"
+)
+
+// WorkbenchGetOutputBackgroundScopedItemLayersItemKind 枚举：image | video | shader | html | gradient
+type WorkbenchGetOutputBackgroundScopedItemLayersItemKind = string
+
+const (
+	WorkbenchGetOutputBackgroundScopedItemLayersItemKindImage    WorkbenchGetOutputBackgroundScopedItemLayersItemKind = "image"
+	WorkbenchGetOutputBackgroundScopedItemLayersItemKindVideo    WorkbenchGetOutputBackgroundScopedItemLayersItemKind = "video"
+	WorkbenchGetOutputBackgroundScopedItemLayersItemKindShader   WorkbenchGetOutputBackgroundScopedItemLayersItemKind = "shader"
+	WorkbenchGetOutputBackgroundScopedItemLayersItemKindHtml     WorkbenchGetOutputBackgroundScopedItemLayersItemKind = "html"
+	WorkbenchGetOutputBackgroundScopedItemLayersItemKindGradient WorkbenchGetOutputBackgroundScopedItemLayersItemKind = "gradient"
+)
+
+// WorkbenchGetOutputBackgroundScopedItemLayersItemShaderPreset 枚举：aurora | cyber-grid | rain | particles | custom |
+type WorkbenchGetOutputBackgroundScopedItemLayersItemShaderPreset = string
+
+const (
+	WorkbenchGetOutputBackgroundScopedItemLayersItemShaderPresetAurora    WorkbenchGetOutputBackgroundScopedItemLayersItemShaderPreset = "aurora"
+	WorkbenchGetOutputBackgroundScopedItemLayersItemShaderPresetCyberGrid WorkbenchGetOutputBackgroundScopedItemLayersItemShaderPreset = "cyber-grid"
+	WorkbenchGetOutputBackgroundScopedItemLayersItemShaderPresetRain      WorkbenchGetOutputBackgroundScopedItemLayersItemShaderPreset = "rain"
+	WorkbenchGetOutputBackgroundScopedItemLayersItemShaderPresetParticles WorkbenchGetOutputBackgroundScopedItemLayersItemShaderPreset = "particles"
+	WorkbenchGetOutputBackgroundScopedItemLayersItemShaderPresetCustom    WorkbenchGetOutputBackgroundScopedItemLayersItemShaderPreset = "custom"
+	WorkbenchGetOutputBackgroundScopedItemLayersItemShaderPresetX         WorkbenchGetOutputBackgroundScopedItemLayersItemShaderPreset = ""
+)
+
+type WorkbenchGetOutputBackgroundScopedItemLayersItem struct {
+	Id           string                                                        `json:"id"`
+	Name         string                                                        `json:"name"`
+	Kind         WorkbenchGetOutputBackgroundScopedItemLayersItemKind          `json:"kind"`
+	Enabled      bool                                                          `json:"enabled"`
+	Src          *string                                                       `json:"src,omitempty"`
+	ShaderPreset *WorkbenchGetOutputBackgroundScopedItemLayersItemShaderPreset `json:"shaderPreset,omitempty"`
+	ShaderCode   *string                                                       `json:"shaderCode,omitempty"`
+	HtmlCode     *string                                                       `json:"htmlCode,omitempty"`
+	Gradient     *string                                                       `json:"gradient,omitempty"`
+	Opacity      float64                                                       `json:"opacity"`
+	Blur         float64                                                       `json:"blur"`
+	BlendMode    *string                                                       `json:"blendMode,omitempty"`
+	Speed        float64                                                       `json:"speed"`
+	Interactive  bool                                                          `json:"interactive"`
+	PlaybackRate float64                                                       `json:"playbackRate"`
+}
+
+type WorkbenchGetOutputBackgroundScopedItem struct {
+	Id       string                                             `json:"id"`
+	Scope    WorkbenchGetOutputBackgroundScopedItemScope        `json:"scope"`
+	TargetId string                                             `json:"targetId"`
+	Layers   []WorkbenchGetOutputBackgroundScopedItemLayersItem `json:"layers"`
+}
+
+type WorkbenchGetOutputBackground struct {
+	Enabled bool                                     `json:"enabled"`
+	Layers  []WorkbenchGetOutputBackgroundLayersItem `json:"layers"`
+	Scoped  []WorkbenchGetOutputBackgroundScopedItem `json:"scoped"`
+}
+
+// WorkbenchGetOutputLayoutPresetsItemMessageStyle 枚举：default | flat | bubble | card | document | terminal
+type WorkbenchGetOutputLayoutPresetsItemMessageStyle = string
+
+const (
+	WorkbenchGetOutputLayoutPresetsItemMessageStyleDefault  WorkbenchGetOutputLayoutPresetsItemMessageStyle = "default"
+	WorkbenchGetOutputLayoutPresetsItemMessageStyleFlat     WorkbenchGetOutputLayoutPresetsItemMessageStyle = "flat"
+	WorkbenchGetOutputLayoutPresetsItemMessageStyleBubble   WorkbenchGetOutputLayoutPresetsItemMessageStyle = "bubble"
+	WorkbenchGetOutputLayoutPresetsItemMessageStyleCard     WorkbenchGetOutputLayoutPresetsItemMessageStyle = "card"
+	WorkbenchGetOutputLayoutPresetsItemMessageStyleDocument WorkbenchGetOutputLayoutPresetsItemMessageStyle = "document"
+	WorkbenchGetOutputLayoutPresetsItemMessageStyleTerminal WorkbenchGetOutputLayoutPresetsItemMessageStyle = "terminal"
+)
+
+// WorkbenchGetOutputLayoutPresetsItemDensity 枚举：compact | comfortable | spacious
+type WorkbenchGetOutputLayoutPresetsItemDensity = string
+
+const (
+	WorkbenchGetOutputLayoutPresetsItemDensityCompact     WorkbenchGetOutputLayoutPresetsItemDensity = "compact"
+	WorkbenchGetOutputLayoutPresetsItemDensityComfortable WorkbenchGetOutputLayoutPresetsItemDensity = "comfortable"
+	WorkbenchGetOutputLayoutPresetsItemDensitySpacious    WorkbenchGetOutputLayoutPresetsItemDensity = "spacious"
+)
+
+// WorkbenchGetOutputLayoutPresetsItemSidebarPosition 枚举：left | right
+type WorkbenchGetOutputLayoutPresetsItemSidebarPosition = string
+
+const (
+	WorkbenchGetOutputLayoutPresetsItemSidebarPositionLeft  WorkbenchGetOutputLayoutPresetsItemSidebarPosition = "left"
+	WorkbenchGetOutputLayoutPresetsItemSidebarPositionRight WorkbenchGetOutputLayoutPresetsItemSidebarPosition = "right"
+)
+
+// WorkbenchGetOutputLayoutPresetsItemComposerPosition 枚举：bottom | floating
+type WorkbenchGetOutputLayoutPresetsItemComposerPosition = string
+
+const (
+	WorkbenchGetOutputLayoutPresetsItemComposerPositionBottom   WorkbenchGetOutputLayoutPresetsItemComposerPosition = "bottom"
+	WorkbenchGetOutputLayoutPresetsItemComposerPositionFloating WorkbenchGetOutputLayoutPresetsItemComposerPosition = "floating"
+)
+
+type WorkbenchGetOutputLayoutPresetsItem struct {
+	Id                string                                              `json:"id"`
+	Name              string                                              `json:"name"`
+	MessageStyle      WorkbenchGetOutputLayoutPresetsItemMessageStyle     `json:"messageStyle"`
+	Density           WorkbenchGetOutputLayoutPresetsItemDensity          `json:"density"`
+	GlassBlur         float64                                             `json:"glassBlur"`
+	SurfaceOpacity    float64                                             `json:"surfaceOpacity"`
+	RadiusScale       float64                                             `json:"radiusScale"`
+	FontFamily        *string                                             `json:"fontFamily,omitempty"`
+	MonoFontFamily    *string                                             `json:"monoFontFamily,omitempty"`
+	HideTitlebar      bool                                                `json:"hideTitlebar"`
+	HideSidebar       bool                                                `json:"hideSidebar"`
+	HideRail          bool                                                `json:"hideRail"`
+	HideSideWorkspace bool                                                `json:"hideSideWorkspace"`
+	SidebarPosition   WorkbenchGetOutputLayoutPresetsItemSidebarPosition  `json:"sidebarPosition"`
+	ComposerPosition  WorkbenchGetOutputLayoutPresetsItemComposerPosition `json:"composerPosition"`
+	MaxContentWidth   int64                                               `json:"maxContentWidth"`
+}
+
+type WorkbenchGetOutputLayout struct {
+	ActivePresetId string                                `json:"activePresetId"`
+	Presets        []WorkbenchGetOutputLayoutPresetsItem `json:"presets"`
+}
+
+type WorkbenchGetOutput struct {
+	SafeMode    bool                                `json:"safeMode"`
+	CssSnippets []WorkbenchGetOutputCssSnippetsItem `json:"cssSnippets"`
+	Background  WorkbenchGetOutputBackground        `json:"background"`
+	Layout      WorkbenchGetOutputLayout            `json:"layout"`
+}
+
+// WorkbenchPickMediaInputKind 枚举：image | video | font | any
+type WorkbenchPickMediaInputKind = string
+
+const (
+	WorkbenchPickMediaInputKindImage WorkbenchPickMediaInputKind = "image"
+	WorkbenchPickMediaInputKindVideo WorkbenchPickMediaInputKind = "video"
+	WorkbenchPickMediaInputKindFont  WorkbenchPickMediaInputKind = "font"
+	WorkbenchPickMediaInputKindAny   WorkbenchPickMediaInputKind = "any"
+)
+
+type WorkbenchPickMediaInput struct {
+	Kind *WorkbenchPickMediaInputKind `json:"kind,omitempty"`
+}
+
+// WorkbenchPickMediaOutputKind 枚举：image | video | font
+type WorkbenchPickMediaOutputKind = string
+
+const (
+	WorkbenchPickMediaOutputKindImage WorkbenchPickMediaOutputKind = "image"
+	WorkbenchPickMediaOutputKindVideo WorkbenchPickMediaOutputKind = "video"
+	WorkbenchPickMediaOutputKindFont  WorkbenchPickMediaOutputKind = "font"
+)
+
+type WorkbenchPickMediaOutput struct {
+	Url  string                       `json:"url"`
+	Kind WorkbenchPickMediaOutputKind `json:"kind"`
+	Mime string                       `json:"mime"`
+	Name string                       `json:"name"`
+	Size int64                        `json:"size"`
+}
+
+// WorkbenchResetOutputCssSnippetsItemScope 枚举：global | chat | mascot
+type WorkbenchResetOutputCssSnippetsItemScope = string
+
+const (
+	WorkbenchResetOutputCssSnippetsItemScopeGlobal WorkbenchResetOutputCssSnippetsItemScope = "global"
+	WorkbenchResetOutputCssSnippetsItemScopeChat   WorkbenchResetOutputCssSnippetsItemScope = "chat"
+	WorkbenchResetOutputCssSnippetsItemScopeMascot WorkbenchResetOutputCssSnippetsItemScope = "mascot"
+)
+
+type WorkbenchResetOutputCssSnippetsItem struct {
+	Id       string                                   `json:"id"`
+	Name     string                                   `json:"name"`
+	Enabled  bool                                     `json:"enabled"`
+	Code     string                                   `json:"code"`
+	Scope    WorkbenchResetOutputCssSnippetsItemScope `json:"scope"`
+	Priority int64                                    `json:"priority"`
+}
+
+// WorkbenchResetOutputBackgroundLayersItemKind 枚举：image | video | shader | html | gradient
+type WorkbenchResetOutputBackgroundLayersItemKind = string
+
+const (
+	WorkbenchResetOutputBackgroundLayersItemKindImage    WorkbenchResetOutputBackgroundLayersItemKind = "image"
+	WorkbenchResetOutputBackgroundLayersItemKindVideo    WorkbenchResetOutputBackgroundLayersItemKind = "video"
+	WorkbenchResetOutputBackgroundLayersItemKindShader   WorkbenchResetOutputBackgroundLayersItemKind = "shader"
+	WorkbenchResetOutputBackgroundLayersItemKindHtml     WorkbenchResetOutputBackgroundLayersItemKind = "html"
+	WorkbenchResetOutputBackgroundLayersItemKindGradient WorkbenchResetOutputBackgroundLayersItemKind = "gradient"
+)
+
+// WorkbenchResetOutputBackgroundLayersItemShaderPreset 枚举：aurora | cyber-grid | rain | particles | custom |
+type WorkbenchResetOutputBackgroundLayersItemShaderPreset = string
+
+const (
+	WorkbenchResetOutputBackgroundLayersItemShaderPresetAurora    WorkbenchResetOutputBackgroundLayersItemShaderPreset = "aurora"
+	WorkbenchResetOutputBackgroundLayersItemShaderPresetCyberGrid WorkbenchResetOutputBackgroundLayersItemShaderPreset = "cyber-grid"
+	WorkbenchResetOutputBackgroundLayersItemShaderPresetRain      WorkbenchResetOutputBackgroundLayersItemShaderPreset = "rain"
+	WorkbenchResetOutputBackgroundLayersItemShaderPresetParticles WorkbenchResetOutputBackgroundLayersItemShaderPreset = "particles"
+	WorkbenchResetOutputBackgroundLayersItemShaderPresetCustom    WorkbenchResetOutputBackgroundLayersItemShaderPreset = "custom"
+	WorkbenchResetOutputBackgroundLayersItemShaderPresetX         WorkbenchResetOutputBackgroundLayersItemShaderPreset = ""
+)
+
+type WorkbenchResetOutputBackgroundLayersItem struct {
+	Id           string                                                `json:"id"`
+	Name         string                                                `json:"name"`
+	Kind         WorkbenchResetOutputBackgroundLayersItemKind          `json:"kind"`
+	Enabled      bool                                                  `json:"enabled"`
+	Src          *string                                               `json:"src,omitempty"`
+	ShaderPreset *WorkbenchResetOutputBackgroundLayersItemShaderPreset `json:"shaderPreset,omitempty"`
+	ShaderCode   *string                                               `json:"shaderCode,omitempty"`
+	HtmlCode     *string                                               `json:"htmlCode,omitempty"`
+	Gradient     *string                                               `json:"gradient,omitempty"`
+	Opacity      float64                                               `json:"opacity"`
+	Blur         float64                                               `json:"blur"`
+	BlendMode    *string                                               `json:"blendMode,omitempty"`
+	Speed        float64                                               `json:"speed"`
+	Interactive  bool                                                  `json:"interactive"`
+	PlaybackRate float64                                               `json:"playbackRate"`
+}
+
+// WorkbenchResetOutputBackgroundScopedItemScope 枚举：project | agent | character
+type WorkbenchResetOutputBackgroundScopedItemScope = string
+
+const (
+	WorkbenchResetOutputBackgroundScopedItemScopeProject   WorkbenchResetOutputBackgroundScopedItemScope = "project"
+	WorkbenchResetOutputBackgroundScopedItemScopeAgent     WorkbenchResetOutputBackgroundScopedItemScope = "agent"
+	WorkbenchResetOutputBackgroundScopedItemScopeCharacter WorkbenchResetOutputBackgroundScopedItemScope = "character"
+)
+
+// WorkbenchResetOutputBackgroundScopedItemLayersItemKind 枚举：image | video | shader | html | gradient
+type WorkbenchResetOutputBackgroundScopedItemLayersItemKind = string
+
+const (
+	WorkbenchResetOutputBackgroundScopedItemLayersItemKindImage    WorkbenchResetOutputBackgroundScopedItemLayersItemKind = "image"
+	WorkbenchResetOutputBackgroundScopedItemLayersItemKindVideo    WorkbenchResetOutputBackgroundScopedItemLayersItemKind = "video"
+	WorkbenchResetOutputBackgroundScopedItemLayersItemKindShader   WorkbenchResetOutputBackgroundScopedItemLayersItemKind = "shader"
+	WorkbenchResetOutputBackgroundScopedItemLayersItemKindHtml     WorkbenchResetOutputBackgroundScopedItemLayersItemKind = "html"
+	WorkbenchResetOutputBackgroundScopedItemLayersItemKindGradient WorkbenchResetOutputBackgroundScopedItemLayersItemKind = "gradient"
+)
+
+// WorkbenchResetOutputBackgroundScopedItemLayersItemShaderPreset 枚举：aurora | cyber-grid | rain | particles | custom |
+type WorkbenchResetOutputBackgroundScopedItemLayersItemShaderPreset = string
+
+const (
+	WorkbenchResetOutputBackgroundScopedItemLayersItemShaderPresetAurora    WorkbenchResetOutputBackgroundScopedItemLayersItemShaderPreset = "aurora"
+	WorkbenchResetOutputBackgroundScopedItemLayersItemShaderPresetCyberGrid WorkbenchResetOutputBackgroundScopedItemLayersItemShaderPreset = "cyber-grid"
+	WorkbenchResetOutputBackgroundScopedItemLayersItemShaderPresetRain      WorkbenchResetOutputBackgroundScopedItemLayersItemShaderPreset = "rain"
+	WorkbenchResetOutputBackgroundScopedItemLayersItemShaderPresetParticles WorkbenchResetOutputBackgroundScopedItemLayersItemShaderPreset = "particles"
+	WorkbenchResetOutputBackgroundScopedItemLayersItemShaderPresetCustom    WorkbenchResetOutputBackgroundScopedItemLayersItemShaderPreset = "custom"
+	WorkbenchResetOutputBackgroundScopedItemLayersItemShaderPresetX         WorkbenchResetOutputBackgroundScopedItemLayersItemShaderPreset = ""
+)
+
+type WorkbenchResetOutputBackgroundScopedItemLayersItem struct {
+	Id           string                                                          `json:"id"`
+	Name         string                                                          `json:"name"`
+	Kind         WorkbenchResetOutputBackgroundScopedItemLayersItemKind          `json:"kind"`
+	Enabled      bool                                                            `json:"enabled"`
+	Src          *string                                                         `json:"src,omitempty"`
+	ShaderPreset *WorkbenchResetOutputBackgroundScopedItemLayersItemShaderPreset `json:"shaderPreset,omitempty"`
+	ShaderCode   *string                                                         `json:"shaderCode,omitempty"`
+	HtmlCode     *string                                                         `json:"htmlCode,omitempty"`
+	Gradient     *string                                                         `json:"gradient,omitempty"`
+	Opacity      float64                                                         `json:"opacity"`
+	Blur         float64                                                         `json:"blur"`
+	BlendMode    *string                                                         `json:"blendMode,omitempty"`
+	Speed        float64                                                         `json:"speed"`
+	Interactive  bool                                                            `json:"interactive"`
+	PlaybackRate float64                                                         `json:"playbackRate"`
+}
+
+type WorkbenchResetOutputBackgroundScopedItem struct {
+	Id       string                                               `json:"id"`
+	Scope    WorkbenchResetOutputBackgroundScopedItemScope        `json:"scope"`
+	TargetId string                                               `json:"targetId"`
+	Layers   []WorkbenchResetOutputBackgroundScopedItemLayersItem `json:"layers"`
+}
+
+type WorkbenchResetOutputBackground struct {
+	Enabled bool                                       `json:"enabled"`
+	Layers  []WorkbenchResetOutputBackgroundLayersItem `json:"layers"`
+	Scoped  []WorkbenchResetOutputBackgroundScopedItem `json:"scoped"`
+}
+
+// WorkbenchResetOutputLayoutPresetsItemMessageStyle 枚举：default | flat | bubble | card | document | terminal
+type WorkbenchResetOutputLayoutPresetsItemMessageStyle = string
+
+const (
+	WorkbenchResetOutputLayoutPresetsItemMessageStyleDefault  WorkbenchResetOutputLayoutPresetsItemMessageStyle = "default"
+	WorkbenchResetOutputLayoutPresetsItemMessageStyleFlat     WorkbenchResetOutputLayoutPresetsItemMessageStyle = "flat"
+	WorkbenchResetOutputLayoutPresetsItemMessageStyleBubble   WorkbenchResetOutputLayoutPresetsItemMessageStyle = "bubble"
+	WorkbenchResetOutputLayoutPresetsItemMessageStyleCard     WorkbenchResetOutputLayoutPresetsItemMessageStyle = "card"
+	WorkbenchResetOutputLayoutPresetsItemMessageStyleDocument WorkbenchResetOutputLayoutPresetsItemMessageStyle = "document"
+	WorkbenchResetOutputLayoutPresetsItemMessageStyleTerminal WorkbenchResetOutputLayoutPresetsItemMessageStyle = "terminal"
+)
+
+// WorkbenchResetOutputLayoutPresetsItemDensity 枚举：compact | comfortable | spacious
+type WorkbenchResetOutputLayoutPresetsItemDensity = string
+
+const (
+	WorkbenchResetOutputLayoutPresetsItemDensityCompact     WorkbenchResetOutputLayoutPresetsItemDensity = "compact"
+	WorkbenchResetOutputLayoutPresetsItemDensityComfortable WorkbenchResetOutputLayoutPresetsItemDensity = "comfortable"
+	WorkbenchResetOutputLayoutPresetsItemDensitySpacious    WorkbenchResetOutputLayoutPresetsItemDensity = "spacious"
+)
+
+// WorkbenchResetOutputLayoutPresetsItemSidebarPosition 枚举：left | right
+type WorkbenchResetOutputLayoutPresetsItemSidebarPosition = string
+
+const (
+	WorkbenchResetOutputLayoutPresetsItemSidebarPositionLeft  WorkbenchResetOutputLayoutPresetsItemSidebarPosition = "left"
+	WorkbenchResetOutputLayoutPresetsItemSidebarPositionRight WorkbenchResetOutputLayoutPresetsItemSidebarPosition = "right"
+)
+
+// WorkbenchResetOutputLayoutPresetsItemComposerPosition 枚举：bottom | floating
+type WorkbenchResetOutputLayoutPresetsItemComposerPosition = string
+
+const (
+	WorkbenchResetOutputLayoutPresetsItemComposerPositionBottom   WorkbenchResetOutputLayoutPresetsItemComposerPosition = "bottom"
+	WorkbenchResetOutputLayoutPresetsItemComposerPositionFloating WorkbenchResetOutputLayoutPresetsItemComposerPosition = "floating"
+)
+
+type WorkbenchResetOutputLayoutPresetsItem struct {
+	Id                string                                                `json:"id"`
+	Name              string                                                `json:"name"`
+	MessageStyle      WorkbenchResetOutputLayoutPresetsItemMessageStyle     `json:"messageStyle"`
+	Density           WorkbenchResetOutputLayoutPresetsItemDensity          `json:"density"`
+	GlassBlur         float64                                               `json:"glassBlur"`
+	SurfaceOpacity    float64                                               `json:"surfaceOpacity"`
+	RadiusScale       float64                                               `json:"radiusScale"`
+	FontFamily        *string                                               `json:"fontFamily,omitempty"`
+	MonoFontFamily    *string                                               `json:"monoFontFamily,omitempty"`
+	HideTitlebar      bool                                                  `json:"hideTitlebar"`
+	HideSidebar       bool                                                  `json:"hideSidebar"`
+	HideRail          bool                                                  `json:"hideRail"`
+	HideSideWorkspace bool                                                  `json:"hideSideWorkspace"`
+	SidebarPosition   WorkbenchResetOutputLayoutPresetsItemSidebarPosition  `json:"sidebarPosition"`
+	ComposerPosition  WorkbenchResetOutputLayoutPresetsItemComposerPosition `json:"composerPosition"`
+	MaxContentWidth   int64                                                 `json:"maxContentWidth"`
+}
+
+type WorkbenchResetOutputLayout struct {
+	ActivePresetId string                                  `json:"activePresetId"`
+	Presets        []WorkbenchResetOutputLayoutPresetsItem `json:"presets"`
+}
+
+type WorkbenchResetOutput struct {
+	SafeMode    bool                                  `json:"safeMode"`
+	CssSnippets []WorkbenchResetOutputCssSnippetsItem `json:"cssSnippets"`
+	Background  WorkbenchResetOutputBackground        `json:"background"`
+	Layout      WorkbenchResetOutputLayout            `json:"layout"`
+}
+
+// WorkbenchSaveCssSnippetInputScope 枚举：global | chat | mascot
+type WorkbenchSaveCssSnippetInputScope = string
+
+const (
+	WorkbenchSaveCssSnippetInputScopeGlobal WorkbenchSaveCssSnippetInputScope = "global"
+	WorkbenchSaveCssSnippetInputScopeChat   WorkbenchSaveCssSnippetInputScope = "chat"
+	WorkbenchSaveCssSnippetInputScopeMascot WorkbenchSaveCssSnippetInputScope = "mascot"
+)
+
+type WorkbenchSaveCssSnippetInput struct {
+	Id       string                            `json:"id"`
+	Name     string                            `json:"name"`
+	Enabled  bool                              `json:"enabled"`
+	Code     string                            `json:"code"`
+	Scope    WorkbenchSaveCssSnippetInputScope `json:"scope"`
+	Priority int64                             `json:"priority"`
+}
+
+// WorkbenchSaveCssSnippetOutputCssSnippetsItemScope 枚举：global | chat | mascot
+type WorkbenchSaveCssSnippetOutputCssSnippetsItemScope = string
+
+const (
+	WorkbenchSaveCssSnippetOutputCssSnippetsItemScopeGlobal WorkbenchSaveCssSnippetOutputCssSnippetsItemScope = "global"
+	WorkbenchSaveCssSnippetOutputCssSnippetsItemScopeChat   WorkbenchSaveCssSnippetOutputCssSnippetsItemScope = "chat"
+	WorkbenchSaveCssSnippetOutputCssSnippetsItemScopeMascot WorkbenchSaveCssSnippetOutputCssSnippetsItemScope = "mascot"
+)
+
+type WorkbenchSaveCssSnippetOutputCssSnippetsItem struct {
+	Id       string                                            `json:"id"`
+	Name     string                                            `json:"name"`
+	Enabled  bool                                              `json:"enabled"`
+	Code     string                                            `json:"code"`
+	Scope    WorkbenchSaveCssSnippetOutputCssSnippetsItemScope `json:"scope"`
+	Priority int64                                             `json:"priority"`
+}
+
+// WorkbenchSaveCssSnippetOutputBackgroundLayersItemKind 枚举：image | video | shader | html | gradient
+type WorkbenchSaveCssSnippetOutputBackgroundLayersItemKind = string
+
+const (
+	WorkbenchSaveCssSnippetOutputBackgroundLayersItemKindImage    WorkbenchSaveCssSnippetOutputBackgroundLayersItemKind = "image"
+	WorkbenchSaveCssSnippetOutputBackgroundLayersItemKindVideo    WorkbenchSaveCssSnippetOutputBackgroundLayersItemKind = "video"
+	WorkbenchSaveCssSnippetOutputBackgroundLayersItemKindShader   WorkbenchSaveCssSnippetOutputBackgroundLayersItemKind = "shader"
+	WorkbenchSaveCssSnippetOutputBackgroundLayersItemKindHtml     WorkbenchSaveCssSnippetOutputBackgroundLayersItemKind = "html"
+	WorkbenchSaveCssSnippetOutputBackgroundLayersItemKindGradient WorkbenchSaveCssSnippetOutputBackgroundLayersItemKind = "gradient"
+)
+
+// WorkbenchSaveCssSnippetOutputBackgroundLayersItemShaderPreset 枚举：aurora | cyber-grid | rain | particles | custom |
+type WorkbenchSaveCssSnippetOutputBackgroundLayersItemShaderPreset = string
+
+const (
+	WorkbenchSaveCssSnippetOutputBackgroundLayersItemShaderPresetAurora    WorkbenchSaveCssSnippetOutputBackgroundLayersItemShaderPreset = "aurora"
+	WorkbenchSaveCssSnippetOutputBackgroundLayersItemShaderPresetCyberGrid WorkbenchSaveCssSnippetOutputBackgroundLayersItemShaderPreset = "cyber-grid"
+	WorkbenchSaveCssSnippetOutputBackgroundLayersItemShaderPresetRain      WorkbenchSaveCssSnippetOutputBackgroundLayersItemShaderPreset = "rain"
+	WorkbenchSaveCssSnippetOutputBackgroundLayersItemShaderPresetParticles WorkbenchSaveCssSnippetOutputBackgroundLayersItemShaderPreset = "particles"
+	WorkbenchSaveCssSnippetOutputBackgroundLayersItemShaderPresetCustom    WorkbenchSaveCssSnippetOutputBackgroundLayersItemShaderPreset = "custom"
+	WorkbenchSaveCssSnippetOutputBackgroundLayersItemShaderPresetX         WorkbenchSaveCssSnippetOutputBackgroundLayersItemShaderPreset = ""
+)
+
+type WorkbenchSaveCssSnippetOutputBackgroundLayersItem struct {
+	Id           string                                                         `json:"id"`
+	Name         string                                                         `json:"name"`
+	Kind         WorkbenchSaveCssSnippetOutputBackgroundLayersItemKind          `json:"kind"`
+	Enabled      bool                                                           `json:"enabled"`
+	Src          *string                                                        `json:"src,omitempty"`
+	ShaderPreset *WorkbenchSaveCssSnippetOutputBackgroundLayersItemShaderPreset `json:"shaderPreset,omitempty"`
+	ShaderCode   *string                                                        `json:"shaderCode,omitempty"`
+	HtmlCode     *string                                                        `json:"htmlCode,omitempty"`
+	Gradient     *string                                                        `json:"gradient,omitempty"`
+	Opacity      float64                                                        `json:"opacity"`
+	Blur         float64                                                        `json:"blur"`
+	BlendMode    *string                                                        `json:"blendMode,omitempty"`
+	Speed        float64                                                        `json:"speed"`
+	Interactive  bool                                                           `json:"interactive"`
+	PlaybackRate float64                                                        `json:"playbackRate"`
+}
+
+// WorkbenchSaveCssSnippetOutputBackgroundScopedItemScope 枚举：project | agent | character
+type WorkbenchSaveCssSnippetOutputBackgroundScopedItemScope = string
+
+const (
+	WorkbenchSaveCssSnippetOutputBackgroundScopedItemScopeProject   WorkbenchSaveCssSnippetOutputBackgroundScopedItemScope = "project"
+	WorkbenchSaveCssSnippetOutputBackgroundScopedItemScopeAgent     WorkbenchSaveCssSnippetOutputBackgroundScopedItemScope = "agent"
+	WorkbenchSaveCssSnippetOutputBackgroundScopedItemScopeCharacter WorkbenchSaveCssSnippetOutputBackgroundScopedItemScope = "character"
+)
+
+// WorkbenchSaveCssSnippetOutputBackgroundScopedItemLayersItemKind 枚举：image | video | shader | html | gradient
+type WorkbenchSaveCssSnippetOutputBackgroundScopedItemLayersItemKind = string
+
+const (
+	WorkbenchSaveCssSnippetOutputBackgroundScopedItemLayersItemKindImage    WorkbenchSaveCssSnippetOutputBackgroundScopedItemLayersItemKind = "image"
+	WorkbenchSaveCssSnippetOutputBackgroundScopedItemLayersItemKindVideo    WorkbenchSaveCssSnippetOutputBackgroundScopedItemLayersItemKind = "video"
+	WorkbenchSaveCssSnippetOutputBackgroundScopedItemLayersItemKindShader   WorkbenchSaveCssSnippetOutputBackgroundScopedItemLayersItemKind = "shader"
+	WorkbenchSaveCssSnippetOutputBackgroundScopedItemLayersItemKindHtml     WorkbenchSaveCssSnippetOutputBackgroundScopedItemLayersItemKind = "html"
+	WorkbenchSaveCssSnippetOutputBackgroundScopedItemLayersItemKindGradient WorkbenchSaveCssSnippetOutputBackgroundScopedItemLayersItemKind = "gradient"
+)
+
+// WorkbenchSaveCssSnippetOutputBackgroundScopedItemLayersItemShaderPreset 枚举：aurora | cyber-grid | rain | particles | custom |
+type WorkbenchSaveCssSnippetOutputBackgroundScopedItemLayersItemShaderPreset = string
+
+const (
+	WorkbenchSaveCssSnippetOutputBackgroundScopedItemLayersItemShaderPresetAurora    WorkbenchSaveCssSnippetOutputBackgroundScopedItemLayersItemShaderPreset = "aurora"
+	WorkbenchSaveCssSnippetOutputBackgroundScopedItemLayersItemShaderPresetCyberGrid WorkbenchSaveCssSnippetOutputBackgroundScopedItemLayersItemShaderPreset = "cyber-grid"
+	WorkbenchSaveCssSnippetOutputBackgroundScopedItemLayersItemShaderPresetRain      WorkbenchSaveCssSnippetOutputBackgroundScopedItemLayersItemShaderPreset = "rain"
+	WorkbenchSaveCssSnippetOutputBackgroundScopedItemLayersItemShaderPresetParticles WorkbenchSaveCssSnippetOutputBackgroundScopedItemLayersItemShaderPreset = "particles"
+	WorkbenchSaveCssSnippetOutputBackgroundScopedItemLayersItemShaderPresetCustom    WorkbenchSaveCssSnippetOutputBackgroundScopedItemLayersItemShaderPreset = "custom"
+	WorkbenchSaveCssSnippetOutputBackgroundScopedItemLayersItemShaderPresetX         WorkbenchSaveCssSnippetOutputBackgroundScopedItemLayersItemShaderPreset = ""
+)
+
+type WorkbenchSaveCssSnippetOutputBackgroundScopedItemLayersItem struct {
+	Id           string                                                                   `json:"id"`
+	Name         string                                                                   `json:"name"`
+	Kind         WorkbenchSaveCssSnippetOutputBackgroundScopedItemLayersItemKind          `json:"kind"`
+	Enabled      bool                                                                     `json:"enabled"`
+	Src          *string                                                                  `json:"src,omitempty"`
+	ShaderPreset *WorkbenchSaveCssSnippetOutputBackgroundScopedItemLayersItemShaderPreset `json:"shaderPreset,omitempty"`
+	ShaderCode   *string                                                                  `json:"shaderCode,omitempty"`
+	HtmlCode     *string                                                                  `json:"htmlCode,omitempty"`
+	Gradient     *string                                                                  `json:"gradient,omitempty"`
+	Opacity      float64                                                                  `json:"opacity"`
+	Blur         float64                                                                  `json:"blur"`
+	BlendMode    *string                                                                  `json:"blendMode,omitempty"`
+	Speed        float64                                                                  `json:"speed"`
+	Interactive  bool                                                                     `json:"interactive"`
+	PlaybackRate float64                                                                  `json:"playbackRate"`
+}
+
+type WorkbenchSaveCssSnippetOutputBackgroundScopedItem struct {
+	Id       string                                                        `json:"id"`
+	Scope    WorkbenchSaveCssSnippetOutputBackgroundScopedItemScope        `json:"scope"`
+	TargetId string                                                        `json:"targetId"`
+	Layers   []WorkbenchSaveCssSnippetOutputBackgroundScopedItemLayersItem `json:"layers"`
+}
+
+type WorkbenchSaveCssSnippetOutputBackground struct {
+	Enabled bool                                                `json:"enabled"`
+	Layers  []WorkbenchSaveCssSnippetOutputBackgroundLayersItem `json:"layers"`
+	Scoped  []WorkbenchSaveCssSnippetOutputBackgroundScopedItem `json:"scoped"`
+}
+
+// WorkbenchSaveCssSnippetOutputLayoutPresetsItemMessageStyle 枚举：default | flat | bubble | card | document | terminal
+type WorkbenchSaveCssSnippetOutputLayoutPresetsItemMessageStyle = string
+
+const (
+	WorkbenchSaveCssSnippetOutputLayoutPresetsItemMessageStyleDefault  WorkbenchSaveCssSnippetOutputLayoutPresetsItemMessageStyle = "default"
+	WorkbenchSaveCssSnippetOutputLayoutPresetsItemMessageStyleFlat     WorkbenchSaveCssSnippetOutputLayoutPresetsItemMessageStyle = "flat"
+	WorkbenchSaveCssSnippetOutputLayoutPresetsItemMessageStyleBubble   WorkbenchSaveCssSnippetOutputLayoutPresetsItemMessageStyle = "bubble"
+	WorkbenchSaveCssSnippetOutputLayoutPresetsItemMessageStyleCard     WorkbenchSaveCssSnippetOutputLayoutPresetsItemMessageStyle = "card"
+	WorkbenchSaveCssSnippetOutputLayoutPresetsItemMessageStyleDocument WorkbenchSaveCssSnippetOutputLayoutPresetsItemMessageStyle = "document"
+	WorkbenchSaveCssSnippetOutputLayoutPresetsItemMessageStyleTerminal WorkbenchSaveCssSnippetOutputLayoutPresetsItemMessageStyle = "terminal"
+)
+
+// WorkbenchSaveCssSnippetOutputLayoutPresetsItemDensity 枚举：compact | comfortable | spacious
+type WorkbenchSaveCssSnippetOutputLayoutPresetsItemDensity = string
+
+const (
+	WorkbenchSaveCssSnippetOutputLayoutPresetsItemDensityCompact     WorkbenchSaveCssSnippetOutputLayoutPresetsItemDensity = "compact"
+	WorkbenchSaveCssSnippetOutputLayoutPresetsItemDensityComfortable WorkbenchSaveCssSnippetOutputLayoutPresetsItemDensity = "comfortable"
+	WorkbenchSaveCssSnippetOutputLayoutPresetsItemDensitySpacious    WorkbenchSaveCssSnippetOutputLayoutPresetsItemDensity = "spacious"
+)
+
+// WorkbenchSaveCssSnippetOutputLayoutPresetsItemSidebarPosition 枚举：left | right
+type WorkbenchSaveCssSnippetOutputLayoutPresetsItemSidebarPosition = string
+
+const (
+	WorkbenchSaveCssSnippetOutputLayoutPresetsItemSidebarPositionLeft  WorkbenchSaveCssSnippetOutputLayoutPresetsItemSidebarPosition = "left"
+	WorkbenchSaveCssSnippetOutputLayoutPresetsItemSidebarPositionRight WorkbenchSaveCssSnippetOutputLayoutPresetsItemSidebarPosition = "right"
+)
+
+// WorkbenchSaveCssSnippetOutputLayoutPresetsItemComposerPosition 枚举：bottom | floating
+type WorkbenchSaveCssSnippetOutputLayoutPresetsItemComposerPosition = string
+
+const (
+	WorkbenchSaveCssSnippetOutputLayoutPresetsItemComposerPositionBottom   WorkbenchSaveCssSnippetOutputLayoutPresetsItemComposerPosition = "bottom"
+	WorkbenchSaveCssSnippetOutputLayoutPresetsItemComposerPositionFloating WorkbenchSaveCssSnippetOutputLayoutPresetsItemComposerPosition = "floating"
+)
+
+type WorkbenchSaveCssSnippetOutputLayoutPresetsItem struct {
+	Id                string                                                         `json:"id"`
+	Name              string                                                         `json:"name"`
+	MessageStyle      WorkbenchSaveCssSnippetOutputLayoutPresetsItemMessageStyle     `json:"messageStyle"`
+	Density           WorkbenchSaveCssSnippetOutputLayoutPresetsItemDensity          `json:"density"`
+	GlassBlur         float64                                                        `json:"glassBlur"`
+	SurfaceOpacity    float64                                                        `json:"surfaceOpacity"`
+	RadiusScale       float64                                                        `json:"radiusScale"`
+	FontFamily        *string                                                        `json:"fontFamily,omitempty"`
+	MonoFontFamily    *string                                                        `json:"monoFontFamily,omitempty"`
+	HideTitlebar      bool                                                           `json:"hideTitlebar"`
+	HideSidebar       bool                                                           `json:"hideSidebar"`
+	HideRail          bool                                                           `json:"hideRail"`
+	HideSideWorkspace bool                                                           `json:"hideSideWorkspace"`
+	SidebarPosition   WorkbenchSaveCssSnippetOutputLayoutPresetsItemSidebarPosition  `json:"sidebarPosition"`
+	ComposerPosition  WorkbenchSaveCssSnippetOutputLayoutPresetsItemComposerPosition `json:"composerPosition"`
+	MaxContentWidth   int64                                                          `json:"maxContentWidth"`
+}
+
+type WorkbenchSaveCssSnippetOutputLayout struct {
+	ActivePresetId string                                           `json:"activePresetId"`
+	Presets        []WorkbenchSaveCssSnippetOutputLayoutPresetsItem `json:"presets"`
+}
+
+type WorkbenchSaveCssSnippetOutput struct {
+	SafeMode    bool                                           `json:"safeMode"`
+	CssSnippets []WorkbenchSaveCssSnippetOutputCssSnippetsItem `json:"cssSnippets"`
+	Background  WorkbenchSaveCssSnippetOutputBackground        `json:"background"`
+	Layout      WorkbenchSaveCssSnippetOutputLayout            `json:"layout"`
+}
+
+// WorkbenchSaveLayoutPresetInputMessageStyle 枚举：default | flat | bubble | card | document | terminal
+type WorkbenchSaveLayoutPresetInputMessageStyle = string
+
+const (
+	WorkbenchSaveLayoutPresetInputMessageStyleDefault  WorkbenchSaveLayoutPresetInputMessageStyle = "default"
+	WorkbenchSaveLayoutPresetInputMessageStyleFlat     WorkbenchSaveLayoutPresetInputMessageStyle = "flat"
+	WorkbenchSaveLayoutPresetInputMessageStyleBubble   WorkbenchSaveLayoutPresetInputMessageStyle = "bubble"
+	WorkbenchSaveLayoutPresetInputMessageStyleCard     WorkbenchSaveLayoutPresetInputMessageStyle = "card"
+	WorkbenchSaveLayoutPresetInputMessageStyleDocument WorkbenchSaveLayoutPresetInputMessageStyle = "document"
+	WorkbenchSaveLayoutPresetInputMessageStyleTerminal WorkbenchSaveLayoutPresetInputMessageStyle = "terminal"
+)
+
+// WorkbenchSaveLayoutPresetInputDensity 枚举：compact | comfortable | spacious
+type WorkbenchSaveLayoutPresetInputDensity = string
+
+const (
+	WorkbenchSaveLayoutPresetInputDensityCompact     WorkbenchSaveLayoutPresetInputDensity = "compact"
+	WorkbenchSaveLayoutPresetInputDensityComfortable WorkbenchSaveLayoutPresetInputDensity = "comfortable"
+	WorkbenchSaveLayoutPresetInputDensitySpacious    WorkbenchSaveLayoutPresetInputDensity = "spacious"
+)
+
+// WorkbenchSaveLayoutPresetInputSidebarPosition 枚举：left | right
+type WorkbenchSaveLayoutPresetInputSidebarPosition = string
+
+const (
+	WorkbenchSaveLayoutPresetInputSidebarPositionLeft  WorkbenchSaveLayoutPresetInputSidebarPosition = "left"
+	WorkbenchSaveLayoutPresetInputSidebarPositionRight WorkbenchSaveLayoutPresetInputSidebarPosition = "right"
+)
+
+// WorkbenchSaveLayoutPresetInputComposerPosition 枚举：bottom | floating
+type WorkbenchSaveLayoutPresetInputComposerPosition = string
+
+const (
+	WorkbenchSaveLayoutPresetInputComposerPositionBottom   WorkbenchSaveLayoutPresetInputComposerPosition = "bottom"
+	WorkbenchSaveLayoutPresetInputComposerPositionFloating WorkbenchSaveLayoutPresetInputComposerPosition = "floating"
+)
+
+type WorkbenchSaveLayoutPresetInput struct {
+	Id                string                                         `json:"id"`
+	Name              string                                         `json:"name"`
+	MessageStyle      WorkbenchSaveLayoutPresetInputMessageStyle     `json:"messageStyle"`
+	Density           WorkbenchSaveLayoutPresetInputDensity          `json:"density"`
+	GlassBlur         float64                                        `json:"glassBlur"`
+	SurfaceOpacity    float64                                        `json:"surfaceOpacity"`
+	RadiusScale       float64                                        `json:"radiusScale"`
+	FontFamily        *string                                        `json:"fontFamily,omitempty"`
+	MonoFontFamily    *string                                        `json:"monoFontFamily,omitempty"`
+	HideTitlebar      bool                                           `json:"hideTitlebar"`
+	HideSidebar       bool                                           `json:"hideSidebar"`
+	HideRail          bool                                           `json:"hideRail"`
+	HideSideWorkspace bool                                           `json:"hideSideWorkspace"`
+	SidebarPosition   WorkbenchSaveLayoutPresetInputSidebarPosition  `json:"sidebarPosition"`
+	ComposerPosition  WorkbenchSaveLayoutPresetInputComposerPosition `json:"composerPosition"`
+	MaxContentWidth   int64                                          `json:"maxContentWidth"`
+}
+
+// WorkbenchSaveLayoutPresetOutputCssSnippetsItemScope 枚举：global | chat | mascot
+type WorkbenchSaveLayoutPresetOutputCssSnippetsItemScope = string
+
+const (
+	WorkbenchSaveLayoutPresetOutputCssSnippetsItemScopeGlobal WorkbenchSaveLayoutPresetOutputCssSnippetsItemScope = "global"
+	WorkbenchSaveLayoutPresetOutputCssSnippetsItemScopeChat   WorkbenchSaveLayoutPresetOutputCssSnippetsItemScope = "chat"
+	WorkbenchSaveLayoutPresetOutputCssSnippetsItemScopeMascot WorkbenchSaveLayoutPresetOutputCssSnippetsItemScope = "mascot"
+)
+
+type WorkbenchSaveLayoutPresetOutputCssSnippetsItem struct {
+	Id       string                                              `json:"id"`
+	Name     string                                              `json:"name"`
+	Enabled  bool                                                `json:"enabled"`
+	Code     string                                              `json:"code"`
+	Scope    WorkbenchSaveLayoutPresetOutputCssSnippetsItemScope `json:"scope"`
+	Priority int64                                               `json:"priority"`
+}
+
+// WorkbenchSaveLayoutPresetOutputBackgroundLayersItemKind 枚举：image | video | shader | html | gradient
+type WorkbenchSaveLayoutPresetOutputBackgroundLayersItemKind = string
+
+const (
+	WorkbenchSaveLayoutPresetOutputBackgroundLayersItemKindImage    WorkbenchSaveLayoutPresetOutputBackgroundLayersItemKind = "image"
+	WorkbenchSaveLayoutPresetOutputBackgroundLayersItemKindVideo    WorkbenchSaveLayoutPresetOutputBackgroundLayersItemKind = "video"
+	WorkbenchSaveLayoutPresetOutputBackgroundLayersItemKindShader   WorkbenchSaveLayoutPresetOutputBackgroundLayersItemKind = "shader"
+	WorkbenchSaveLayoutPresetOutputBackgroundLayersItemKindHtml     WorkbenchSaveLayoutPresetOutputBackgroundLayersItemKind = "html"
+	WorkbenchSaveLayoutPresetOutputBackgroundLayersItemKindGradient WorkbenchSaveLayoutPresetOutputBackgroundLayersItemKind = "gradient"
+)
+
+// WorkbenchSaveLayoutPresetOutputBackgroundLayersItemShaderPreset 枚举：aurora | cyber-grid | rain | particles | custom |
+type WorkbenchSaveLayoutPresetOutputBackgroundLayersItemShaderPreset = string
+
+const (
+	WorkbenchSaveLayoutPresetOutputBackgroundLayersItemShaderPresetAurora    WorkbenchSaveLayoutPresetOutputBackgroundLayersItemShaderPreset = "aurora"
+	WorkbenchSaveLayoutPresetOutputBackgroundLayersItemShaderPresetCyberGrid WorkbenchSaveLayoutPresetOutputBackgroundLayersItemShaderPreset = "cyber-grid"
+	WorkbenchSaveLayoutPresetOutputBackgroundLayersItemShaderPresetRain      WorkbenchSaveLayoutPresetOutputBackgroundLayersItemShaderPreset = "rain"
+	WorkbenchSaveLayoutPresetOutputBackgroundLayersItemShaderPresetParticles WorkbenchSaveLayoutPresetOutputBackgroundLayersItemShaderPreset = "particles"
+	WorkbenchSaveLayoutPresetOutputBackgroundLayersItemShaderPresetCustom    WorkbenchSaveLayoutPresetOutputBackgroundLayersItemShaderPreset = "custom"
+	WorkbenchSaveLayoutPresetOutputBackgroundLayersItemShaderPresetX         WorkbenchSaveLayoutPresetOutputBackgroundLayersItemShaderPreset = ""
+)
+
+type WorkbenchSaveLayoutPresetOutputBackgroundLayersItem struct {
+	Id           string                                                           `json:"id"`
+	Name         string                                                           `json:"name"`
+	Kind         WorkbenchSaveLayoutPresetOutputBackgroundLayersItemKind          `json:"kind"`
+	Enabled      bool                                                             `json:"enabled"`
+	Src          *string                                                          `json:"src,omitempty"`
+	ShaderPreset *WorkbenchSaveLayoutPresetOutputBackgroundLayersItemShaderPreset `json:"shaderPreset,omitempty"`
+	ShaderCode   *string                                                          `json:"shaderCode,omitempty"`
+	HtmlCode     *string                                                          `json:"htmlCode,omitempty"`
+	Gradient     *string                                                          `json:"gradient,omitempty"`
+	Opacity      float64                                                          `json:"opacity"`
+	Blur         float64                                                          `json:"blur"`
+	BlendMode    *string                                                          `json:"blendMode,omitempty"`
+	Speed        float64                                                          `json:"speed"`
+	Interactive  bool                                                             `json:"interactive"`
+	PlaybackRate float64                                                          `json:"playbackRate"`
+}
+
+// WorkbenchSaveLayoutPresetOutputBackgroundScopedItemScope 枚举：project | agent | character
+type WorkbenchSaveLayoutPresetOutputBackgroundScopedItemScope = string
+
+const (
+	WorkbenchSaveLayoutPresetOutputBackgroundScopedItemScopeProject   WorkbenchSaveLayoutPresetOutputBackgroundScopedItemScope = "project"
+	WorkbenchSaveLayoutPresetOutputBackgroundScopedItemScopeAgent     WorkbenchSaveLayoutPresetOutputBackgroundScopedItemScope = "agent"
+	WorkbenchSaveLayoutPresetOutputBackgroundScopedItemScopeCharacter WorkbenchSaveLayoutPresetOutputBackgroundScopedItemScope = "character"
+)
+
+// WorkbenchSaveLayoutPresetOutputBackgroundScopedItemLayersItemKind 枚举：image | video | shader | html | gradient
+type WorkbenchSaveLayoutPresetOutputBackgroundScopedItemLayersItemKind = string
+
+const (
+	WorkbenchSaveLayoutPresetOutputBackgroundScopedItemLayersItemKindImage    WorkbenchSaveLayoutPresetOutputBackgroundScopedItemLayersItemKind = "image"
+	WorkbenchSaveLayoutPresetOutputBackgroundScopedItemLayersItemKindVideo    WorkbenchSaveLayoutPresetOutputBackgroundScopedItemLayersItemKind = "video"
+	WorkbenchSaveLayoutPresetOutputBackgroundScopedItemLayersItemKindShader   WorkbenchSaveLayoutPresetOutputBackgroundScopedItemLayersItemKind = "shader"
+	WorkbenchSaveLayoutPresetOutputBackgroundScopedItemLayersItemKindHtml     WorkbenchSaveLayoutPresetOutputBackgroundScopedItemLayersItemKind = "html"
+	WorkbenchSaveLayoutPresetOutputBackgroundScopedItemLayersItemKindGradient WorkbenchSaveLayoutPresetOutputBackgroundScopedItemLayersItemKind = "gradient"
+)
+
+// WorkbenchSaveLayoutPresetOutputBackgroundScopedItemLayersItemShaderPreset 枚举：aurora | cyber-grid | rain | particles | custom |
+type WorkbenchSaveLayoutPresetOutputBackgroundScopedItemLayersItemShaderPreset = string
+
+const (
+	WorkbenchSaveLayoutPresetOutputBackgroundScopedItemLayersItemShaderPresetAurora    WorkbenchSaveLayoutPresetOutputBackgroundScopedItemLayersItemShaderPreset = "aurora"
+	WorkbenchSaveLayoutPresetOutputBackgroundScopedItemLayersItemShaderPresetCyberGrid WorkbenchSaveLayoutPresetOutputBackgroundScopedItemLayersItemShaderPreset = "cyber-grid"
+	WorkbenchSaveLayoutPresetOutputBackgroundScopedItemLayersItemShaderPresetRain      WorkbenchSaveLayoutPresetOutputBackgroundScopedItemLayersItemShaderPreset = "rain"
+	WorkbenchSaveLayoutPresetOutputBackgroundScopedItemLayersItemShaderPresetParticles WorkbenchSaveLayoutPresetOutputBackgroundScopedItemLayersItemShaderPreset = "particles"
+	WorkbenchSaveLayoutPresetOutputBackgroundScopedItemLayersItemShaderPresetCustom    WorkbenchSaveLayoutPresetOutputBackgroundScopedItemLayersItemShaderPreset = "custom"
+	WorkbenchSaveLayoutPresetOutputBackgroundScopedItemLayersItemShaderPresetX         WorkbenchSaveLayoutPresetOutputBackgroundScopedItemLayersItemShaderPreset = ""
+)
+
+type WorkbenchSaveLayoutPresetOutputBackgroundScopedItemLayersItem struct {
+	Id           string                                                                     `json:"id"`
+	Name         string                                                                     `json:"name"`
+	Kind         WorkbenchSaveLayoutPresetOutputBackgroundScopedItemLayersItemKind          `json:"kind"`
+	Enabled      bool                                                                       `json:"enabled"`
+	Src          *string                                                                    `json:"src,omitempty"`
+	ShaderPreset *WorkbenchSaveLayoutPresetOutputBackgroundScopedItemLayersItemShaderPreset `json:"shaderPreset,omitempty"`
+	ShaderCode   *string                                                                    `json:"shaderCode,omitempty"`
+	HtmlCode     *string                                                                    `json:"htmlCode,omitempty"`
+	Gradient     *string                                                                    `json:"gradient,omitempty"`
+	Opacity      float64                                                                    `json:"opacity"`
+	Blur         float64                                                                    `json:"blur"`
+	BlendMode    *string                                                                    `json:"blendMode,omitempty"`
+	Speed        float64                                                                    `json:"speed"`
+	Interactive  bool                                                                       `json:"interactive"`
+	PlaybackRate float64                                                                    `json:"playbackRate"`
+}
+
+type WorkbenchSaveLayoutPresetOutputBackgroundScopedItem struct {
+	Id       string                                                          `json:"id"`
+	Scope    WorkbenchSaveLayoutPresetOutputBackgroundScopedItemScope        `json:"scope"`
+	TargetId string                                                          `json:"targetId"`
+	Layers   []WorkbenchSaveLayoutPresetOutputBackgroundScopedItemLayersItem `json:"layers"`
+}
+
+type WorkbenchSaveLayoutPresetOutputBackground struct {
+	Enabled bool                                                  `json:"enabled"`
+	Layers  []WorkbenchSaveLayoutPresetOutputBackgroundLayersItem `json:"layers"`
+	Scoped  []WorkbenchSaveLayoutPresetOutputBackgroundScopedItem `json:"scoped"`
+}
+
+// WorkbenchSaveLayoutPresetOutputLayoutPresetsItemMessageStyle 枚举：default | flat | bubble | card | document | terminal
+type WorkbenchSaveLayoutPresetOutputLayoutPresetsItemMessageStyle = string
+
+const (
+	WorkbenchSaveLayoutPresetOutputLayoutPresetsItemMessageStyleDefault  WorkbenchSaveLayoutPresetOutputLayoutPresetsItemMessageStyle = "default"
+	WorkbenchSaveLayoutPresetOutputLayoutPresetsItemMessageStyleFlat     WorkbenchSaveLayoutPresetOutputLayoutPresetsItemMessageStyle = "flat"
+	WorkbenchSaveLayoutPresetOutputLayoutPresetsItemMessageStyleBubble   WorkbenchSaveLayoutPresetOutputLayoutPresetsItemMessageStyle = "bubble"
+	WorkbenchSaveLayoutPresetOutputLayoutPresetsItemMessageStyleCard     WorkbenchSaveLayoutPresetOutputLayoutPresetsItemMessageStyle = "card"
+	WorkbenchSaveLayoutPresetOutputLayoutPresetsItemMessageStyleDocument WorkbenchSaveLayoutPresetOutputLayoutPresetsItemMessageStyle = "document"
+	WorkbenchSaveLayoutPresetOutputLayoutPresetsItemMessageStyleTerminal WorkbenchSaveLayoutPresetOutputLayoutPresetsItemMessageStyle = "terminal"
+)
+
+// WorkbenchSaveLayoutPresetOutputLayoutPresetsItemDensity 枚举：compact | comfortable | spacious
+type WorkbenchSaveLayoutPresetOutputLayoutPresetsItemDensity = string
+
+const (
+	WorkbenchSaveLayoutPresetOutputLayoutPresetsItemDensityCompact     WorkbenchSaveLayoutPresetOutputLayoutPresetsItemDensity = "compact"
+	WorkbenchSaveLayoutPresetOutputLayoutPresetsItemDensityComfortable WorkbenchSaveLayoutPresetOutputLayoutPresetsItemDensity = "comfortable"
+	WorkbenchSaveLayoutPresetOutputLayoutPresetsItemDensitySpacious    WorkbenchSaveLayoutPresetOutputLayoutPresetsItemDensity = "spacious"
+)
+
+// WorkbenchSaveLayoutPresetOutputLayoutPresetsItemSidebarPosition 枚举：left | right
+type WorkbenchSaveLayoutPresetOutputLayoutPresetsItemSidebarPosition = string
+
+const (
+	WorkbenchSaveLayoutPresetOutputLayoutPresetsItemSidebarPositionLeft  WorkbenchSaveLayoutPresetOutputLayoutPresetsItemSidebarPosition = "left"
+	WorkbenchSaveLayoutPresetOutputLayoutPresetsItemSidebarPositionRight WorkbenchSaveLayoutPresetOutputLayoutPresetsItemSidebarPosition = "right"
+)
+
+// WorkbenchSaveLayoutPresetOutputLayoutPresetsItemComposerPosition 枚举：bottom | floating
+type WorkbenchSaveLayoutPresetOutputLayoutPresetsItemComposerPosition = string
+
+const (
+	WorkbenchSaveLayoutPresetOutputLayoutPresetsItemComposerPositionBottom   WorkbenchSaveLayoutPresetOutputLayoutPresetsItemComposerPosition = "bottom"
+	WorkbenchSaveLayoutPresetOutputLayoutPresetsItemComposerPositionFloating WorkbenchSaveLayoutPresetOutputLayoutPresetsItemComposerPosition = "floating"
+)
+
+type WorkbenchSaveLayoutPresetOutputLayoutPresetsItem struct {
+	Id                string                                                           `json:"id"`
+	Name              string                                                           `json:"name"`
+	MessageStyle      WorkbenchSaveLayoutPresetOutputLayoutPresetsItemMessageStyle     `json:"messageStyle"`
+	Density           WorkbenchSaveLayoutPresetOutputLayoutPresetsItemDensity          `json:"density"`
+	GlassBlur         float64                                                          `json:"glassBlur"`
+	SurfaceOpacity    float64                                                          `json:"surfaceOpacity"`
+	RadiusScale       float64                                                          `json:"radiusScale"`
+	FontFamily        *string                                                          `json:"fontFamily,omitempty"`
+	MonoFontFamily    *string                                                          `json:"monoFontFamily,omitempty"`
+	HideTitlebar      bool                                                             `json:"hideTitlebar"`
+	HideSidebar       bool                                                             `json:"hideSidebar"`
+	HideRail          bool                                                             `json:"hideRail"`
+	HideSideWorkspace bool                                                             `json:"hideSideWorkspace"`
+	SidebarPosition   WorkbenchSaveLayoutPresetOutputLayoutPresetsItemSidebarPosition  `json:"sidebarPosition"`
+	ComposerPosition  WorkbenchSaveLayoutPresetOutputLayoutPresetsItemComposerPosition `json:"composerPosition"`
+	MaxContentWidth   int64                                                            `json:"maxContentWidth"`
+}
+
+type WorkbenchSaveLayoutPresetOutputLayout struct {
+	ActivePresetId string                                             `json:"activePresetId"`
+	Presets        []WorkbenchSaveLayoutPresetOutputLayoutPresetsItem `json:"presets"`
+}
+
+type WorkbenchSaveLayoutPresetOutput struct {
+	SafeMode    bool                                             `json:"safeMode"`
+	CssSnippets []WorkbenchSaveLayoutPresetOutputCssSnippetsItem `json:"cssSnippets"`
+	Background  WorkbenchSaveLayoutPresetOutputBackground        `json:"background"`
+	Layout      WorkbenchSaveLayoutPresetOutputLayout            `json:"layout"`
+}
+
+// WorkbenchSetBackgroundInputLayersItemKind 枚举：image | video | shader | html | gradient
+type WorkbenchSetBackgroundInputLayersItemKind = string
+
+const (
+	WorkbenchSetBackgroundInputLayersItemKindImage    WorkbenchSetBackgroundInputLayersItemKind = "image"
+	WorkbenchSetBackgroundInputLayersItemKindVideo    WorkbenchSetBackgroundInputLayersItemKind = "video"
+	WorkbenchSetBackgroundInputLayersItemKindShader   WorkbenchSetBackgroundInputLayersItemKind = "shader"
+	WorkbenchSetBackgroundInputLayersItemKindHtml     WorkbenchSetBackgroundInputLayersItemKind = "html"
+	WorkbenchSetBackgroundInputLayersItemKindGradient WorkbenchSetBackgroundInputLayersItemKind = "gradient"
+)
+
+// WorkbenchSetBackgroundInputLayersItemShaderPreset 枚举：aurora | cyber-grid | rain | particles | custom |
+type WorkbenchSetBackgroundInputLayersItemShaderPreset = string
+
+const (
+	WorkbenchSetBackgroundInputLayersItemShaderPresetAurora    WorkbenchSetBackgroundInputLayersItemShaderPreset = "aurora"
+	WorkbenchSetBackgroundInputLayersItemShaderPresetCyberGrid WorkbenchSetBackgroundInputLayersItemShaderPreset = "cyber-grid"
+	WorkbenchSetBackgroundInputLayersItemShaderPresetRain      WorkbenchSetBackgroundInputLayersItemShaderPreset = "rain"
+	WorkbenchSetBackgroundInputLayersItemShaderPresetParticles WorkbenchSetBackgroundInputLayersItemShaderPreset = "particles"
+	WorkbenchSetBackgroundInputLayersItemShaderPresetCustom    WorkbenchSetBackgroundInputLayersItemShaderPreset = "custom"
+	WorkbenchSetBackgroundInputLayersItemShaderPresetX         WorkbenchSetBackgroundInputLayersItemShaderPreset = ""
+)
+
+type WorkbenchSetBackgroundInputLayersItem struct {
+	Id           string                                             `json:"id"`
+	Name         string                                             `json:"name"`
+	Kind         WorkbenchSetBackgroundInputLayersItemKind          `json:"kind"`
+	Enabled      bool                                               `json:"enabled"`
+	Src          *string                                            `json:"src,omitempty"`
+	ShaderPreset *WorkbenchSetBackgroundInputLayersItemShaderPreset `json:"shaderPreset,omitempty"`
+	ShaderCode   *string                                            `json:"shaderCode,omitempty"`
+	HtmlCode     *string                                            `json:"htmlCode,omitempty"`
+	Gradient     *string                                            `json:"gradient,omitempty"`
+	Opacity      float64                                            `json:"opacity"`
+	Blur         float64                                            `json:"blur"`
+	BlendMode    *string                                            `json:"blendMode,omitempty"`
+	Speed        float64                                            `json:"speed"`
+	Interactive  bool                                               `json:"interactive"`
+	PlaybackRate float64                                            `json:"playbackRate"`
+}
+
+// WorkbenchSetBackgroundInputScopedItemScope 枚举：project | agent | character
+type WorkbenchSetBackgroundInputScopedItemScope = string
+
+const (
+	WorkbenchSetBackgroundInputScopedItemScopeProject   WorkbenchSetBackgroundInputScopedItemScope = "project"
+	WorkbenchSetBackgroundInputScopedItemScopeAgent     WorkbenchSetBackgroundInputScopedItemScope = "agent"
+	WorkbenchSetBackgroundInputScopedItemScopeCharacter WorkbenchSetBackgroundInputScopedItemScope = "character"
+)
+
+// WorkbenchSetBackgroundInputScopedItemLayersItemKind 枚举：image | video | shader | html | gradient
+type WorkbenchSetBackgroundInputScopedItemLayersItemKind = string
+
+const (
+	WorkbenchSetBackgroundInputScopedItemLayersItemKindImage    WorkbenchSetBackgroundInputScopedItemLayersItemKind = "image"
+	WorkbenchSetBackgroundInputScopedItemLayersItemKindVideo    WorkbenchSetBackgroundInputScopedItemLayersItemKind = "video"
+	WorkbenchSetBackgroundInputScopedItemLayersItemKindShader   WorkbenchSetBackgroundInputScopedItemLayersItemKind = "shader"
+	WorkbenchSetBackgroundInputScopedItemLayersItemKindHtml     WorkbenchSetBackgroundInputScopedItemLayersItemKind = "html"
+	WorkbenchSetBackgroundInputScopedItemLayersItemKindGradient WorkbenchSetBackgroundInputScopedItemLayersItemKind = "gradient"
+)
+
+// WorkbenchSetBackgroundInputScopedItemLayersItemShaderPreset 枚举：aurora | cyber-grid | rain | particles | custom |
+type WorkbenchSetBackgroundInputScopedItemLayersItemShaderPreset = string
+
+const (
+	WorkbenchSetBackgroundInputScopedItemLayersItemShaderPresetAurora    WorkbenchSetBackgroundInputScopedItemLayersItemShaderPreset = "aurora"
+	WorkbenchSetBackgroundInputScopedItemLayersItemShaderPresetCyberGrid WorkbenchSetBackgroundInputScopedItemLayersItemShaderPreset = "cyber-grid"
+	WorkbenchSetBackgroundInputScopedItemLayersItemShaderPresetRain      WorkbenchSetBackgroundInputScopedItemLayersItemShaderPreset = "rain"
+	WorkbenchSetBackgroundInputScopedItemLayersItemShaderPresetParticles WorkbenchSetBackgroundInputScopedItemLayersItemShaderPreset = "particles"
+	WorkbenchSetBackgroundInputScopedItemLayersItemShaderPresetCustom    WorkbenchSetBackgroundInputScopedItemLayersItemShaderPreset = "custom"
+	WorkbenchSetBackgroundInputScopedItemLayersItemShaderPresetX         WorkbenchSetBackgroundInputScopedItemLayersItemShaderPreset = ""
+)
+
+type WorkbenchSetBackgroundInputScopedItemLayersItem struct {
+	Id           string                                                       `json:"id"`
+	Name         string                                                       `json:"name"`
+	Kind         WorkbenchSetBackgroundInputScopedItemLayersItemKind          `json:"kind"`
+	Enabled      bool                                                         `json:"enabled"`
+	Src          *string                                                      `json:"src,omitempty"`
+	ShaderPreset *WorkbenchSetBackgroundInputScopedItemLayersItemShaderPreset `json:"shaderPreset,omitempty"`
+	ShaderCode   *string                                                      `json:"shaderCode,omitempty"`
+	HtmlCode     *string                                                      `json:"htmlCode,omitempty"`
+	Gradient     *string                                                      `json:"gradient,omitempty"`
+	Opacity      float64                                                      `json:"opacity"`
+	Blur         float64                                                      `json:"blur"`
+	BlendMode    *string                                                      `json:"blendMode,omitempty"`
+	Speed        float64                                                      `json:"speed"`
+	Interactive  bool                                                         `json:"interactive"`
+	PlaybackRate float64                                                      `json:"playbackRate"`
+}
+
+type WorkbenchSetBackgroundInputScopedItem struct {
+	Id       string                                            `json:"id"`
+	Scope    WorkbenchSetBackgroundInputScopedItemScope        `json:"scope"`
+	TargetId string                                            `json:"targetId"`
+	Layers   []WorkbenchSetBackgroundInputScopedItemLayersItem `json:"layers"`
+}
+
+type WorkbenchSetBackgroundInput struct {
+	Enabled bool                                    `json:"enabled"`
+	Layers  []WorkbenchSetBackgroundInputLayersItem `json:"layers"`
+	Scoped  []WorkbenchSetBackgroundInputScopedItem `json:"scoped"`
+}
+
+// WorkbenchSetBackgroundOutputCssSnippetsItemScope 枚举：global | chat | mascot
+type WorkbenchSetBackgroundOutputCssSnippetsItemScope = string
+
+const (
+	WorkbenchSetBackgroundOutputCssSnippetsItemScopeGlobal WorkbenchSetBackgroundOutputCssSnippetsItemScope = "global"
+	WorkbenchSetBackgroundOutputCssSnippetsItemScopeChat   WorkbenchSetBackgroundOutputCssSnippetsItemScope = "chat"
+	WorkbenchSetBackgroundOutputCssSnippetsItemScopeMascot WorkbenchSetBackgroundOutputCssSnippetsItemScope = "mascot"
+)
+
+type WorkbenchSetBackgroundOutputCssSnippetsItem struct {
+	Id       string                                           `json:"id"`
+	Name     string                                           `json:"name"`
+	Enabled  bool                                             `json:"enabled"`
+	Code     string                                           `json:"code"`
+	Scope    WorkbenchSetBackgroundOutputCssSnippetsItemScope `json:"scope"`
+	Priority int64                                            `json:"priority"`
+}
+
+// WorkbenchSetBackgroundOutputBackgroundLayersItemKind 枚举：image | video | shader | html | gradient
+type WorkbenchSetBackgroundOutputBackgroundLayersItemKind = string
+
+const (
+	WorkbenchSetBackgroundOutputBackgroundLayersItemKindImage    WorkbenchSetBackgroundOutputBackgroundLayersItemKind = "image"
+	WorkbenchSetBackgroundOutputBackgroundLayersItemKindVideo    WorkbenchSetBackgroundOutputBackgroundLayersItemKind = "video"
+	WorkbenchSetBackgroundOutputBackgroundLayersItemKindShader   WorkbenchSetBackgroundOutputBackgroundLayersItemKind = "shader"
+	WorkbenchSetBackgroundOutputBackgroundLayersItemKindHtml     WorkbenchSetBackgroundOutputBackgroundLayersItemKind = "html"
+	WorkbenchSetBackgroundOutputBackgroundLayersItemKindGradient WorkbenchSetBackgroundOutputBackgroundLayersItemKind = "gradient"
+)
+
+// WorkbenchSetBackgroundOutputBackgroundLayersItemShaderPreset 枚举：aurora | cyber-grid | rain | particles | custom |
+type WorkbenchSetBackgroundOutputBackgroundLayersItemShaderPreset = string
+
+const (
+	WorkbenchSetBackgroundOutputBackgroundLayersItemShaderPresetAurora    WorkbenchSetBackgroundOutputBackgroundLayersItemShaderPreset = "aurora"
+	WorkbenchSetBackgroundOutputBackgroundLayersItemShaderPresetCyberGrid WorkbenchSetBackgroundOutputBackgroundLayersItemShaderPreset = "cyber-grid"
+	WorkbenchSetBackgroundOutputBackgroundLayersItemShaderPresetRain      WorkbenchSetBackgroundOutputBackgroundLayersItemShaderPreset = "rain"
+	WorkbenchSetBackgroundOutputBackgroundLayersItemShaderPresetParticles WorkbenchSetBackgroundOutputBackgroundLayersItemShaderPreset = "particles"
+	WorkbenchSetBackgroundOutputBackgroundLayersItemShaderPresetCustom    WorkbenchSetBackgroundOutputBackgroundLayersItemShaderPreset = "custom"
+	WorkbenchSetBackgroundOutputBackgroundLayersItemShaderPresetX         WorkbenchSetBackgroundOutputBackgroundLayersItemShaderPreset = ""
+)
+
+type WorkbenchSetBackgroundOutputBackgroundLayersItem struct {
+	Id           string                                                        `json:"id"`
+	Name         string                                                        `json:"name"`
+	Kind         WorkbenchSetBackgroundOutputBackgroundLayersItemKind          `json:"kind"`
+	Enabled      bool                                                          `json:"enabled"`
+	Src          *string                                                       `json:"src,omitempty"`
+	ShaderPreset *WorkbenchSetBackgroundOutputBackgroundLayersItemShaderPreset `json:"shaderPreset,omitempty"`
+	ShaderCode   *string                                                       `json:"shaderCode,omitempty"`
+	HtmlCode     *string                                                       `json:"htmlCode,omitempty"`
+	Gradient     *string                                                       `json:"gradient,omitempty"`
+	Opacity      float64                                                       `json:"opacity"`
+	Blur         float64                                                       `json:"blur"`
+	BlendMode    *string                                                       `json:"blendMode,omitempty"`
+	Speed        float64                                                       `json:"speed"`
+	Interactive  bool                                                          `json:"interactive"`
+	PlaybackRate float64                                                       `json:"playbackRate"`
+}
+
+// WorkbenchSetBackgroundOutputBackgroundScopedItemScope 枚举：project | agent | character
+type WorkbenchSetBackgroundOutputBackgroundScopedItemScope = string
+
+const (
+	WorkbenchSetBackgroundOutputBackgroundScopedItemScopeProject   WorkbenchSetBackgroundOutputBackgroundScopedItemScope = "project"
+	WorkbenchSetBackgroundOutputBackgroundScopedItemScopeAgent     WorkbenchSetBackgroundOutputBackgroundScopedItemScope = "agent"
+	WorkbenchSetBackgroundOutputBackgroundScopedItemScopeCharacter WorkbenchSetBackgroundOutputBackgroundScopedItemScope = "character"
+)
+
+// WorkbenchSetBackgroundOutputBackgroundScopedItemLayersItemKind 枚举：image | video | shader | html | gradient
+type WorkbenchSetBackgroundOutputBackgroundScopedItemLayersItemKind = string
+
+const (
+	WorkbenchSetBackgroundOutputBackgroundScopedItemLayersItemKindImage    WorkbenchSetBackgroundOutputBackgroundScopedItemLayersItemKind = "image"
+	WorkbenchSetBackgroundOutputBackgroundScopedItemLayersItemKindVideo    WorkbenchSetBackgroundOutputBackgroundScopedItemLayersItemKind = "video"
+	WorkbenchSetBackgroundOutputBackgroundScopedItemLayersItemKindShader   WorkbenchSetBackgroundOutputBackgroundScopedItemLayersItemKind = "shader"
+	WorkbenchSetBackgroundOutputBackgroundScopedItemLayersItemKindHtml     WorkbenchSetBackgroundOutputBackgroundScopedItemLayersItemKind = "html"
+	WorkbenchSetBackgroundOutputBackgroundScopedItemLayersItemKindGradient WorkbenchSetBackgroundOutputBackgroundScopedItemLayersItemKind = "gradient"
+)
+
+// WorkbenchSetBackgroundOutputBackgroundScopedItemLayersItemShaderPreset 枚举：aurora | cyber-grid | rain | particles | custom |
+type WorkbenchSetBackgroundOutputBackgroundScopedItemLayersItemShaderPreset = string
+
+const (
+	WorkbenchSetBackgroundOutputBackgroundScopedItemLayersItemShaderPresetAurora    WorkbenchSetBackgroundOutputBackgroundScopedItemLayersItemShaderPreset = "aurora"
+	WorkbenchSetBackgroundOutputBackgroundScopedItemLayersItemShaderPresetCyberGrid WorkbenchSetBackgroundOutputBackgroundScopedItemLayersItemShaderPreset = "cyber-grid"
+	WorkbenchSetBackgroundOutputBackgroundScopedItemLayersItemShaderPresetRain      WorkbenchSetBackgroundOutputBackgroundScopedItemLayersItemShaderPreset = "rain"
+	WorkbenchSetBackgroundOutputBackgroundScopedItemLayersItemShaderPresetParticles WorkbenchSetBackgroundOutputBackgroundScopedItemLayersItemShaderPreset = "particles"
+	WorkbenchSetBackgroundOutputBackgroundScopedItemLayersItemShaderPresetCustom    WorkbenchSetBackgroundOutputBackgroundScopedItemLayersItemShaderPreset = "custom"
+	WorkbenchSetBackgroundOutputBackgroundScopedItemLayersItemShaderPresetX         WorkbenchSetBackgroundOutputBackgroundScopedItemLayersItemShaderPreset = ""
+)
+
+type WorkbenchSetBackgroundOutputBackgroundScopedItemLayersItem struct {
+	Id           string                                                                  `json:"id"`
+	Name         string                                                                  `json:"name"`
+	Kind         WorkbenchSetBackgroundOutputBackgroundScopedItemLayersItemKind          `json:"kind"`
+	Enabled      bool                                                                    `json:"enabled"`
+	Src          *string                                                                 `json:"src,omitempty"`
+	ShaderPreset *WorkbenchSetBackgroundOutputBackgroundScopedItemLayersItemShaderPreset `json:"shaderPreset,omitempty"`
+	ShaderCode   *string                                                                 `json:"shaderCode,omitempty"`
+	HtmlCode     *string                                                                 `json:"htmlCode,omitempty"`
+	Gradient     *string                                                                 `json:"gradient,omitempty"`
+	Opacity      float64                                                                 `json:"opacity"`
+	Blur         float64                                                                 `json:"blur"`
+	BlendMode    *string                                                                 `json:"blendMode,omitempty"`
+	Speed        float64                                                                 `json:"speed"`
+	Interactive  bool                                                                    `json:"interactive"`
+	PlaybackRate float64                                                                 `json:"playbackRate"`
+}
+
+type WorkbenchSetBackgroundOutputBackgroundScopedItem struct {
+	Id       string                                                       `json:"id"`
+	Scope    WorkbenchSetBackgroundOutputBackgroundScopedItemScope        `json:"scope"`
+	TargetId string                                                       `json:"targetId"`
+	Layers   []WorkbenchSetBackgroundOutputBackgroundScopedItemLayersItem `json:"layers"`
+}
+
+type WorkbenchSetBackgroundOutputBackground struct {
+	Enabled bool                                               `json:"enabled"`
+	Layers  []WorkbenchSetBackgroundOutputBackgroundLayersItem `json:"layers"`
+	Scoped  []WorkbenchSetBackgroundOutputBackgroundScopedItem `json:"scoped"`
+}
+
+// WorkbenchSetBackgroundOutputLayoutPresetsItemMessageStyle 枚举：default | flat | bubble | card | document | terminal
+type WorkbenchSetBackgroundOutputLayoutPresetsItemMessageStyle = string
+
+const (
+	WorkbenchSetBackgroundOutputLayoutPresetsItemMessageStyleDefault  WorkbenchSetBackgroundOutputLayoutPresetsItemMessageStyle = "default"
+	WorkbenchSetBackgroundOutputLayoutPresetsItemMessageStyleFlat     WorkbenchSetBackgroundOutputLayoutPresetsItemMessageStyle = "flat"
+	WorkbenchSetBackgroundOutputLayoutPresetsItemMessageStyleBubble   WorkbenchSetBackgroundOutputLayoutPresetsItemMessageStyle = "bubble"
+	WorkbenchSetBackgroundOutputLayoutPresetsItemMessageStyleCard     WorkbenchSetBackgroundOutputLayoutPresetsItemMessageStyle = "card"
+	WorkbenchSetBackgroundOutputLayoutPresetsItemMessageStyleDocument WorkbenchSetBackgroundOutputLayoutPresetsItemMessageStyle = "document"
+	WorkbenchSetBackgroundOutputLayoutPresetsItemMessageStyleTerminal WorkbenchSetBackgroundOutputLayoutPresetsItemMessageStyle = "terminal"
+)
+
+// WorkbenchSetBackgroundOutputLayoutPresetsItemDensity 枚举：compact | comfortable | spacious
+type WorkbenchSetBackgroundOutputLayoutPresetsItemDensity = string
+
+const (
+	WorkbenchSetBackgroundOutputLayoutPresetsItemDensityCompact     WorkbenchSetBackgroundOutputLayoutPresetsItemDensity = "compact"
+	WorkbenchSetBackgroundOutputLayoutPresetsItemDensityComfortable WorkbenchSetBackgroundOutputLayoutPresetsItemDensity = "comfortable"
+	WorkbenchSetBackgroundOutputLayoutPresetsItemDensitySpacious    WorkbenchSetBackgroundOutputLayoutPresetsItemDensity = "spacious"
+)
+
+// WorkbenchSetBackgroundOutputLayoutPresetsItemSidebarPosition 枚举：left | right
+type WorkbenchSetBackgroundOutputLayoutPresetsItemSidebarPosition = string
+
+const (
+	WorkbenchSetBackgroundOutputLayoutPresetsItemSidebarPositionLeft  WorkbenchSetBackgroundOutputLayoutPresetsItemSidebarPosition = "left"
+	WorkbenchSetBackgroundOutputLayoutPresetsItemSidebarPositionRight WorkbenchSetBackgroundOutputLayoutPresetsItemSidebarPosition = "right"
+)
+
+// WorkbenchSetBackgroundOutputLayoutPresetsItemComposerPosition 枚举：bottom | floating
+type WorkbenchSetBackgroundOutputLayoutPresetsItemComposerPosition = string
+
+const (
+	WorkbenchSetBackgroundOutputLayoutPresetsItemComposerPositionBottom   WorkbenchSetBackgroundOutputLayoutPresetsItemComposerPosition = "bottom"
+	WorkbenchSetBackgroundOutputLayoutPresetsItemComposerPositionFloating WorkbenchSetBackgroundOutputLayoutPresetsItemComposerPosition = "floating"
+)
+
+type WorkbenchSetBackgroundOutputLayoutPresetsItem struct {
+	Id                string                                                        `json:"id"`
+	Name              string                                                        `json:"name"`
+	MessageStyle      WorkbenchSetBackgroundOutputLayoutPresetsItemMessageStyle     `json:"messageStyle"`
+	Density           WorkbenchSetBackgroundOutputLayoutPresetsItemDensity          `json:"density"`
+	GlassBlur         float64                                                       `json:"glassBlur"`
+	SurfaceOpacity    float64                                                       `json:"surfaceOpacity"`
+	RadiusScale       float64                                                       `json:"radiusScale"`
+	FontFamily        *string                                                       `json:"fontFamily,omitempty"`
+	MonoFontFamily    *string                                                       `json:"monoFontFamily,omitempty"`
+	HideTitlebar      bool                                                          `json:"hideTitlebar"`
+	HideSidebar       bool                                                          `json:"hideSidebar"`
+	HideRail          bool                                                          `json:"hideRail"`
+	HideSideWorkspace bool                                                          `json:"hideSideWorkspace"`
+	SidebarPosition   WorkbenchSetBackgroundOutputLayoutPresetsItemSidebarPosition  `json:"sidebarPosition"`
+	ComposerPosition  WorkbenchSetBackgroundOutputLayoutPresetsItemComposerPosition `json:"composerPosition"`
+	MaxContentWidth   int64                                                         `json:"maxContentWidth"`
+}
+
+type WorkbenchSetBackgroundOutputLayout struct {
+	ActivePresetId string                                          `json:"activePresetId"`
+	Presets        []WorkbenchSetBackgroundOutputLayoutPresetsItem `json:"presets"`
+}
+
+type WorkbenchSetBackgroundOutput struct {
+	SafeMode    bool                                          `json:"safeMode"`
+	CssSnippets []WorkbenchSetBackgroundOutputCssSnippetsItem `json:"cssSnippets"`
+	Background  WorkbenchSetBackgroundOutputBackground        `json:"background"`
+	Layout      WorkbenchSetBackgroundOutputLayout            `json:"layout"`
+}
+
+// WorkbenchSetLayoutInputPresetsItemMessageStyle 枚举：default | flat | bubble | card | document | terminal
+type WorkbenchSetLayoutInputPresetsItemMessageStyle = string
+
+const (
+	WorkbenchSetLayoutInputPresetsItemMessageStyleDefault  WorkbenchSetLayoutInputPresetsItemMessageStyle = "default"
+	WorkbenchSetLayoutInputPresetsItemMessageStyleFlat     WorkbenchSetLayoutInputPresetsItemMessageStyle = "flat"
+	WorkbenchSetLayoutInputPresetsItemMessageStyleBubble   WorkbenchSetLayoutInputPresetsItemMessageStyle = "bubble"
+	WorkbenchSetLayoutInputPresetsItemMessageStyleCard     WorkbenchSetLayoutInputPresetsItemMessageStyle = "card"
+	WorkbenchSetLayoutInputPresetsItemMessageStyleDocument WorkbenchSetLayoutInputPresetsItemMessageStyle = "document"
+	WorkbenchSetLayoutInputPresetsItemMessageStyleTerminal WorkbenchSetLayoutInputPresetsItemMessageStyle = "terminal"
+)
+
+// WorkbenchSetLayoutInputPresetsItemDensity 枚举：compact | comfortable | spacious
+type WorkbenchSetLayoutInputPresetsItemDensity = string
+
+const (
+	WorkbenchSetLayoutInputPresetsItemDensityCompact     WorkbenchSetLayoutInputPresetsItemDensity = "compact"
+	WorkbenchSetLayoutInputPresetsItemDensityComfortable WorkbenchSetLayoutInputPresetsItemDensity = "comfortable"
+	WorkbenchSetLayoutInputPresetsItemDensitySpacious    WorkbenchSetLayoutInputPresetsItemDensity = "spacious"
+)
+
+// WorkbenchSetLayoutInputPresetsItemSidebarPosition 枚举：left | right
+type WorkbenchSetLayoutInputPresetsItemSidebarPosition = string
+
+const (
+	WorkbenchSetLayoutInputPresetsItemSidebarPositionLeft  WorkbenchSetLayoutInputPresetsItemSidebarPosition = "left"
+	WorkbenchSetLayoutInputPresetsItemSidebarPositionRight WorkbenchSetLayoutInputPresetsItemSidebarPosition = "right"
+)
+
+// WorkbenchSetLayoutInputPresetsItemComposerPosition 枚举：bottom | floating
+type WorkbenchSetLayoutInputPresetsItemComposerPosition = string
+
+const (
+	WorkbenchSetLayoutInputPresetsItemComposerPositionBottom   WorkbenchSetLayoutInputPresetsItemComposerPosition = "bottom"
+	WorkbenchSetLayoutInputPresetsItemComposerPositionFloating WorkbenchSetLayoutInputPresetsItemComposerPosition = "floating"
+)
+
+type WorkbenchSetLayoutInputPresetsItem struct {
+	Id                string                                             `json:"id"`
+	Name              string                                             `json:"name"`
+	MessageStyle      WorkbenchSetLayoutInputPresetsItemMessageStyle     `json:"messageStyle"`
+	Density           WorkbenchSetLayoutInputPresetsItemDensity          `json:"density"`
+	GlassBlur         float64                                            `json:"glassBlur"`
+	SurfaceOpacity    float64                                            `json:"surfaceOpacity"`
+	RadiusScale       float64                                            `json:"radiusScale"`
+	FontFamily        *string                                            `json:"fontFamily,omitempty"`
+	MonoFontFamily    *string                                            `json:"monoFontFamily,omitempty"`
+	HideTitlebar      bool                                               `json:"hideTitlebar"`
+	HideSidebar       bool                                               `json:"hideSidebar"`
+	HideRail          bool                                               `json:"hideRail"`
+	HideSideWorkspace bool                                               `json:"hideSideWorkspace"`
+	SidebarPosition   WorkbenchSetLayoutInputPresetsItemSidebarPosition  `json:"sidebarPosition"`
+	ComposerPosition  WorkbenchSetLayoutInputPresetsItemComposerPosition `json:"composerPosition"`
+	MaxContentWidth   int64                                              `json:"maxContentWidth"`
+}
+
+type WorkbenchSetLayoutInput struct {
+	ActivePresetId string                               `json:"activePresetId"`
+	Presets        []WorkbenchSetLayoutInputPresetsItem `json:"presets"`
+}
+
+// WorkbenchSetLayoutOutputCssSnippetsItemScope 枚举：global | chat | mascot
+type WorkbenchSetLayoutOutputCssSnippetsItemScope = string
+
+const (
+	WorkbenchSetLayoutOutputCssSnippetsItemScopeGlobal WorkbenchSetLayoutOutputCssSnippetsItemScope = "global"
+	WorkbenchSetLayoutOutputCssSnippetsItemScopeChat   WorkbenchSetLayoutOutputCssSnippetsItemScope = "chat"
+	WorkbenchSetLayoutOutputCssSnippetsItemScopeMascot WorkbenchSetLayoutOutputCssSnippetsItemScope = "mascot"
+)
+
+type WorkbenchSetLayoutOutputCssSnippetsItem struct {
+	Id       string                                       `json:"id"`
+	Name     string                                       `json:"name"`
+	Enabled  bool                                         `json:"enabled"`
+	Code     string                                       `json:"code"`
+	Scope    WorkbenchSetLayoutOutputCssSnippetsItemScope `json:"scope"`
+	Priority int64                                        `json:"priority"`
+}
+
+// WorkbenchSetLayoutOutputBackgroundLayersItemKind 枚举：image | video | shader | html | gradient
+type WorkbenchSetLayoutOutputBackgroundLayersItemKind = string
+
+const (
+	WorkbenchSetLayoutOutputBackgroundLayersItemKindImage    WorkbenchSetLayoutOutputBackgroundLayersItemKind = "image"
+	WorkbenchSetLayoutOutputBackgroundLayersItemKindVideo    WorkbenchSetLayoutOutputBackgroundLayersItemKind = "video"
+	WorkbenchSetLayoutOutputBackgroundLayersItemKindShader   WorkbenchSetLayoutOutputBackgroundLayersItemKind = "shader"
+	WorkbenchSetLayoutOutputBackgroundLayersItemKindHtml     WorkbenchSetLayoutOutputBackgroundLayersItemKind = "html"
+	WorkbenchSetLayoutOutputBackgroundLayersItemKindGradient WorkbenchSetLayoutOutputBackgroundLayersItemKind = "gradient"
+)
+
+// WorkbenchSetLayoutOutputBackgroundLayersItemShaderPreset 枚举：aurora | cyber-grid | rain | particles | custom |
+type WorkbenchSetLayoutOutputBackgroundLayersItemShaderPreset = string
+
+const (
+	WorkbenchSetLayoutOutputBackgroundLayersItemShaderPresetAurora    WorkbenchSetLayoutOutputBackgroundLayersItemShaderPreset = "aurora"
+	WorkbenchSetLayoutOutputBackgroundLayersItemShaderPresetCyberGrid WorkbenchSetLayoutOutputBackgroundLayersItemShaderPreset = "cyber-grid"
+	WorkbenchSetLayoutOutputBackgroundLayersItemShaderPresetRain      WorkbenchSetLayoutOutputBackgroundLayersItemShaderPreset = "rain"
+	WorkbenchSetLayoutOutputBackgroundLayersItemShaderPresetParticles WorkbenchSetLayoutOutputBackgroundLayersItemShaderPreset = "particles"
+	WorkbenchSetLayoutOutputBackgroundLayersItemShaderPresetCustom    WorkbenchSetLayoutOutputBackgroundLayersItemShaderPreset = "custom"
+	WorkbenchSetLayoutOutputBackgroundLayersItemShaderPresetX         WorkbenchSetLayoutOutputBackgroundLayersItemShaderPreset = ""
+)
+
+type WorkbenchSetLayoutOutputBackgroundLayersItem struct {
+	Id           string                                                    `json:"id"`
+	Name         string                                                    `json:"name"`
+	Kind         WorkbenchSetLayoutOutputBackgroundLayersItemKind          `json:"kind"`
+	Enabled      bool                                                      `json:"enabled"`
+	Src          *string                                                   `json:"src,omitempty"`
+	ShaderPreset *WorkbenchSetLayoutOutputBackgroundLayersItemShaderPreset `json:"shaderPreset,omitempty"`
+	ShaderCode   *string                                                   `json:"shaderCode,omitempty"`
+	HtmlCode     *string                                                   `json:"htmlCode,omitempty"`
+	Gradient     *string                                                   `json:"gradient,omitempty"`
+	Opacity      float64                                                   `json:"opacity"`
+	Blur         float64                                                   `json:"blur"`
+	BlendMode    *string                                                   `json:"blendMode,omitempty"`
+	Speed        float64                                                   `json:"speed"`
+	Interactive  bool                                                      `json:"interactive"`
+	PlaybackRate float64                                                   `json:"playbackRate"`
+}
+
+// WorkbenchSetLayoutOutputBackgroundScopedItemScope 枚举：project | agent | character
+type WorkbenchSetLayoutOutputBackgroundScopedItemScope = string
+
+const (
+	WorkbenchSetLayoutOutputBackgroundScopedItemScopeProject   WorkbenchSetLayoutOutputBackgroundScopedItemScope = "project"
+	WorkbenchSetLayoutOutputBackgroundScopedItemScopeAgent     WorkbenchSetLayoutOutputBackgroundScopedItemScope = "agent"
+	WorkbenchSetLayoutOutputBackgroundScopedItemScopeCharacter WorkbenchSetLayoutOutputBackgroundScopedItemScope = "character"
+)
+
+// WorkbenchSetLayoutOutputBackgroundScopedItemLayersItemKind 枚举：image | video | shader | html | gradient
+type WorkbenchSetLayoutOutputBackgroundScopedItemLayersItemKind = string
+
+const (
+	WorkbenchSetLayoutOutputBackgroundScopedItemLayersItemKindImage    WorkbenchSetLayoutOutputBackgroundScopedItemLayersItemKind = "image"
+	WorkbenchSetLayoutOutputBackgroundScopedItemLayersItemKindVideo    WorkbenchSetLayoutOutputBackgroundScopedItemLayersItemKind = "video"
+	WorkbenchSetLayoutOutputBackgroundScopedItemLayersItemKindShader   WorkbenchSetLayoutOutputBackgroundScopedItemLayersItemKind = "shader"
+	WorkbenchSetLayoutOutputBackgroundScopedItemLayersItemKindHtml     WorkbenchSetLayoutOutputBackgroundScopedItemLayersItemKind = "html"
+	WorkbenchSetLayoutOutputBackgroundScopedItemLayersItemKindGradient WorkbenchSetLayoutOutputBackgroundScopedItemLayersItemKind = "gradient"
+)
+
+// WorkbenchSetLayoutOutputBackgroundScopedItemLayersItemShaderPreset 枚举：aurora | cyber-grid | rain | particles | custom |
+type WorkbenchSetLayoutOutputBackgroundScopedItemLayersItemShaderPreset = string
+
+const (
+	WorkbenchSetLayoutOutputBackgroundScopedItemLayersItemShaderPresetAurora    WorkbenchSetLayoutOutputBackgroundScopedItemLayersItemShaderPreset = "aurora"
+	WorkbenchSetLayoutOutputBackgroundScopedItemLayersItemShaderPresetCyberGrid WorkbenchSetLayoutOutputBackgroundScopedItemLayersItemShaderPreset = "cyber-grid"
+	WorkbenchSetLayoutOutputBackgroundScopedItemLayersItemShaderPresetRain      WorkbenchSetLayoutOutputBackgroundScopedItemLayersItemShaderPreset = "rain"
+	WorkbenchSetLayoutOutputBackgroundScopedItemLayersItemShaderPresetParticles WorkbenchSetLayoutOutputBackgroundScopedItemLayersItemShaderPreset = "particles"
+	WorkbenchSetLayoutOutputBackgroundScopedItemLayersItemShaderPresetCustom    WorkbenchSetLayoutOutputBackgroundScopedItemLayersItemShaderPreset = "custom"
+	WorkbenchSetLayoutOutputBackgroundScopedItemLayersItemShaderPresetX         WorkbenchSetLayoutOutputBackgroundScopedItemLayersItemShaderPreset = ""
+)
+
+type WorkbenchSetLayoutOutputBackgroundScopedItemLayersItem struct {
+	Id           string                                                              `json:"id"`
+	Name         string                                                              `json:"name"`
+	Kind         WorkbenchSetLayoutOutputBackgroundScopedItemLayersItemKind          `json:"kind"`
+	Enabled      bool                                                                `json:"enabled"`
+	Src          *string                                                             `json:"src,omitempty"`
+	ShaderPreset *WorkbenchSetLayoutOutputBackgroundScopedItemLayersItemShaderPreset `json:"shaderPreset,omitempty"`
+	ShaderCode   *string                                                             `json:"shaderCode,omitempty"`
+	HtmlCode     *string                                                             `json:"htmlCode,omitempty"`
+	Gradient     *string                                                             `json:"gradient,omitempty"`
+	Opacity      float64                                                             `json:"opacity"`
+	Blur         float64                                                             `json:"blur"`
+	BlendMode    *string                                                             `json:"blendMode,omitempty"`
+	Speed        float64                                                             `json:"speed"`
+	Interactive  bool                                                                `json:"interactive"`
+	PlaybackRate float64                                                             `json:"playbackRate"`
+}
+
+type WorkbenchSetLayoutOutputBackgroundScopedItem struct {
+	Id       string                                                   `json:"id"`
+	Scope    WorkbenchSetLayoutOutputBackgroundScopedItemScope        `json:"scope"`
+	TargetId string                                                   `json:"targetId"`
+	Layers   []WorkbenchSetLayoutOutputBackgroundScopedItemLayersItem `json:"layers"`
+}
+
+type WorkbenchSetLayoutOutputBackground struct {
+	Enabled bool                                           `json:"enabled"`
+	Layers  []WorkbenchSetLayoutOutputBackgroundLayersItem `json:"layers"`
+	Scoped  []WorkbenchSetLayoutOutputBackgroundScopedItem `json:"scoped"`
+}
+
+// WorkbenchSetLayoutOutputLayoutPresetsItemMessageStyle 枚举：default | flat | bubble | card | document | terminal
+type WorkbenchSetLayoutOutputLayoutPresetsItemMessageStyle = string
+
+const (
+	WorkbenchSetLayoutOutputLayoutPresetsItemMessageStyleDefault  WorkbenchSetLayoutOutputLayoutPresetsItemMessageStyle = "default"
+	WorkbenchSetLayoutOutputLayoutPresetsItemMessageStyleFlat     WorkbenchSetLayoutOutputLayoutPresetsItemMessageStyle = "flat"
+	WorkbenchSetLayoutOutputLayoutPresetsItemMessageStyleBubble   WorkbenchSetLayoutOutputLayoutPresetsItemMessageStyle = "bubble"
+	WorkbenchSetLayoutOutputLayoutPresetsItemMessageStyleCard     WorkbenchSetLayoutOutputLayoutPresetsItemMessageStyle = "card"
+	WorkbenchSetLayoutOutputLayoutPresetsItemMessageStyleDocument WorkbenchSetLayoutOutputLayoutPresetsItemMessageStyle = "document"
+	WorkbenchSetLayoutOutputLayoutPresetsItemMessageStyleTerminal WorkbenchSetLayoutOutputLayoutPresetsItemMessageStyle = "terminal"
+)
+
+// WorkbenchSetLayoutOutputLayoutPresetsItemDensity 枚举：compact | comfortable | spacious
+type WorkbenchSetLayoutOutputLayoutPresetsItemDensity = string
+
+const (
+	WorkbenchSetLayoutOutputLayoutPresetsItemDensityCompact     WorkbenchSetLayoutOutputLayoutPresetsItemDensity = "compact"
+	WorkbenchSetLayoutOutputLayoutPresetsItemDensityComfortable WorkbenchSetLayoutOutputLayoutPresetsItemDensity = "comfortable"
+	WorkbenchSetLayoutOutputLayoutPresetsItemDensitySpacious    WorkbenchSetLayoutOutputLayoutPresetsItemDensity = "spacious"
+)
+
+// WorkbenchSetLayoutOutputLayoutPresetsItemSidebarPosition 枚举：left | right
+type WorkbenchSetLayoutOutputLayoutPresetsItemSidebarPosition = string
+
+const (
+	WorkbenchSetLayoutOutputLayoutPresetsItemSidebarPositionLeft  WorkbenchSetLayoutOutputLayoutPresetsItemSidebarPosition = "left"
+	WorkbenchSetLayoutOutputLayoutPresetsItemSidebarPositionRight WorkbenchSetLayoutOutputLayoutPresetsItemSidebarPosition = "right"
+)
+
+// WorkbenchSetLayoutOutputLayoutPresetsItemComposerPosition 枚举：bottom | floating
+type WorkbenchSetLayoutOutputLayoutPresetsItemComposerPosition = string
+
+const (
+	WorkbenchSetLayoutOutputLayoutPresetsItemComposerPositionBottom   WorkbenchSetLayoutOutputLayoutPresetsItemComposerPosition = "bottom"
+	WorkbenchSetLayoutOutputLayoutPresetsItemComposerPositionFloating WorkbenchSetLayoutOutputLayoutPresetsItemComposerPosition = "floating"
+)
+
+type WorkbenchSetLayoutOutputLayoutPresetsItem struct {
+	Id                string                                                    `json:"id"`
+	Name              string                                                    `json:"name"`
+	MessageStyle      WorkbenchSetLayoutOutputLayoutPresetsItemMessageStyle     `json:"messageStyle"`
+	Density           WorkbenchSetLayoutOutputLayoutPresetsItemDensity          `json:"density"`
+	GlassBlur         float64                                                   `json:"glassBlur"`
+	SurfaceOpacity    float64                                                   `json:"surfaceOpacity"`
+	RadiusScale       float64                                                   `json:"radiusScale"`
+	FontFamily        *string                                                   `json:"fontFamily,omitempty"`
+	MonoFontFamily    *string                                                   `json:"monoFontFamily,omitempty"`
+	HideTitlebar      bool                                                      `json:"hideTitlebar"`
+	HideSidebar       bool                                                      `json:"hideSidebar"`
+	HideRail          bool                                                      `json:"hideRail"`
+	HideSideWorkspace bool                                                      `json:"hideSideWorkspace"`
+	SidebarPosition   WorkbenchSetLayoutOutputLayoutPresetsItemSidebarPosition  `json:"sidebarPosition"`
+	ComposerPosition  WorkbenchSetLayoutOutputLayoutPresetsItemComposerPosition `json:"composerPosition"`
+	MaxContentWidth   int64                                                     `json:"maxContentWidth"`
+}
+
+type WorkbenchSetLayoutOutputLayout struct {
+	ActivePresetId string                                      `json:"activePresetId"`
+	Presets        []WorkbenchSetLayoutOutputLayoutPresetsItem `json:"presets"`
+}
+
+type WorkbenchSetLayoutOutput struct {
+	SafeMode    bool                                      `json:"safeMode"`
+	CssSnippets []WorkbenchSetLayoutOutputCssSnippetsItem `json:"cssSnippets"`
+	Background  WorkbenchSetLayoutOutputBackground        `json:"background"`
+	Layout      WorkbenchSetLayoutOutputLayout            `json:"layout"`
+}
+
+type WorkbenchSetSafeModeInput struct {
+	Enabled bool `json:"enabled"`
+}
+
+// WorkbenchSetSafeModeOutputCssSnippetsItemScope 枚举：global | chat | mascot
+type WorkbenchSetSafeModeOutputCssSnippetsItemScope = string
+
+const (
+	WorkbenchSetSafeModeOutputCssSnippetsItemScopeGlobal WorkbenchSetSafeModeOutputCssSnippetsItemScope = "global"
+	WorkbenchSetSafeModeOutputCssSnippetsItemScopeChat   WorkbenchSetSafeModeOutputCssSnippetsItemScope = "chat"
+	WorkbenchSetSafeModeOutputCssSnippetsItemScopeMascot WorkbenchSetSafeModeOutputCssSnippetsItemScope = "mascot"
+)
+
+type WorkbenchSetSafeModeOutputCssSnippetsItem struct {
+	Id       string                                         `json:"id"`
+	Name     string                                         `json:"name"`
+	Enabled  bool                                           `json:"enabled"`
+	Code     string                                         `json:"code"`
+	Scope    WorkbenchSetSafeModeOutputCssSnippetsItemScope `json:"scope"`
+	Priority int64                                          `json:"priority"`
+}
+
+// WorkbenchSetSafeModeOutputBackgroundLayersItemKind 枚举：image | video | shader | html | gradient
+type WorkbenchSetSafeModeOutputBackgroundLayersItemKind = string
+
+const (
+	WorkbenchSetSafeModeOutputBackgroundLayersItemKindImage    WorkbenchSetSafeModeOutputBackgroundLayersItemKind = "image"
+	WorkbenchSetSafeModeOutputBackgroundLayersItemKindVideo    WorkbenchSetSafeModeOutputBackgroundLayersItemKind = "video"
+	WorkbenchSetSafeModeOutputBackgroundLayersItemKindShader   WorkbenchSetSafeModeOutputBackgroundLayersItemKind = "shader"
+	WorkbenchSetSafeModeOutputBackgroundLayersItemKindHtml     WorkbenchSetSafeModeOutputBackgroundLayersItemKind = "html"
+	WorkbenchSetSafeModeOutputBackgroundLayersItemKindGradient WorkbenchSetSafeModeOutputBackgroundLayersItemKind = "gradient"
+)
+
+// WorkbenchSetSafeModeOutputBackgroundLayersItemShaderPreset 枚举：aurora | cyber-grid | rain | particles | custom |
+type WorkbenchSetSafeModeOutputBackgroundLayersItemShaderPreset = string
+
+const (
+	WorkbenchSetSafeModeOutputBackgroundLayersItemShaderPresetAurora    WorkbenchSetSafeModeOutputBackgroundLayersItemShaderPreset = "aurora"
+	WorkbenchSetSafeModeOutputBackgroundLayersItemShaderPresetCyberGrid WorkbenchSetSafeModeOutputBackgroundLayersItemShaderPreset = "cyber-grid"
+	WorkbenchSetSafeModeOutputBackgroundLayersItemShaderPresetRain      WorkbenchSetSafeModeOutputBackgroundLayersItemShaderPreset = "rain"
+	WorkbenchSetSafeModeOutputBackgroundLayersItemShaderPresetParticles WorkbenchSetSafeModeOutputBackgroundLayersItemShaderPreset = "particles"
+	WorkbenchSetSafeModeOutputBackgroundLayersItemShaderPresetCustom    WorkbenchSetSafeModeOutputBackgroundLayersItemShaderPreset = "custom"
+	WorkbenchSetSafeModeOutputBackgroundLayersItemShaderPresetX         WorkbenchSetSafeModeOutputBackgroundLayersItemShaderPreset = ""
+)
+
+type WorkbenchSetSafeModeOutputBackgroundLayersItem struct {
+	Id           string                                                      `json:"id"`
+	Name         string                                                      `json:"name"`
+	Kind         WorkbenchSetSafeModeOutputBackgroundLayersItemKind          `json:"kind"`
+	Enabled      bool                                                        `json:"enabled"`
+	Src          *string                                                     `json:"src,omitempty"`
+	ShaderPreset *WorkbenchSetSafeModeOutputBackgroundLayersItemShaderPreset `json:"shaderPreset,omitempty"`
+	ShaderCode   *string                                                     `json:"shaderCode,omitempty"`
+	HtmlCode     *string                                                     `json:"htmlCode,omitempty"`
+	Gradient     *string                                                     `json:"gradient,omitempty"`
+	Opacity      float64                                                     `json:"opacity"`
+	Blur         float64                                                     `json:"blur"`
+	BlendMode    *string                                                     `json:"blendMode,omitempty"`
+	Speed        float64                                                     `json:"speed"`
+	Interactive  bool                                                        `json:"interactive"`
+	PlaybackRate float64                                                     `json:"playbackRate"`
+}
+
+// WorkbenchSetSafeModeOutputBackgroundScopedItemScope 枚举：project | agent | character
+type WorkbenchSetSafeModeOutputBackgroundScopedItemScope = string
+
+const (
+	WorkbenchSetSafeModeOutputBackgroundScopedItemScopeProject   WorkbenchSetSafeModeOutputBackgroundScopedItemScope = "project"
+	WorkbenchSetSafeModeOutputBackgroundScopedItemScopeAgent     WorkbenchSetSafeModeOutputBackgroundScopedItemScope = "agent"
+	WorkbenchSetSafeModeOutputBackgroundScopedItemScopeCharacter WorkbenchSetSafeModeOutputBackgroundScopedItemScope = "character"
+)
+
+// WorkbenchSetSafeModeOutputBackgroundScopedItemLayersItemKind 枚举：image | video | shader | html | gradient
+type WorkbenchSetSafeModeOutputBackgroundScopedItemLayersItemKind = string
+
+const (
+	WorkbenchSetSafeModeOutputBackgroundScopedItemLayersItemKindImage    WorkbenchSetSafeModeOutputBackgroundScopedItemLayersItemKind = "image"
+	WorkbenchSetSafeModeOutputBackgroundScopedItemLayersItemKindVideo    WorkbenchSetSafeModeOutputBackgroundScopedItemLayersItemKind = "video"
+	WorkbenchSetSafeModeOutputBackgroundScopedItemLayersItemKindShader   WorkbenchSetSafeModeOutputBackgroundScopedItemLayersItemKind = "shader"
+	WorkbenchSetSafeModeOutputBackgroundScopedItemLayersItemKindHtml     WorkbenchSetSafeModeOutputBackgroundScopedItemLayersItemKind = "html"
+	WorkbenchSetSafeModeOutputBackgroundScopedItemLayersItemKindGradient WorkbenchSetSafeModeOutputBackgroundScopedItemLayersItemKind = "gradient"
+)
+
+// WorkbenchSetSafeModeOutputBackgroundScopedItemLayersItemShaderPreset 枚举：aurora | cyber-grid | rain | particles | custom |
+type WorkbenchSetSafeModeOutputBackgroundScopedItemLayersItemShaderPreset = string
+
+const (
+	WorkbenchSetSafeModeOutputBackgroundScopedItemLayersItemShaderPresetAurora    WorkbenchSetSafeModeOutputBackgroundScopedItemLayersItemShaderPreset = "aurora"
+	WorkbenchSetSafeModeOutputBackgroundScopedItemLayersItemShaderPresetCyberGrid WorkbenchSetSafeModeOutputBackgroundScopedItemLayersItemShaderPreset = "cyber-grid"
+	WorkbenchSetSafeModeOutputBackgroundScopedItemLayersItemShaderPresetRain      WorkbenchSetSafeModeOutputBackgroundScopedItemLayersItemShaderPreset = "rain"
+	WorkbenchSetSafeModeOutputBackgroundScopedItemLayersItemShaderPresetParticles WorkbenchSetSafeModeOutputBackgroundScopedItemLayersItemShaderPreset = "particles"
+	WorkbenchSetSafeModeOutputBackgroundScopedItemLayersItemShaderPresetCustom    WorkbenchSetSafeModeOutputBackgroundScopedItemLayersItemShaderPreset = "custom"
+	WorkbenchSetSafeModeOutputBackgroundScopedItemLayersItemShaderPresetX         WorkbenchSetSafeModeOutputBackgroundScopedItemLayersItemShaderPreset = ""
+)
+
+type WorkbenchSetSafeModeOutputBackgroundScopedItemLayersItem struct {
+	Id           string                                                                `json:"id"`
+	Name         string                                                                `json:"name"`
+	Kind         WorkbenchSetSafeModeOutputBackgroundScopedItemLayersItemKind          `json:"kind"`
+	Enabled      bool                                                                  `json:"enabled"`
+	Src          *string                                                               `json:"src,omitempty"`
+	ShaderPreset *WorkbenchSetSafeModeOutputBackgroundScopedItemLayersItemShaderPreset `json:"shaderPreset,omitempty"`
+	ShaderCode   *string                                                               `json:"shaderCode,omitempty"`
+	HtmlCode     *string                                                               `json:"htmlCode,omitempty"`
+	Gradient     *string                                                               `json:"gradient,omitempty"`
+	Opacity      float64                                                               `json:"opacity"`
+	Blur         float64                                                               `json:"blur"`
+	BlendMode    *string                                                               `json:"blendMode,omitempty"`
+	Speed        float64                                                               `json:"speed"`
+	Interactive  bool                                                                  `json:"interactive"`
+	PlaybackRate float64                                                               `json:"playbackRate"`
+}
+
+type WorkbenchSetSafeModeOutputBackgroundScopedItem struct {
+	Id       string                                                     `json:"id"`
+	Scope    WorkbenchSetSafeModeOutputBackgroundScopedItemScope        `json:"scope"`
+	TargetId string                                                     `json:"targetId"`
+	Layers   []WorkbenchSetSafeModeOutputBackgroundScopedItemLayersItem `json:"layers"`
+}
+
+type WorkbenchSetSafeModeOutputBackground struct {
+	Enabled bool                                             `json:"enabled"`
+	Layers  []WorkbenchSetSafeModeOutputBackgroundLayersItem `json:"layers"`
+	Scoped  []WorkbenchSetSafeModeOutputBackgroundScopedItem `json:"scoped"`
+}
+
+// WorkbenchSetSafeModeOutputLayoutPresetsItemMessageStyle 枚举：default | flat | bubble | card | document | terminal
+type WorkbenchSetSafeModeOutputLayoutPresetsItemMessageStyle = string
+
+const (
+	WorkbenchSetSafeModeOutputLayoutPresetsItemMessageStyleDefault  WorkbenchSetSafeModeOutputLayoutPresetsItemMessageStyle = "default"
+	WorkbenchSetSafeModeOutputLayoutPresetsItemMessageStyleFlat     WorkbenchSetSafeModeOutputLayoutPresetsItemMessageStyle = "flat"
+	WorkbenchSetSafeModeOutputLayoutPresetsItemMessageStyleBubble   WorkbenchSetSafeModeOutputLayoutPresetsItemMessageStyle = "bubble"
+	WorkbenchSetSafeModeOutputLayoutPresetsItemMessageStyleCard     WorkbenchSetSafeModeOutputLayoutPresetsItemMessageStyle = "card"
+	WorkbenchSetSafeModeOutputLayoutPresetsItemMessageStyleDocument WorkbenchSetSafeModeOutputLayoutPresetsItemMessageStyle = "document"
+	WorkbenchSetSafeModeOutputLayoutPresetsItemMessageStyleTerminal WorkbenchSetSafeModeOutputLayoutPresetsItemMessageStyle = "terminal"
+)
+
+// WorkbenchSetSafeModeOutputLayoutPresetsItemDensity 枚举：compact | comfortable | spacious
+type WorkbenchSetSafeModeOutputLayoutPresetsItemDensity = string
+
+const (
+	WorkbenchSetSafeModeOutputLayoutPresetsItemDensityCompact     WorkbenchSetSafeModeOutputLayoutPresetsItemDensity = "compact"
+	WorkbenchSetSafeModeOutputLayoutPresetsItemDensityComfortable WorkbenchSetSafeModeOutputLayoutPresetsItemDensity = "comfortable"
+	WorkbenchSetSafeModeOutputLayoutPresetsItemDensitySpacious    WorkbenchSetSafeModeOutputLayoutPresetsItemDensity = "spacious"
+)
+
+// WorkbenchSetSafeModeOutputLayoutPresetsItemSidebarPosition 枚举：left | right
+type WorkbenchSetSafeModeOutputLayoutPresetsItemSidebarPosition = string
+
+const (
+	WorkbenchSetSafeModeOutputLayoutPresetsItemSidebarPositionLeft  WorkbenchSetSafeModeOutputLayoutPresetsItemSidebarPosition = "left"
+	WorkbenchSetSafeModeOutputLayoutPresetsItemSidebarPositionRight WorkbenchSetSafeModeOutputLayoutPresetsItemSidebarPosition = "right"
+)
+
+// WorkbenchSetSafeModeOutputLayoutPresetsItemComposerPosition 枚举：bottom | floating
+type WorkbenchSetSafeModeOutputLayoutPresetsItemComposerPosition = string
+
+const (
+	WorkbenchSetSafeModeOutputLayoutPresetsItemComposerPositionBottom   WorkbenchSetSafeModeOutputLayoutPresetsItemComposerPosition = "bottom"
+	WorkbenchSetSafeModeOutputLayoutPresetsItemComposerPositionFloating WorkbenchSetSafeModeOutputLayoutPresetsItemComposerPosition = "floating"
+)
+
+type WorkbenchSetSafeModeOutputLayoutPresetsItem struct {
+	Id                string                                                      `json:"id"`
+	Name              string                                                      `json:"name"`
+	MessageStyle      WorkbenchSetSafeModeOutputLayoutPresetsItemMessageStyle     `json:"messageStyle"`
+	Density           WorkbenchSetSafeModeOutputLayoutPresetsItemDensity          `json:"density"`
+	GlassBlur         float64                                                     `json:"glassBlur"`
+	SurfaceOpacity    float64                                                     `json:"surfaceOpacity"`
+	RadiusScale       float64                                                     `json:"radiusScale"`
+	FontFamily        *string                                                     `json:"fontFamily,omitempty"`
+	MonoFontFamily    *string                                                     `json:"monoFontFamily,omitempty"`
+	HideTitlebar      bool                                                        `json:"hideTitlebar"`
+	HideSidebar       bool                                                        `json:"hideSidebar"`
+	HideRail          bool                                                        `json:"hideRail"`
+	HideSideWorkspace bool                                                        `json:"hideSideWorkspace"`
+	SidebarPosition   WorkbenchSetSafeModeOutputLayoutPresetsItemSidebarPosition  `json:"sidebarPosition"`
+	ComposerPosition  WorkbenchSetSafeModeOutputLayoutPresetsItemComposerPosition `json:"composerPosition"`
+	MaxContentWidth   int64                                                       `json:"maxContentWidth"`
+}
+
+type WorkbenchSetSafeModeOutputLayout struct {
+	ActivePresetId string                                        `json:"activePresetId"`
+	Presets        []WorkbenchSetSafeModeOutputLayoutPresetsItem `json:"presets"`
+}
+
+type WorkbenchSetSafeModeOutput struct {
+	SafeMode    bool                                        `json:"safeMode"`
+	CssSnippets []WorkbenchSetSafeModeOutputCssSnippetsItem `json:"cssSnippets"`
+	Background  WorkbenchSetSafeModeOutputBackground        `json:"background"`
+	Layout      WorkbenchSetSafeModeOutputLayout            `json:"layout"`
+}
+
 type WorkspaceCheckpointRestoreInput struct {
 	ScopeId   string  `json:"scopeId"`
 	TurnId    string  `json:"turnId"`
@@ -60992,6 +71929,303 @@ type EventAiUserQuestion struct {
 	ExpiresAt      *float64                           `json:"expiresAt,omitempty"`
 }
 
+type EventBlackboardsChangedBoardAcl struct {
+	Readers []string `json:"readers,omitempty"`
+	Writers []string `json:"writers,omitempty"`
+}
+
+type EventBlackboardsChangedBoard struct {
+	Id          *string                         `json:"id,omitempty"`
+	Name        string                          `json:"name"`
+	Description *string                         `json:"description,omitempty"`
+	Scope       string                          `json:"scope"`
+	Schema      any                             `json:"schema,omitempty"`
+	Acl         EventBlackboardsChangedBoardAcl `json:"acl"`
+	CreatedAt   *float64                        `json:"createdAt,omitempty"`
+	UpdatedAt   *float64                        `json:"updatedAt,omitempty"`
+	Extra       map[string]json.RawMessage      `json:"-"`
+}
+
+func (x *EventBlackboardsChangedBoard) UnmarshalJSON(data []byte) error {
+	if bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		return nil
+	}
+	type plain EventBlackboardsChangedBoard
+	var p plain
+	if err := json.Unmarshal(data, &p); err != nil {
+		return err
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err == nil {
+		for k := range raw {
+			switch k {
+			case "id", "name", "description", "scope", "schema", "acl", "createdAt", "updatedAt":
+				delete(raw, k)
+			}
+		}
+		if len(raw) > 0 {
+			p.Extra = raw
+		}
+	}
+	*x = EventBlackboardsChangedBoard(p)
+	return nil
+}
+
+func (x EventBlackboardsChangedBoard) MarshalJSON() ([]byte, error) {
+	type plain EventBlackboardsChangedBoard
+	b, err := json.Marshal(plain(x))
+	if err != nil || len(x.Extra) == 0 {
+		return b, err
+	}
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(b, &m); err != nil {
+		return nil, err
+	}
+	if m == nil {
+		m = make(map[string]json.RawMessage, len(x.Extra))
+	}
+	for k, v := range x.Extra {
+		if _, exists := m[k]; !exists {
+			m[k] = v
+		}
+	}
+	return json.Marshal(m)
+}
+
+type EventBlackboardsChanged struct {
+	BoardId        *string                       `json:"boardId,omitempty"`
+	DeletedBoardId *string                       `json:"deletedBoardId,omitempty"`
+	Key            *string                       `json:"key,omitempty"`
+	ReleasedKey    *string                       `json:"releasedKey,omitempty"`
+	Board          *EventBlackboardsChangedBoard `json:"board,omitempty"`
+	Extra          map[string]json.RawMessage    `json:"-"`
+}
+
+func (x *EventBlackboardsChanged) UnmarshalJSON(data []byte) error {
+	if bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		return nil
+	}
+	type plain EventBlackboardsChanged
+	var p plain
+	if err := json.Unmarshal(data, &p); err != nil {
+		return err
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err == nil {
+		for k := range raw {
+			switch k {
+			case "boardId", "deletedBoardId", "key", "releasedKey", "board":
+				delete(raw, k)
+			}
+		}
+		if len(raw) > 0 {
+			p.Extra = raw
+		}
+	}
+	*x = EventBlackboardsChanged(p)
+	return nil
+}
+
+func (x EventBlackboardsChanged) MarshalJSON() ([]byte, error) {
+	type plain EventBlackboardsChanged
+	b, err := json.Marshal(plain(x))
+	if err != nil || len(x.Extra) == 0 {
+		return b, err
+	}
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(b, &m); err != nil {
+		return nil, err
+	}
+	if m == nil {
+		m = make(map[string]json.RawMessage, len(x.Extra))
+	}
+	for k, v := range x.Extra {
+		if _, exists := m[k]; !exists {
+			m[k] = v
+		}
+	}
+	return json.Marshal(m)
+}
+
+type EventBotsChanged struct {
+	BotId                 *string                    `json:"botId,omitempty"`
+	DeletedId             *string                    `json:"deletedId,omitempty"`
+	Enabled               *bool                      `json:"enabled,omitempty"`
+	CircuitBreakerTripped *bool                      `json:"circuitBreakerTripped,omitempty"`
+	PluginTemplatesCount  *float64                   `json:"pluginTemplatesCount,omitempty"`
+	Extra                 map[string]json.RawMessage `json:"-"`
+}
+
+func (x *EventBotsChanged) UnmarshalJSON(data []byte) error {
+	if bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		return nil
+	}
+	type plain EventBotsChanged
+	var p plain
+	if err := json.Unmarshal(data, &p); err != nil {
+		return err
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err == nil {
+		for k := range raw {
+			switch k {
+			case "botId", "deletedId", "enabled", "circuitBreakerTripped", "pluginTemplatesCount":
+				delete(raw, k)
+			}
+		}
+		if len(raw) > 0 {
+			p.Extra = raw
+		}
+	}
+	*x = EventBotsChanged(p)
+	return nil
+}
+
+func (x EventBotsChanged) MarshalJSON() ([]byte, error) {
+	type plain EventBotsChanged
+	b, err := json.Marshal(plain(x))
+	if err != nil || len(x.Extra) == 0 {
+		return b, err
+	}
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(b, &m); err != nil {
+		return nil, err
+	}
+	if m == nil {
+		m = make(map[string]json.RawMessage, len(x.Extra))
+	}
+	for k, v := range x.Extra {
+		if _, exists := m[k]; !exists {
+			m[k] = v
+		}
+	}
+	return json.Marshal(m)
+}
+
+type EventBotsDlqChanged struct {
+	Id     string                     `json:"id"`
+	BotId  *string                    `json:"botId,omitempty"`
+	Status *string                    `json:"status,omitempty"`
+	Extra  map[string]json.RawMessage `json:"-"`
+}
+
+func (x *EventBotsDlqChanged) UnmarshalJSON(data []byte) error {
+	if bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		return nil
+	}
+	type plain EventBotsDlqChanged
+	var p plain
+	if err := json.Unmarshal(data, &p); err != nil {
+		return err
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err == nil {
+		for k := range raw {
+			switch k {
+			case "id", "botId", "status":
+				delete(raw, k)
+			}
+		}
+		if len(raw) > 0 {
+			p.Extra = raw
+		}
+	}
+	*x = EventBotsDlqChanged(p)
+	return nil
+}
+
+func (x EventBotsDlqChanged) MarshalJSON() ([]byte, error) {
+	type plain EventBotsDlqChanged
+	b, err := json.Marshal(plain(x))
+	if err != nil || len(x.Extra) == 0 {
+		return b, err
+	}
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(b, &m); err != nil {
+		return nil, err
+	}
+	if m == nil {
+		m = make(map[string]json.RawMessage, len(x.Extra))
+	}
+	for k, v := range x.Extra {
+		if _, exists := m[k]; !exists {
+			m[k] = v
+		}
+	}
+	return json.Marshal(m)
+}
+
+type EventBotsInboxChanged struct {
+	Id           string                     `json:"id"`
+	BotId        *string                    `json:"botId,omitempty"`
+	RunId        *string                    `json:"runId,omitempty"`
+	NodeId       *string                    `json:"nodeId,omitempty"`
+	Status       *string                    `json:"status,omitempty"`
+	TargetAction *string                    `json:"targetAction,omitempty"`
+	Extra        map[string]json.RawMessage `json:"-"`
+}
+
+func (x *EventBotsInboxChanged) UnmarshalJSON(data []byte) error {
+	if bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		return nil
+	}
+	type plain EventBotsInboxChanged
+	var p plain
+	if err := json.Unmarshal(data, &p); err != nil {
+		return err
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err == nil {
+		for k := range raw {
+			switch k {
+			case "id", "botId", "runId", "nodeId", "status", "targetAction":
+				delete(raw, k)
+			}
+		}
+		if len(raw) > 0 {
+			p.Extra = raw
+		}
+	}
+	*x = EventBotsInboxChanged(p)
+	return nil
+}
+
+func (x EventBotsInboxChanged) MarshalJSON() ([]byte, error) {
+	type plain EventBotsInboxChanged
+	b, err := json.Marshal(plain(x))
+	if err != nil || len(x.Extra) == 0 {
+		return b, err
+	}
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(b, &m); err != nil {
+		return nil, err
+	}
+	if m == nil {
+		m = make(map[string]json.RawMessage, len(x.Extra))
+	}
+	for k, v := range x.Extra {
+		if _, exists := m[k]; !exists {
+			m[k] = v
+		}
+	}
+	return json.Marshal(m)
+}
+
+type EventBotsLoopPrevented struct {
+	Kind   string         `json:"kind"`
+	Detail map[string]any `json:"detail,omitempty"`
+}
+
+type EventBotsRunUpdated struct {
+	Id          string   `json:"id"`
+	BotId       string   `json:"botId"`
+	Status      string   `json:"status"`
+	TriggerKind *string  `json:"triggerKind,omitempty"`
+	StartedAt   *float64 `json:"startedAt,omitempty"`
+	FinishedAt  *float64 `json:"finishedAt,omitempty"`
+	Error       *string  `json:"error,omitempty"`
+}
+
 type EventBrowserWindowClosed struct {
 	Id string `json:"id"`
 }
@@ -61417,6 +72651,59 @@ type EventComputerActivity struct {
 	Active []string `json:"active"`
 }
 
+type EventConnectorsChanged struct {
+	Id        *string                    `json:"id,omitempty"`
+	DeletedId *string                    `json:"deletedId,omitempty"`
+	Listening *bool                      `json:"listening,omitempty"`
+	Extra     map[string]json.RawMessage `json:"-"`
+}
+
+func (x *EventConnectorsChanged) UnmarshalJSON(data []byte) error {
+	if bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		return nil
+	}
+	type plain EventConnectorsChanged
+	var p plain
+	if err := json.Unmarshal(data, &p); err != nil {
+		return err
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err == nil {
+		for k := range raw {
+			switch k {
+			case "id", "deletedId", "listening":
+				delete(raw, k)
+			}
+		}
+		if len(raw) > 0 {
+			p.Extra = raw
+		}
+	}
+	*x = EventConnectorsChanged(p)
+	return nil
+}
+
+func (x EventConnectorsChanged) MarshalJSON() ([]byte, error) {
+	type plain EventConnectorsChanged
+	b, err := json.Marshal(plain(x))
+	if err != nil || len(x.Extra) == 0 {
+		return b, err
+	}
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(b, &m); err != nil {
+		return nil, err
+	}
+	if m == nil {
+		m = make(map[string]json.RawMessage, len(x.Extra))
+	}
+	for k, v := range x.Extra {
+		if _, exists := m[k]; !exists {
+			m[k] = v
+		}
+	}
+	return json.Marshal(m)
+}
+
 type EventConversationsChanged struct {
 	Source *string                    `json:"source,omitempty"`
 	Ids    []string                   `json:"ids"`
@@ -61764,6 +73051,69 @@ type EventConversationsRuntimeChanged struct {
 	PendingSwitch   *EventConversationsRuntimeChangedPendingSwitch        `json:"pendingSwitch,omitempty"`
 	LastSwitch      *EventConversationsRuntimeChangedLastSwitch           `json:"lastSwitch,omitempty"`
 	Capabilities    EventConversationsRuntimeChangedCapabilities          `json:"capabilities"`
+}
+
+// EventCustomAgentsChangedItemOutputStyle 枚举：concise | balanced | detailed
+type EventCustomAgentsChangedItemOutputStyle = string
+
+const (
+	EventCustomAgentsChangedItemOutputStyleConcise  EventCustomAgentsChangedItemOutputStyle = "concise"
+	EventCustomAgentsChangedItemOutputStyleBalanced EventCustomAgentsChangedItemOutputStyle = "balanced"
+	EventCustomAgentsChangedItemOutputStyleDetailed EventCustomAgentsChangedItemOutputStyle = "detailed"
+)
+
+type EventCustomAgentsChangedItemModel struct {
+	ProviderId      string  `json:"providerId"`
+	ModelId         string  `json:"modelId"`
+	Temperature     float64 `json:"temperature"`
+	MaxTokens       *int64  `json:"maxTokens,omitempty"`
+	FallbackChainId *string `json:"fallbackChainId,omitempty"`
+}
+
+// EventCustomAgentsChangedItemToolsMemoryPolicy 枚举：shared | isolated | readonly | none
+type EventCustomAgentsChangedItemToolsMemoryPolicy = string
+
+const (
+	EventCustomAgentsChangedItemToolsMemoryPolicyShared   EventCustomAgentsChangedItemToolsMemoryPolicy = "shared"
+	EventCustomAgentsChangedItemToolsMemoryPolicyIsolated EventCustomAgentsChangedItemToolsMemoryPolicy = "isolated"
+	EventCustomAgentsChangedItemToolsMemoryPolicyReadonly EventCustomAgentsChangedItemToolsMemoryPolicy = "readonly"
+	EventCustomAgentsChangedItemToolsMemoryPolicyNone     EventCustomAgentsChangedItemToolsMemoryPolicy = "none"
+)
+
+type EventCustomAgentsChangedItemTools struct {
+	McpServerIds []string                                      `json:"mcpServerIds,omitempty"`
+	SkillIds     []string                                      `json:"skillIds,omitempty"`
+	KbCollection *string                                       `json:"kbCollection,omitempty"`
+	MemoryPolicy EventCustomAgentsChangedItemToolsMemoryPolicy `json:"memoryPolicy"`
+}
+
+type EventCustomAgentsChangedItemAppearance struct {
+	CharacterPackId *string `json:"characterPackId,omitempty"`
+	PresetId        *string `json:"presetId,omitempty"`
+	BadgeColor      *string `json:"badgeColor,omitempty"`
+}
+
+type EventCustomAgentsChangedItemSquadItem struct {
+	AgentId string `json:"agentId"`
+	Role    string `json:"role"`
+}
+
+type EventCustomAgentsChangedItem struct {
+	Id            string                                  `json:"id"`
+	Name          string                                  `json:"name"`
+	Description   *string                                 `json:"description,omitempty"`
+	Avatar        *string                                 `json:"avatar,omitempty"`
+	Source        string                                  `json:"source"`
+	Enabled       bool                                    `json:"enabled"`
+	SystemPrompt  string                                  `json:"systemPrompt"`
+	OutputStyle   EventCustomAgentsChangedItemOutputStyle `json:"outputStyle"`
+	Variables     []string                                `json:"variables,omitempty"`
+	Model         EventCustomAgentsChangedItemModel       `json:"model"`
+	Tools         EventCustomAgentsChangedItemTools       `json:"tools"`
+	Appearance    EventCustomAgentsChangedItemAppearance  `json:"appearance"`
+	Squad         []EventCustomAgentsChangedItemSquadItem `json:"squad,omitempty"`
+	TriggerPrefix *string                                 `json:"triggerPrefix,omitempty"`
+	UpdatedAt     int64                                   `json:"updatedAt"`
 }
 
 type EventDelegateCompleted struct {
@@ -62715,6 +74065,34 @@ func (x EventDesktopSummary) MarshalJSON() ([]byte, error) {
 		}
 	}
 	return json.Marshal(m)
+}
+
+// EventExtAgentsChangedItemProtocol 枚举：acp | stream-json | exec | http-openai | http-sse
+type EventExtAgentsChangedItemProtocol = string
+
+const (
+	EventExtAgentsChangedItemProtocolAcp        EventExtAgentsChangedItemProtocol = "acp"
+	EventExtAgentsChangedItemProtocolStreamJson EventExtAgentsChangedItemProtocol = "stream-json"
+	EventExtAgentsChangedItemProtocolExec       EventExtAgentsChangedItemProtocol = "exec"
+	EventExtAgentsChangedItemProtocolHttpOpenai EventExtAgentsChangedItemProtocol = "http-openai"
+	EventExtAgentsChangedItemProtocolHttpSse    EventExtAgentsChangedItemProtocol = "http-sse"
+)
+
+type EventExtAgentsChangedItem struct {
+	Id            string                            `json:"id"`
+	Name          string                            `json:"name"`
+	Description   *string                           `json:"description,omitempty"`
+	Source        string                            `json:"source"`
+	Enabled       bool                              `json:"enabled"`
+	Protocol      EventExtAgentsChangedItemProtocol `json:"protocol"`
+	Command       *string                           `json:"command,omitempty"`
+	Args          []string                          `json:"args,omitempty"`
+	Endpoint      *string                           `json:"endpoint,omitempty"`
+	Headers       map[string]string                 `json:"headers,omitempty"`
+	Env           map[string]string                 `json:"env,omitempty"`
+	AllowLoopback bool                              `json:"allowLoopback"`
+	TimeoutMs     int64                             `json:"timeoutMs"`
+	UpdatedAt     int64                             `json:"updatedAt"`
 }
 
 // EventFleetChangedAgentsItemKind 枚举：nomi | cli
@@ -64007,6 +75385,64 @@ func (x EventHarnessTabsChanged) MarshalJSON() ([]byte, error) {
 	return json.Marshal(m)
 }
 
+// EventHooksChangedItemEvent 枚举：prompt:beforeBuild | prompt:afterBuild | llm:beforeRequest | llm:afterResponse | tool:beforeCall | tool:afterCall | turn:finished | mascot:moodChanged | schedule:tick | file:changed
+type EventHooksChangedItemEvent = string
+
+const (
+	EventHooksChangedItemEventPromptBeforeBuild EventHooksChangedItemEvent = "prompt:beforeBuild"
+	EventHooksChangedItemEventPromptAfterBuild  EventHooksChangedItemEvent = "prompt:afterBuild"
+	EventHooksChangedItemEventLlmBeforeRequest  EventHooksChangedItemEvent = "llm:beforeRequest"
+	EventHooksChangedItemEventLlmAfterResponse  EventHooksChangedItemEvent = "llm:afterResponse"
+	EventHooksChangedItemEventToolBeforeCall    EventHooksChangedItemEvent = "tool:beforeCall"
+	EventHooksChangedItemEventToolAfterCall     EventHooksChangedItemEvent = "tool:afterCall"
+	EventHooksChangedItemEventTurnFinished      EventHooksChangedItemEvent = "turn:finished"
+	EventHooksChangedItemEventMascotMoodChanged EventHooksChangedItemEvent = "mascot:moodChanged"
+	EventHooksChangedItemEventScheduleTick      EventHooksChangedItemEvent = "schedule:tick"
+	EventHooksChangedItemEventFileChanged       EventHooksChangedItemEvent = "file:changed"
+)
+
+// EventHooksChangedItemRuntime 枚举：declarative | process | http | wasm
+type EventHooksChangedItemRuntime = string
+
+const (
+	EventHooksChangedItemRuntimeDeclarative EventHooksChangedItemRuntime = "declarative"
+	EventHooksChangedItemRuntimeProcess     EventHooksChangedItemRuntime = "process"
+	EventHooksChangedItemRuntimeHttp        EventHooksChangedItemRuntime = "http"
+	EventHooksChangedItemRuntimeWasm        EventHooksChangedItemRuntime = "wasm"
+)
+
+// EventHooksChangedItemAction 枚举：prepend | append | replace | block | log
+type EventHooksChangedItemAction = string
+
+const (
+	EventHooksChangedItemActionPrepend EventHooksChangedItemAction = "prepend"
+	EventHooksChangedItemActionAppend  EventHooksChangedItemAction = "append"
+	EventHooksChangedItemActionReplace EventHooksChangedItemAction = "replace"
+	EventHooksChangedItemActionBlock   EventHooksChangedItemAction = "block"
+	EventHooksChangedItemActionLog     EventHooksChangedItemAction = "log"
+)
+
+type EventHooksChangedItem struct {
+	Id            string                       `json:"id"`
+	Name          string                       `json:"name"`
+	Source        string                       `json:"source"`
+	Enabled       bool                         `json:"enabled"`
+	Event         EventHooksChangedItemEvent   `json:"event"`
+	Runtime       EventHooksChangedItemRuntime `json:"runtime"`
+	Priority      int64                        `json:"priority"`
+	TimeoutMs     int64                        `json:"timeoutMs"`
+	Command       *string                      `json:"command,omitempty"`
+	Args          []string                     `json:"args,omitempty"`
+	Endpoint      *string                      `json:"endpoint,omitempty"`
+	Headers       map[string]string            `json:"headers,omitempty"`
+	AllowLoopback bool                         `json:"allowLoopback"`
+	WasmEntry     *string                      `json:"wasmEntry,omitempty"`
+	Pattern       *string                      `json:"pattern,omitempty"`
+	Action        *EventHooksChangedItemAction `json:"action,omitempty"`
+	Value         *string                      `json:"value,omitempty"`
+	UpdatedAt     int64                        `json:"updatedAt"`
+}
+
 type EventKbDownload struct {
 	Id       string                     `json:"id"`
 	Received float64                    `json:"received"`
@@ -64738,6 +76174,7 @@ type EventMobileCpChanged struct {
 	Listening           bool                                    `json:"listening"`
 	Address             string                                  `json:"address"`
 	LanAddresses        []string                                `json:"lanAddresses"`
+	Hostname            string                                  `json:"hostname"`
 	AdvertisedHost      string                                  `json:"advertisedHost"`
 	Discoverable        bool                                    `json:"discoverable"`
 	PairingHost         string                                  `json:"pairingHost"`
@@ -64767,7 +76204,7 @@ func (x *EventMobileCpChanged) UnmarshalJSON(data []byte) error {
 	if err := json.Unmarshal(data, &raw); err == nil {
 		for k := range raw {
 			switch k {
-			case "enabled", "listening", "address", "lanAddresses", "advertisedHost", "discoverable", "pairingHost", "pairingReachability", "pairingOpen", "pairingSecs", "shortCodeOpen", "shortCodeSecs", "pendingPair", "devices", "relay", "push", "fileTransfer":
+			case "enabled", "listening", "address", "lanAddresses", "hostname", "advertisedHost", "discoverable", "pairingHost", "pairingReachability", "pairingOpen", "pairingSecs", "shortCodeOpen", "shortCodeSecs", "pendingPair", "devices", "relay", "push", "fileTransfer":
 				delete(raw, k)
 			}
 		}
@@ -65027,6 +76464,140 @@ func (x EventPersonaChanged) MarshalJSON() ([]byte, error) {
 		}
 	}
 	return json.Marshal(m)
+}
+
+// EventPluginsChangedItemManifestContributesAgentsItemType 枚举：custom | acp | http
+type EventPluginsChangedItemManifestContributesAgentsItemType = string
+
+const (
+	EventPluginsChangedItemManifestContributesAgentsItemTypeCustom EventPluginsChangedItemManifestContributesAgentsItemType = "custom"
+	EventPluginsChangedItemManifestContributesAgentsItemTypeAcp    EventPluginsChangedItemManifestContributesAgentsItemType = "acp"
+	EventPluginsChangedItemManifestContributesAgentsItemTypeHttp   EventPluginsChangedItemManifestContributesAgentsItemType = "http"
+)
+
+type EventPluginsChangedItemManifestContributesAgentsItem struct {
+	Type  EventPluginsChangedItemManifestContributesAgentsItemType `json:"type"`
+	Entry string                                                   `json:"entry"`
+}
+
+// EventPluginsChangedItemManifestContributesHooksItemRuntime 枚举：declarative | wasm | process | http
+type EventPluginsChangedItemManifestContributesHooksItemRuntime = string
+
+const (
+	EventPluginsChangedItemManifestContributesHooksItemRuntimeDeclarative EventPluginsChangedItemManifestContributesHooksItemRuntime = "declarative"
+	EventPluginsChangedItemManifestContributesHooksItemRuntimeWasm        EventPluginsChangedItemManifestContributesHooksItemRuntime = "wasm"
+	EventPluginsChangedItemManifestContributesHooksItemRuntimeProcess     EventPluginsChangedItemManifestContributesHooksItemRuntime = "process"
+	EventPluginsChangedItemManifestContributesHooksItemRuntimeHttp        EventPluginsChangedItemManifestContributesHooksItemRuntime = "http"
+)
+
+type EventPluginsChangedItemManifestContributesHooksItem struct {
+	Event   string                                                     `json:"event"`
+	Runtime EventPluginsChangedItemManifestContributesHooksItemRuntime `json:"runtime"`
+	Entry   string                                                     `json:"entry"`
+}
+
+type EventPluginsChangedItemManifestContributesUiSlotsItem struct {
+	Slot  string `json:"slot"`
+	Id    string `json:"id"`
+	Title string `json:"title"`
+	Entry string `json:"entry"`
+}
+
+type EventPluginsChangedItemManifestContributesStudiosItem struct {
+	StudioType     string            `json:"studioType"`
+	Id             string            `json:"id"`
+	Title          map[string]string `json:"title"`
+	Icon           *string           `json:"icon,omitempty"`
+	Entry          string            `json:"entry"`
+	FileExtensions []string          `json:"fileExtensions,omitempty"`
+	Capabilities   []string          `json:"capabilities,omitempty"`
+}
+
+type EventPluginsChangedItemManifestContributesCommandsItem struct {
+	Id       string            `json:"id"`
+	Title    map[string]string `json:"title"`
+	Category *string           `json:"category,omitempty"`
+}
+
+type EventPluginsChangedItemManifestContributes struct {
+	Themes      []string                                                 `json:"themes,omitempty"`
+	Styles      []string                                                 `json:"styles,omitempty"`
+	Backgrounds []string                                                 `json:"backgrounds,omitempty"`
+	Layouts     []string                                                 `json:"layouts,omitempty"`
+	Characters  []string                                                 `json:"characters,omitempty"`
+	Agents      []EventPluginsChangedItemManifestContributesAgentsItem   `json:"agents,omitempty"`
+	Skills      []string                                                 `json:"skills,omitempty"`
+	McpServers  []string                                                 `json:"mcpServers,omitempty"`
+	Hooks       []EventPluginsChangedItemManifestContributesHooksItem    `json:"hooks,omitempty"`
+	UiSlots     []EventPluginsChangedItemManifestContributesUiSlotsItem  `json:"uiSlots,omitempty"`
+	Bots        []string                                                 `json:"bots,omitempty"`
+	Connectors  []string                                                 `json:"connectors,omitempty"`
+	Studios     []EventPluginsChangedItemManifestContributesStudiosItem  `json:"studios,omitempty"`
+	Commands    []EventPluginsChangedItemManifestContributesCommandsItem `json:"commands,omitempty"`
+}
+
+type EventPluginsChangedItemManifest struct {
+	SchemaVersion    int64                                       `json:"schemaVersion"`
+	Id               string                                      `json:"id"`
+	Version          string                                      `json:"version"`
+	BridgeApiVersion *string                                     `json:"bridgeApiVersion,omitempty"`
+	Name             map[string]string                           `json:"name"`
+	Description      map[string]string                           `json:"description,omitempty"`
+	Author           *string                                     `json:"author,omitempty"`
+	MinNomiVersion   *string                                     `json:"minNomiVersion,omitempty"`
+	Permissions      []string                                    `json:"permissions,omitempty"`
+	SettingsSchema   map[string]any                              `json:"settingsSchema,omitempty"`
+	Contributes      *EventPluginsChangedItemManifestContributes `json:"contributes,omitempty"`
+}
+
+// EventPluginsChangedItemTier 枚举：safe | sandboxed | native
+type EventPluginsChangedItemTier = string
+
+const (
+	EventPluginsChangedItemTierSafe      EventPluginsChangedItemTier = "safe"
+	EventPluginsChangedItemTierSandboxed EventPluginsChangedItemTier = "sandboxed"
+	EventPluginsChangedItemTierNative    EventPluginsChangedItemTier = "native"
+)
+
+type EventPluginsChangedItemResolvedStylesItem struct {
+	Path string `json:"path"`
+	Code string `json:"code"`
+}
+
+type EventPluginsChangedItemResolvedUISlotsItem struct {
+	Slot  string `json:"slot"`
+	Id    string `json:"id"`
+	Title string `json:"title"`
+	Entry string `json:"entry"`
+	Url   string `json:"url"`
+}
+
+type EventPluginsChangedItemResolvedStudiosItem struct {
+	PluginId       *string           `json:"pluginId,omitempty"`
+	StudioType     string            `json:"studioType"`
+	Id             string            `json:"id"`
+	Title          map[string]string `json:"title"`
+	IconUrl        *string           `json:"iconUrl,omitempty"`
+	Entry          string            `json:"entry"`
+	Url            string            `json:"url"`
+	FileExtensions []string          `json:"fileExtensions,omitempty"`
+	Capabilities   []string          `json:"capabilities,omitempty"`
+}
+
+type EventPluginsChangedItem struct {
+	Id                 string                                       `json:"id"`
+	Manifest           EventPluginsChangedItemManifest              `json:"manifest"`
+	Enabled            bool                                         `json:"enabled"`
+	Tier               EventPluginsChangedItemTier                  `json:"tier"`
+	Settings           map[string]any                               `json:"settings,omitempty"`
+	DevPath            *string                                      `json:"devPath,omitempty"`
+	InstalledAt        int64                                        `json:"installedAt"`
+	GrantedPermissions []string                                     `json:"grantedPermissions,omitempty"`
+	GrantedAt          *int64                                       `json:"grantedAt,omitempty"`
+	Error              *string                                      `json:"error,omitempty"`
+	ResolvedStyles     []EventPluginsChangedItemResolvedStylesItem  `json:"resolvedStyles,omitempty"`
+	ResolvedUISlots    []EventPluginsChangedItemResolvedUISlotsItem `json:"resolvedUISlots,omitempty"`
+	ResolvedStudios    []EventPluginsChangedItemResolvedStudiosItem `json:"resolvedStudios,omitempty"`
 }
 
 // EventProjectChangedItemColor 枚举：blue | purple | green | amber | rose | teal | orange | slate
@@ -65584,6 +77155,52 @@ func (x EventStartupChanged) MarshalJSON() ([]byte, error) {
 		}
 	}
 	return json.Marshal(m)
+}
+
+type EventStudioDocChanged struct {
+	DocId          string   `json:"docId"`
+	StudioType     string   `json:"studioType"`
+	ProjectId      *string  `json:"projectId,omitempty"`
+	SessionId      *string  `json:"sessionId,omitempty"`
+	Revision       int64    `json:"revision"`
+	Reason         string   `json:"reason"`
+	UpdatedItemIds []string `json:"updatedItemIds,omitempty"`
+}
+
+type EventStudioHandoffRequested struct {
+	SourceDocId      string   `json:"sourceDocId"`
+	TargetDocId      string   `json:"targetDocId"`
+	TargetStudioType string   `json:"targetStudioType"`
+	TargetTitle      string   `json:"targetTitle"`
+	ProjectId        *string  `json:"projectId,omitempty"`
+	SessionId        *string  `json:"sessionId,omitempty"`
+	CopiedItemIds    []string `json:"copiedItemIds"`
+}
+
+type EventStudioSummaryChangedByProjectValue struct {
+	DocCount         int64   `json:"docCount"`
+	ItemCount        int64   `json:"itemCount"`
+	ChangedCount     int64   `json:"changedCount"`
+	OpenComments     int64   `json:"openComments"`
+	LatestDocId      *string `json:"latestDocId,omitempty"`
+	LatestStudioType *string `json:"latestStudioType,omitempty"`
+	LatestTitle      *string `json:"latestTitle,omitempty"`
+}
+
+type EventStudioSummaryChangedBySessionValue struct {
+	DocCount         int64   `json:"docCount"`
+	ItemCount        int64   `json:"itemCount"`
+	ChangedCount     int64   `json:"changedCount"`
+	OpenComments     int64   `json:"openComments"`
+	LatestDocId      *string `json:"latestDocId,omitempty"`
+	LatestStudioType *string `json:"latestStudioType,omitempty"`
+	LatestTitle      *string `json:"latestTitle,omitempty"`
+}
+
+type EventStudioSummaryChanged struct {
+	ByProject map[string]EventStudioSummaryChangedByProjectValue `json:"byProject"`
+	BySession map[string]EventStudioSummaryChangedBySessionValue `json:"bySession"`
+	TotalDocs int64                                              `json:"totalDocs"`
 }
 
 // EventSwarmChangedStatus 枚举：proposing | active | paused | merging | done | stopped | error
@@ -67101,6 +78718,196 @@ func (x EventVoiceProgress) MarshalJSON() ([]byte, error) {
 	return json.Marshal(m)
 }
 
+// EventWorkbenchChangedCssSnippetsItemScope 枚举：global | chat | mascot
+type EventWorkbenchChangedCssSnippetsItemScope = string
+
+const (
+	EventWorkbenchChangedCssSnippetsItemScopeGlobal EventWorkbenchChangedCssSnippetsItemScope = "global"
+	EventWorkbenchChangedCssSnippetsItemScopeChat   EventWorkbenchChangedCssSnippetsItemScope = "chat"
+	EventWorkbenchChangedCssSnippetsItemScopeMascot EventWorkbenchChangedCssSnippetsItemScope = "mascot"
+)
+
+type EventWorkbenchChangedCssSnippetsItem struct {
+	Id       string                                    `json:"id"`
+	Name     string                                    `json:"name"`
+	Enabled  bool                                      `json:"enabled"`
+	Code     string                                    `json:"code"`
+	Scope    EventWorkbenchChangedCssSnippetsItemScope `json:"scope"`
+	Priority int64                                     `json:"priority"`
+}
+
+// EventWorkbenchChangedBackgroundLayersItemKind 枚举：image | video | shader | html | gradient
+type EventWorkbenchChangedBackgroundLayersItemKind = string
+
+const (
+	EventWorkbenchChangedBackgroundLayersItemKindImage    EventWorkbenchChangedBackgroundLayersItemKind = "image"
+	EventWorkbenchChangedBackgroundLayersItemKindVideo    EventWorkbenchChangedBackgroundLayersItemKind = "video"
+	EventWorkbenchChangedBackgroundLayersItemKindShader   EventWorkbenchChangedBackgroundLayersItemKind = "shader"
+	EventWorkbenchChangedBackgroundLayersItemKindHtml     EventWorkbenchChangedBackgroundLayersItemKind = "html"
+	EventWorkbenchChangedBackgroundLayersItemKindGradient EventWorkbenchChangedBackgroundLayersItemKind = "gradient"
+)
+
+// EventWorkbenchChangedBackgroundLayersItemShaderPreset 枚举：aurora | cyber-grid | rain | particles | custom |
+type EventWorkbenchChangedBackgroundLayersItemShaderPreset = string
+
+const (
+	EventWorkbenchChangedBackgroundLayersItemShaderPresetAurora    EventWorkbenchChangedBackgroundLayersItemShaderPreset = "aurora"
+	EventWorkbenchChangedBackgroundLayersItemShaderPresetCyberGrid EventWorkbenchChangedBackgroundLayersItemShaderPreset = "cyber-grid"
+	EventWorkbenchChangedBackgroundLayersItemShaderPresetRain      EventWorkbenchChangedBackgroundLayersItemShaderPreset = "rain"
+	EventWorkbenchChangedBackgroundLayersItemShaderPresetParticles EventWorkbenchChangedBackgroundLayersItemShaderPreset = "particles"
+	EventWorkbenchChangedBackgroundLayersItemShaderPresetCustom    EventWorkbenchChangedBackgroundLayersItemShaderPreset = "custom"
+	EventWorkbenchChangedBackgroundLayersItemShaderPresetX         EventWorkbenchChangedBackgroundLayersItemShaderPreset = ""
+)
+
+type EventWorkbenchChangedBackgroundLayersItem struct {
+	Id           string                                                 `json:"id"`
+	Name         string                                                 `json:"name"`
+	Kind         EventWorkbenchChangedBackgroundLayersItemKind          `json:"kind"`
+	Enabled      bool                                                   `json:"enabled"`
+	Src          *string                                                `json:"src,omitempty"`
+	ShaderPreset *EventWorkbenchChangedBackgroundLayersItemShaderPreset `json:"shaderPreset,omitempty"`
+	ShaderCode   *string                                                `json:"shaderCode,omitempty"`
+	HtmlCode     *string                                                `json:"htmlCode,omitempty"`
+	Gradient     *string                                                `json:"gradient,omitempty"`
+	Opacity      float64                                                `json:"opacity"`
+	Blur         float64                                                `json:"blur"`
+	BlendMode    *string                                                `json:"blendMode,omitempty"`
+	Speed        float64                                                `json:"speed"`
+	Interactive  bool                                                   `json:"interactive"`
+	PlaybackRate float64                                                `json:"playbackRate"`
+}
+
+// EventWorkbenchChangedBackgroundScopedItemScope 枚举：project | agent | character
+type EventWorkbenchChangedBackgroundScopedItemScope = string
+
+const (
+	EventWorkbenchChangedBackgroundScopedItemScopeProject   EventWorkbenchChangedBackgroundScopedItemScope = "project"
+	EventWorkbenchChangedBackgroundScopedItemScopeAgent     EventWorkbenchChangedBackgroundScopedItemScope = "agent"
+	EventWorkbenchChangedBackgroundScopedItemScopeCharacter EventWorkbenchChangedBackgroundScopedItemScope = "character"
+)
+
+// EventWorkbenchChangedBackgroundScopedItemLayersItemKind 枚举：image | video | shader | html | gradient
+type EventWorkbenchChangedBackgroundScopedItemLayersItemKind = string
+
+const (
+	EventWorkbenchChangedBackgroundScopedItemLayersItemKindImage    EventWorkbenchChangedBackgroundScopedItemLayersItemKind = "image"
+	EventWorkbenchChangedBackgroundScopedItemLayersItemKindVideo    EventWorkbenchChangedBackgroundScopedItemLayersItemKind = "video"
+	EventWorkbenchChangedBackgroundScopedItemLayersItemKindShader   EventWorkbenchChangedBackgroundScopedItemLayersItemKind = "shader"
+	EventWorkbenchChangedBackgroundScopedItemLayersItemKindHtml     EventWorkbenchChangedBackgroundScopedItemLayersItemKind = "html"
+	EventWorkbenchChangedBackgroundScopedItemLayersItemKindGradient EventWorkbenchChangedBackgroundScopedItemLayersItemKind = "gradient"
+)
+
+// EventWorkbenchChangedBackgroundScopedItemLayersItemShaderPreset 枚举：aurora | cyber-grid | rain | particles | custom |
+type EventWorkbenchChangedBackgroundScopedItemLayersItemShaderPreset = string
+
+const (
+	EventWorkbenchChangedBackgroundScopedItemLayersItemShaderPresetAurora    EventWorkbenchChangedBackgroundScopedItemLayersItemShaderPreset = "aurora"
+	EventWorkbenchChangedBackgroundScopedItemLayersItemShaderPresetCyberGrid EventWorkbenchChangedBackgroundScopedItemLayersItemShaderPreset = "cyber-grid"
+	EventWorkbenchChangedBackgroundScopedItemLayersItemShaderPresetRain      EventWorkbenchChangedBackgroundScopedItemLayersItemShaderPreset = "rain"
+	EventWorkbenchChangedBackgroundScopedItemLayersItemShaderPresetParticles EventWorkbenchChangedBackgroundScopedItemLayersItemShaderPreset = "particles"
+	EventWorkbenchChangedBackgroundScopedItemLayersItemShaderPresetCustom    EventWorkbenchChangedBackgroundScopedItemLayersItemShaderPreset = "custom"
+	EventWorkbenchChangedBackgroundScopedItemLayersItemShaderPresetX         EventWorkbenchChangedBackgroundScopedItemLayersItemShaderPreset = ""
+)
+
+type EventWorkbenchChangedBackgroundScopedItemLayersItem struct {
+	Id           string                                                           `json:"id"`
+	Name         string                                                           `json:"name"`
+	Kind         EventWorkbenchChangedBackgroundScopedItemLayersItemKind          `json:"kind"`
+	Enabled      bool                                                             `json:"enabled"`
+	Src          *string                                                          `json:"src,omitempty"`
+	ShaderPreset *EventWorkbenchChangedBackgroundScopedItemLayersItemShaderPreset `json:"shaderPreset,omitempty"`
+	ShaderCode   *string                                                          `json:"shaderCode,omitempty"`
+	HtmlCode     *string                                                          `json:"htmlCode,omitempty"`
+	Gradient     *string                                                          `json:"gradient,omitempty"`
+	Opacity      float64                                                          `json:"opacity"`
+	Blur         float64                                                          `json:"blur"`
+	BlendMode    *string                                                          `json:"blendMode,omitempty"`
+	Speed        float64                                                          `json:"speed"`
+	Interactive  bool                                                             `json:"interactive"`
+	PlaybackRate float64                                                          `json:"playbackRate"`
+}
+
+type EventWorkbenchChangedBackgroundScopedItem struct {
+	Id       string                                                `json:"id"`
+	Scope    EventWorkbenchChangedBackgroundScopedItemScope        `json:"scope"`
+	TargetId string                                                `json:"targetId"`
+	Layers   []EventWorkbenchChangedBackgroundScopedItemLayersItem `json:"layers"`
+}
+
+type EventWorkbenchChangedBackground struct {
+	Enabled bool                                        `json:"enabled"`
+	Layers  []EventWorkbenchChangedBackgroundLayersItem `json:"layers"`
+	Scoped  []EventWorkbenchChangedBackgroundScopedItem `json:"scoped"`
+}
+
+// EventWorkbenchChangedLayoutPresetsItemMessageStyle 枚举：default | flat | bubble | card | document | terminal
+type EventWorkbenchChangedLayoutPresetsItemMessageStyle = string
+
+const (
+	EventWorkbenchChangedLayoutPresetsItemMessageStyleDefault  EventWorkbenchChangedLayoutPresetsItemMessageStyle = "default"
+	EventWorkbenchChangedLayoutPresetsItemMessageStyleFlat     EventWorkbenchChangedLayoutPresetsItemMessageStyle = "flat"
+	EventWorkbenchChangedLayoutPresetsItemMessageStyleBubble   EventWorkbenchChangedLayoutPresetsItemMessageStyle = "bubble"
+	EventWorkbenchChangedLayoutPresetsItemMessageStyleCard     EventWorkbenchChangedLayoutPresetsItemMessageStyle = "card"
+	EventWorkbenchChangedLayoutPresetsItemMessageStyleDocument EventWorkbenchChangedLayoutPresetsItemMessageStyle = "document"
+	EventWorkbenchChangedLayoutPresetsItemMessageStyleTerminal EventWorkbenchChangedLayoutPresetsItemMessageStyle = "terminal"
+)
+
+// EventWorkbenchChangedLayoutPresetsItemDensity 枚举：compact | comfortable | spacious
+type EventWorkbenchChangedLayoutPresetsItemDensity = string
+
+const (
+	EventWorkbenchChangedLayoutPresetsItemDensityCompact     EventWorkbenchChangedLayoutPresetsItemDensity = "compact"
+	EventWorkbenchChangedLayoutPresetsItemDensityComfortable EventWorkbenchChangedLayoutPresetsItemDensity = "comfortable"
+	EventWorkbenchChangedLayoutPresetsItemDensitySpacious    EventWorkbenchChangedLayoutPresetsItemDensity = "spacious"
+)
+
+// EventWorkbenchChangedLayoutPresetsItemSidebarPosition 枚举：left | right
+type EventWorkbenchChangedLayoutPresetsItemSidebarPosition = string
+
+const (
+	EventWorkbenchChangedLayoutPresetsItemSidebarPositionLeft  EventWorkbenchChangedLayoutPresetsItemSidebarPosition = "left"
+	EventWorkbenchChangedLayoutPresetsItemSidebarPositionRight EventWorkbenchChangedLayoutPresetsItemSidebarPosition = "right"
+)
+
+// EventWorkbenchChangedLayoutPresetsItemComposerPosition 枚举：bottom | floating
+type EventWorkbenchChangedLayoutPresetsItemComposerPosition = string
+
+const (
+	EventWorkbenchChangedLayoutPresetsItemComposerPositionBottom   EventWorkbenchChangedLayoutPresetsItemComposerPosition = "bottom"
+	EventWorkbenchChangedLayoutPresetsItemComposerPositionFloating EventWorkbenchChangedLayoutPresetsItemComposerPosition = "floating"
+)
+
+type EventWorkbenchChangedLayoutPresetsItem struct {
+	Id                string                                                 `json:"id"`
+	Name              string                                                 `json:"name"`
+	MessageStyle      EventWorkbenchChangedLayoutPresetsItemMessageStyle     `json:"messageStyle"`
+	Density           EventWorkbenchChangedLayoutPresetsItemDensity          `json:"density"`
+	GlassBlur         float64                                                `json:"glassBlur"`
+	SurfaceOpacity    float64                                                `json:"surfaceOpacity"`
+	RadiusScale       float64                                                `json:"radiusScale"`
+	FontFamily        *string                                                `json:"fontFamily,omitempty"`
+	MonoFontFamily    *string                                                `json:"monoFontFamily,omitempty"`
+	HideTitlebar      bool                                                   `json:"hideTitlebar"`
+	HideSidebar       bool                                                   `json:"hideSidebar"`
+	HideRail          bool                                                   `json:"hideRail"`
+	HideSideWorkspace bool                                                   `json:"hideSideWorkspace"`
+	SidebarPosition   EventWorkbenchChangedLayoutPresetsItemSidebarPosition  `json:"sidebarPosition"`
+	ComposerPosition  EventWorkbenchChangedLayoutPresetsItemComposerPosition `json:"composerPosition"`
+	MaxContentWidth   int64                                                  `json:"maxContentWidth"`
+}
+
+type EventWorkbenchChangedLayout struct {
+	ActivePresetId string                                   `json:"activePresetId"`
+	Presets        []EventWorkbenchChangedLayoutPresetsItem `json:"presets"`
+}
+
+type EventWorkbenchChanged struct {
+	SafeMode    bool                                   `json:"safeMode"`
+	CssSnippets []EventWorkbenchChangedCssSnippetsItem `json:"cssSnippets"`
+	Background  EventWorkbenchChangedBackground        `json:"background"`
+	Layout      EventWorkbenchChangedLayout            `json:"layout"`
+}
+
 // AgentsScanInputT 是 agents.scan 的入参
 type AgentsScanInputT = any
 type AgentsScanOutputT = AgentsScanOutput
@@ -67280,6 +79087,154 @@ type AppIconGetOutputT = AppIconGetOutput
 // AppIconSetInputT 是 appIcon.set 的入参
 type AppIconSetInputT = AppIconSetInput
 type AppIconSetOutputT = AppIconSetOutput
+
+// BlackboardsCreateInputT 是 blackboards.create 的入参
+type BlackboardsCreateInputT = BlackboardsCreateInput
+type BlackboardsCreateOutputT = BlackboardsCreateOutput
+
+// BlackboardsDeleteInputT 是 blackboards.delete 的入参
+type BlackboardsDeleteInputT = BlackboardsDeleteInput
+type BlackboardsDeleteOutputT = bool
+
+// BlackboardsDeleteEntryInputT 是 blackboards.deleteEntry 的入参
+type BlackboardsDeleteEntryInputT = BlackboardsDeleteEntryInput
+type BlackboardsDeleteEntryOutputT = bool
+
+// BlackboardsGetInputT 是 blackboards.get 的入参
+type BlackboardsGetInputT = BlackboardsGetInput
+type BlackboardsGetOutputT = BlackboardsGetOutput
+
+// BlackboardsListInputT 是 blackboards.list 的入参
+type BlackboardsListInputT = any
+type BlackboardsListOutputT = []BlackboardsListOutputItem
+
+// BlackboardsListEntriesInputT 是 blackboards.listEntries 的入参
+type BlackboardsListEntriesInputT = BlackboardsListEntriesInput
+type BlackboardsListEntriesOutputT = []BlackboardsListEntriesOutputItem
+
+// BlackboardsListLeasesInputT 是 blackboards.listLeases 的入参
+type BlackboardsListLeasesInputT = BlackboardsListLeasesInput
+type BlackboardsListLeasesOutputT = []BlackboardsListLeasesOutputItem
+
+// BlackboardsListRevisionsInputT 是 blackboards.listRevisions 的入参
+type BlackboardsListRevisionsInputT = BlackboardsListRevisionsInput
+type BlackboardsListRevisionsOutputT = []BlackboardsListRevisionsOutputItem
+
+// BlackboardsPutEntryInputT 是 blackboards.putEntry 的入参
+type BlackboardsPutEntryInputT = BlackboardsPutEntryInput
+type BlackboardsPutEntryOutputT = BlackboardsPutEntryOutput
+
+// BlackboardsReleaseLeaseInputT 是 blackboards.releaseLease 的入参
+type BlackboardsReleaseLeaseInputT = BlackboardsReleaseLeaseInput
+type BlackboardsReleaseLeaseOutputT = bool
+
+// BlackboardsUpdateInputT 是 blackboards.update 的入参
+type BlackboardsUpdateInputT = BlackboardsUpdateInput
+type BlackboardsUpdateOutputT = BlackboardsUpdateOutput
+
+// BotsCancelRunInputT 是 bots.cancelRun 的入参
+type BotsCancelRunInputT = BotsCancelRunInput
+type BotsCancelRunOutputT = BotsCancelRunOutput
+
+// BotsChatInputT 是 bots.chat 的入参
+type BotsChatInputT = BotsChatInput
+type BotsChatOutputT = BotsChatOutput
+
+// BotsCreateInputT 是 bots.create 的入参
+type BotsCreateInputT = BotsCreateInput
+type BotsCreateOutputT = BotsCreateOutput
+
+// BotsDeleteInputT 是 bots.delete 的入参
+type BotsDeleteInputT = BotsDeleteInput
+type BotsDeleteOutputT = bool
+
+// BotsDeleteLedgerInputT 是 bots.deleteLedger 的入参
+type BotsDeleteLedgerInputT = BotsDeleteLedgerInput
+type BotsDeleteLedgerOutputT = bool
+
+// BotsDialogueInputT 是 bots.dialogue 的入参
+type BotsDialogueInputT = BotsDialogueInput
+type BotsDialogueOutputT = []BotsDialogueOutputItem
+
+// BotsDismissDlqInputT 是 bots.dismissDlq 的入参
+type BotsDismissDlqInputT = BotsDismissDlqInput
+type BotsDismissDlqOutputT = bool
+
+// BotsExampleInputT 是 bots.example 的入参
+type BotsExampleInputT = BotsExampleInput
+type BotsExampleOutputT = BotsExampleOutput
+
+// BotsGenerateFromPromptInputT 是 bots.generateFromPrompt 的入参
+type BotsGenerateFromPromptInputT = BotsGenerateFromPromptInput
+type BotsGenerateFromPromptOutputT = BotsGenerateFromPromptOutput
+
+// BotsGetInputT 是 bots.get 的入参
+type BotsGetInputT = BotsGetInput
+type BotsGetOutputT = BotsGetOutput
+
+// BotsGetRunDetailInputT 是 bots.getRunDetail 的入参
+type BotsGetRunDetailInputT = BotsGetRunDetailInput
+type BotsGetRunDetailOutputT = BotsGetRunDetailOutput
+
+// BotsInstantiateTemplateInputT 是 bots.instantiateTemplate 的入参
+type BotsInstantiateTemplateInputT = BotsInstantiateTemplateInput
+type BotsInstantiateTemplateOutputT = []BotsInstantiateTemplateOutputItem
+
+// BotsListInputT 是 bots.list 的入参
+type BotsListInputT = any
+type BotsListOutputT = []BotsListOutputItem
+
+// BotsListDlqInputT 是 bots.listDlq 的入参
+type BotsListDlqInputT = BotsListDlqInput
+type BotsListDlqOutputT = []BotsListDlqOutputItem
+
+// BotsListInboxInputT 是 bots.listInbox 的入参
+type BotsListInboxInputT = BotsListInboxInput
+type BotsListInboxOutputT = []BotsListInboxOutputItem
+
+// BotsListLedgerInputT 是 bots.listLedger 的入参
+type BotsListLedgerInputT = BotsListLedgerInput
+type BotsListLedgerOutputT = []BotsListLedgerOutputItem
+
+// BotsListRunsInputT 是 bots.listRuns 的入参
+type BotsListRunsInputT = BotsListRunsInput
+type BotsListRunsOutputT = []BotsListRunsOutputItem
+
+// BotsListTemplatesInputT 是 bots.listTemplates 的入参
+type BotsListTemplatesInputT = any
+type BotsListTemplatesOutputT = []BotsListTemplatesOutputItem
+
+// BotsReplayDlqInputT 是 bots.replayDlq 的入参
+type BotsReplayDlqInputT = BotsReplayDlqInput
+type BotsReplayDlqOutputT = *BotsReplayDlqOutput
+
+// BotsReplayFromStepInputT 是 bots.replayFromStep 的入参
+type BotsReplayFromStepInputT = BotsReplayFromStepInput
+type BotsReplayFromStepOutputT = BotsReplayFromStepOutput
+
+// BotsResolveInboxInputT 是 bots.resolveInbox 的入参
+type BotsResolveInboxInputT = BotsResolveInboxInput
+type BotsResolveInboxOutputT = BotsResolveInboxOutput
+
+// BotsSetEnabledInputT 是 bots.setEnabled 的入参
+type BotsSetEnabledInputT = BotsSetEnabledInput
+type BotsSetEnabledOutputT = bool
+
+// BotsTriggerManualInputT 是 bots.triggerManual 的入参
+type BotsTriggerManualInputT = BotsTriggerManualInput
+type BotsTriggerManualOutputT = *BotsTriggerManualOutput
+
+// BotsUpdateInputT 是 bots.update 的入参
+type BotsUpdateInputT = BotsUpdateInput
+type BotsUpdateOutputT = BotsUpdateOutput
+
+// BotsUpsertLedgerInputT 是 bots.upsertLedger 的入参
+type BotsUpsertLedgerInputT = BotsUpsertLedgerInput
+type BotsUpsertLedgerOutputT = BotsUpsertLedgerOutput
+
+// BotsValidateDagInputT 是 bots.validateDag 的入参
+type BotsValidateDagInputT = BotsValidateDagInput
+type BotsValidateDagOutputT = BotsValidateDagOutput
 
 // BrowserWindowCloseInputT 是 browserWindow.close 的入参
 type BrowserWindowCloseInputT = BrowserWindowCloseInput
@@ -67541,6 +79496,10 @@ type ConnectionsCheckOutputT = ConnectionsCheckOutput
 type ConnectionsDetectInputT = ConnectionsDetectInput
 type ConnectionsDetectOutputT = ConnectionsDetectOutput
 
+// ConnectionsGithubReposInputT 是 connections.githubRepos 的入参
+type ConnectionsGithubReposInputT = ConnectionsGithubReposInput
+type ConnectionsGithubReposOutputT = ConnectionsGithubReposOutput
+
 // ConnectionsListInputT 是 connections.list 的入参
 type ConnectionsListInputT = any
 type ConnectionsListOutputT = []ConnectionsListOutputItem
@@ -67552,6 +79511,38 @@ type ConnectionsRebindOutputT = ConnectionsRebindOutput
 // ConnectionsRemoveInputT 是 connections.remove 的入参
 type ConnectionsRemoveInputT = ConnectionsRemoveInput
 type ConnectionsRemoveOutputT = bool
+
+// ConnectorsCreateInputT 是 connectors.create 的入参
+type ConnectorsCreateInputT = ConnectorsCreateInput
+type ConnectorsCreateOutputT = ConnectorsCreateOutput
+
+// ConnectorsDeleteInputT 是 connectors.delete 的入参
+type ConnectorsDeleteInputT = ConnectorsDeleteInput
+type ConnectorsDeleteOutputT = bool
+
+// ConnectorsListInputT 是 connectors.list 的入参
+type ConnectorsListInputT = any
+type ConnectorsListOutputT = []ConnectorsListOutputItem
+
+// ConnectorsRotateWebhookSecretInputT 是 connectors.rotateWebhookSecret 的入参
+type ConnectorsRotateWebhookSecretInputT = ConnectorsRotateWebhookSecretInput
+type ConnectorsRotateWebhookSecretOutputT = ConnectorsRotateWebhookSecretOutput
+
+// ConnectorsSetTunnelBaseUrlInputT 是 connectors.setTunnelBaseUrl 的入参
+type ConnectorsSetTunnelBaseUrlInputT = ConnectorsSetTunnelBaseUrlInput
+type ConnectorsSetTunnelBaseUrlOutputT = ConnectorsSetTunnelBaseUrlOutput
+
+// ConnectorsTestInputT 是 connectors.test 的入参
+type ConnectorsTestInputT = ConnectorsTestInput
+type ConnectorsTestOutputT = ConnectorsTestOutput
+
+// ConnectorsUpdateInputT 是 connectors.update 的入参
+type ConnectorsUpdateInputT = ConnectorsUpdateInput
+type ConnectorsUpdateOutputT = ConnectorsUpdateOutput
+
+// ConnectorsWebhookStatusInputT 是 connectors.webhookStatus 的入参
+type ConnectorsWebhookStatusInputT = any
+type ConnectorsWebhookStatusOutputT = ConnectorsWebhookStatusOutput
 
 // ConversationsAppendInputT 是 conversations.append 的入参
 type ConversationsAppendInputT = ConversationsAppendInput
@@ -67700,6 +79691,26 @@ type ConversationsStateOutputT = ConversationsStateOutput
 // ConversationsUpsertMessageInputT 是 conversations.upsertMessage 的入参
 type ConversationsUpsertMessageInputT = ConversationsUpsertMessageInput
 type ConversationsUpsertMessageOutputT = any
+
+// CustomAgentsDeleteInputT 是 customAgents.delete 的入参
+type CustomAgentsDeleteInputT = CustomAgentsDeleteInput
+type CustomAgentsDeleteOutputT = any
+
+// CustomAgentsListInputT 是 customAgents.list 的入参
+type CustomAgentsListInputT = any
+type CustomAgentsListOutputT = []CustomAgentsListOutputItem
+
+// CustomAgentsRenderPromptInputT 是 customAgents.renderPrompt 的入参
+type CustomAgentsRenderPromptInputT = CustomAgentsRenderPromptInput
+type CustomAgentsRenderPromptOutputT = CustomAgentsRenderPromptOutput
+
+// CustomAgentsSaveInputT 是 customAgents.save 的入参
+type CustomAgentsSaveInputT = CustomAgentsSaveInput
+type CustomAgentsSaveOutputT = CustomAgentsSaveOutput
+
+// CustomAgentsTemplatesInputT 是 customAgents.templates 的入参
+type CustomAgentsTemplatesInputT = any
+type CustomAgentsTemplatesOutputT = []CustomAgentsTemplatesOutputItem
 
 // DelegateClearPinInputT 是 delegate.clearPin 的入参
 type DelegateClearPinInputT = DelegateClearPinInput
@@ -67956,6 +79967,22 @@ type ExtSkillsContextOutputT = string
 // ExtSkillsListInputT 是 ext.skillsList 的入参
 type ExtSkillsListInputT = any
 type ExtSkillsListOutputT = []ExtSkillsListOutputItem
+
+// ExtAgentsDeleteInputT 是 extAgents.delete 的入参
+type ExtAgentsDeleteInputT = ExtAgentsDeleteInput
+type ExtAgentsDeleteOutputT = any
+
+// ExtAgentsListInputT 是 extAgents.list 的入参
+type ExtAgentsListInputT = any
+type ExtAgentsListOutputT = []ExtAgentsListOutputItem
+
+// ExtAgentsProbeInputT 是 extAgents.probe 的入参
+type ExtAgentsProbeInputT = ExtAgentsProbeInput
+type ExtAgentsProbeOutputT = ExtAgentsProbeOutput
+
+// ExtAgentsSaveInputT 是 extAgents.save 的入参
+type ExtAgentsSaveInputT = ExtAgentsSaveInput
+type ExtAgentsSaveOutputT = ExtAgentsSaveOutput
 
 // FleetArchiveInputT 是 fleet.archive 的入参
 type FleetArchiveInputT = FleetArchiveInput
@@ -68417,6 +80444,26 @@ type HistoryListOutputT = HistoryListOutput
 type HistoryOpenInputT = HistoryOpenInput
 type HistoryOpenOutputT = HistoryOpenOutput
 
+// HooksDeleteInputT 是 hooks.delete 的入参
+type HooksDeleteInputT = HooksDeleteInput
+type HooksDeleteOutputT = any
+
+// HooksDispatchInputT 是 hooks.dispatch 的入参
+type HooksDispatchInputT = HooksDispatchInput
+type HooksDispatchOutputT = HooksDispatchOutput
+
+// HooksEventsInputT 是 hooks.events 的入参
+type HooksEventsInputT = any
+type HooksEventsOutputT = []HooksEventsOutputItem
+
+// HooksListInputT 是 hooks.list 的入参
+type HooksListInputT = any
+type HooksListOutputT = []HooksListOutputItem
+
+// HooksSaveInputT 是 hooks.save 的入参
+type HooksSaveInputT = HooksSaveInput
+type HooksSaveOutputT = HooksSaveOutput
+
 // HubExportInputT 是 hub.export 的入参
 type HubExportInputT = HubExportInput
 type HubExportOutputT = *HubExportOutput
@@ -68809,6 +80856,82 @@ type PersonaGetOutputT = PersonaGetOutput
 type PersonaSystemPromptInputT = any
 type PersonaSystemPromptOutputT = string
 
+// PluginsBridgeCallInputT 是 plugins.bridgeCall 的入参
+type PluginsBridgeCallInputT = PluginsBridgeCallInput
+type PluginsBridgeCallOutputT = PluginsBridgeCallOutput
+
+// PluginsDeleteMarketplaceSourceInputT 是 plugins.deleteMarketplaceSource 的入参
+type PluginsDeleteMarketplaceSourceInputT = PluginsDeleteMarketplaceSourceInput
+type PluginsDeleteMarketplaceSourceOutputT = any
+
+// PluginsExportBundleInputT 是 plugins.exportBundle 的入参
+type PluginsExportBundleInputT = PluginsExportBundleInput
+type PluginsExportBundleOutputT = *string
+
+// PluginsGrantInputT 是 plugins.grant 的入参
+type PluginsGrantInputT = PluginsGrantInput
+type PluginsGrantOutputT = PluginsGrantOutput
+
+// PluginsInstallDataInputT 是 plugins.installData 的入参
+type PluginsInstallDataInputT = PluginsInstallDataInput
+type PluginsInstallDataOutputT = PluginsInstallDataOutput
+
+// PluginsInstallFileInputT 是 plugins.installFile 的入参
+type PluginsInstallFileInputT = any
+type PluginsInstallFileOutputT = *PluginsInstallFileOutput
+
+// PluginsInstallFromMarketplaceInputT 是 plugins.installFromMarketplace 的入参
+type PluginsInstallFromMarketplaceInputT = PluginsInstallFromMarketplaceInput
+type PluginsInstallFromMarketplaceOutputT = PluginsInstallFromMarketplaceOutput
+
+// PluginsListInputT 是 plugins.list 的入参
+type PluginsListInputT = any
+type PluginsListOutputT = []PluginsListOutputItem
+
+// PluginsMarketplaceCatalogInputT 是 plugins.marketplaceCatalog 的入参
+type PluginsMarketplaceCatalogInputT = any
+type PluginsMarketplaceCatalogOutputT = PluginsMarketplaceCatalogOutput
+
+// PluginsMarketplaceSourcesInputT 是 plugins.marketplaceSources 的入参
+type PluginsMarketplaceSourcesInputT = any
+type PluginsMarketplaceSourcesOutputT = []PluginsMarketplaceSourcesOutputItem
+
+// PluginsMountCloseInputT 是 plugins.mountClose 的入参
+type PluginsMountCloseInputT = PluginsMountCloseInput
+type PluginsMountCloseOutputT = any
+
+// PluginsMountDevInputT 是 plugins.mountDev 的入参
+type PluginsMountDevInputT = map[string]any
+type PluginsMountDevOutputT = *PluginsMountDevOutput
+
+// PluginsMountOpenInputT 是 plugins.mountOpen 的入参
+type PluginsMountOpenInputT = PluginsMountOpenInput
+type PluginsMountOpenOutputT = any
+
+// PluginsReloadInputT 是 plugins.reload 的入参
+type PluginsReloadInputT = PluginsReloadInput
+type PluginsReloadOutputT = PluginsReloadOutput
+
+// PluginsSaveLoopbackMarketplaceSourceInputT 是 plugins.saveLoopbackMarketplaceSource 的入参
+type PluginsSaveLoopbackMarketplaceSourceInputT = PluginsSaveLoopbackMarketplaceSourceInput
+type PluginsSaveLoopbackMarketplaceSourceOutputT = PluginsSaveLoopbackMarketplaceSourceOutput
+
+// PluginsSaveMarketplaceSourceInputT 是 plugins.saveMarketplaceSource 的入参
+type PluginsSaveMarketplaceSourceInputT = PluginsSaveMarketplaceSourceInput
+type PluginsSaveMarketplaceSourceOutputT = PluginsSaveMarketplaceSourceOutput
+
+// PluginsSetEnabledInputT 是 plugins.setEnabled 的入参
+type PluginsSetEnabledInputT = PluginsSetEnabledInput
+type PluginsSetEnabledOutputT = PluginsSetEnabledOutput
+
+// PluginsSetSettingsInputT 是 plugins.setSettings 的入参
+type PluginsSetSettingsInputT = PluginsSetSettingsInput
+type PluginsSetSettingsOutputT = PluginsSetSettingsOutput
+
+// PluginsUninstallInputT 是 plugins.uninstall 的入参
+type PluginsUninstallInputT = PluginsUninstallInput
+type PluginsUninstallOutputT = any
+
 // ProjectCreateInputT 是 project.create 的入参
 type ProjectCreateInputT = ProjectCreateInput
 type ProjectCreateOutputT = ProjectCreateOutput
@@ -68996,6 +81119,86 @@ type StartupGetOutputT = StartupGetOutput
 // StartupSetInputT 是 startup.set 的入参
 type StartupSetInputT = StartupSetInput
 type StartupSetOutputT = StartupSetOutput
+
+// StudioAcceptRevisionInputT 是 studio.acceptRevision 的入参
+type StudioAcceptRevisionInputT = StudioAcceptRevisionInput
+type StudioAcceptRevisionOutputT = StudioAcceptRevisionOutput
+
+// StudioAddCommentInputT 是 studio.addComment 的入参
+type StudioAddCommentInputT = StudioAddCommentInput
+type StudioAddCommentOutputT = StudioAddCommentOutput
+
+// StudioArrangeLayoutInputT 是 studio.arrangeLayout 的入参
+type StudioArrangeLayoutInputT = StudioArrangeLayoutInput
+type StudioArrangeLayoutOutputT = StudioArrangeLayoutOutput
+
+// StudioCreateDocInputT 是 studio.createDoc 的入参
+type StudioCreateDocInputT = StudioCreateDocInput
+type StudioCreateDocOutputT = StudioCreateDocOutput
+
+// StudioDeleteDocInputT 是 studio.deleteDoc 的入参
+type StudioDeleteDocInputT = StudioDeleteDocInput
+type StudioDeleteDocOutputT = any
+
+// StudioGetDocInputT 是 studio.getDoc 的入参
+type StudioGetDocInputT = StudioGetDocInput
+type StudioGetDocOutputT = StudioGetDocOutput
+
+// StudioGetItemsInputT 是 studio.getItems 的入参
+type StudioGetItemsInputT = StudioGetItemsInput
+type StudioGetItemsOutputT = []StudioGetItemsOutputItem
+
+// StudioGetOutlineInputT 是 studio.getOutline 的入参
+type StudioGetOutlineInputT = StudioGetOutlineInput
+type StudioGetOutlineOutputT = StudioGetOutlineOutput
+
+// StudioGetRevisionDiffInputT 是 studio.getRevisionDiff 的入参
+type StudioGetRevisionDiffInputT = StudioGetRevisionDiffInput
+type StudioGetRevisionDiffOutputT = StudioGetRevisionDiffOutput
+
+// StudioHandoffInputT 是 studio.handoff 的入参
+type StudioHandoffInputT = StudioHandoffInput
+type StudioHandoffOutputT = StudioHandoffOutput
+
+// StudioListDocsInputT 是 studio.listDocs 的入参
+type StudioListDocsInputT = StudioListDocsInput
+type StudioListDocsOutputT = []StudioListDocsOutputItem
+
+// StudioListRevisionsInputT 是 studio.listRevisions 的入参
+type StudioListRevisionsInputT = StudioListRevisionsInput
+type StudioListRevisionsOutputT = []StudioListRevisionsOutputItem
+
+// StudioPatchItemsInputT 是 studio.patchItems 的入参
+type StudioPatchItemsInputT = StudioPatchItemsInput
+type StudioPatchItemsOutputT = StudioPatchItemsOutput
+
+// StudioReplyCommentInputT 是 studio.replyComment 的入参
+type StudioReplyCommentInputT = StudioReplyCommentInput
+type StudioReplyCommentOutputT = StudioReplyCommentOutput
+
+// StudioResolveCommentInputT 是 studio.resolveComment 的入参
+type StudioResolveCommentInputT = StudioResolveCommentInput
+type StudioResolveCommentOutputT = StudioResolveCommentOutput
+
+// StudioRestoreRevisionInputT 是 studio.restoreRevision 的入参
+type StudioRestoreRevisionInputT = StudioRestoreRevisionInput
+type StudioRestoreRevisionOutputT = StudioRestoreRevisionOutput
+
+// StudioSummaryInputT 是 studio.summary 的入参
+type StudioSummaryInputT = any
+type StudioSummaryOutputT = StudioSummaryOutput
+
+// StudioUpdatePagesInputT 是 studio.updatePages 的入参
+type StudioUpdatePagesInputT = StudioUpdatePagesInput
+type StudioUpdatePagesOutputT = StudioUpdatePagesOutput
+
+// StudioUpsertEdgesInputT 是 studio.upsertEdges 的入参
+type StudioUpsertEdgesInputT = StudioUpsertEdgesInput
+type StudioUpsertEdgesOutputT = StudioUpsertEdgesOutput
+
+// StudioUpsertItemsInputT 是 studio.upsertItems 的入参
+type StudioUpsertItemsInputT = StudioUpsertItemsInput
+type StudioUpsertItemsOutputT = StudioUpsertItemsOutput
 
 // SwarmAckNotificationInputT 是 swarm.ackNotification 的入参
 type SwarmAckNotificationInputT = SwarmAckNotificationInput
@@ -69473,6 +81676,46 @@ type WindowSetAlwaysOnTopOutputT = any
 type WindowSetPositionInputT = WindowSetPositionInput
 type WindowSetPositionOutputT = any
 
+// WorkbenchDeleteCssSnippetInputT 是 workbench.deleteCssSnippet 的入参
+type WorkbenchDeleteCssSnippetInputT = WorkbenchDeleteCssSnippetInput
+type WorkbenchDeleteCssSnippetOutputT = WorkbenchDeleteCssSnippetOutput
+
+// WorkbenchDeleteLayoutPresetInputT 是 workbench.deleteLayoutPreset 的入参
+type WorkbenchDeleteLayoutPresetInputT = WorkbenchDeleteLayoutPresetInput
+type WorkbenchDeleteLayoutPresetOutputT = WorkbenchDeleteLayoutPresetOutput
+
+// WorkbenchGetInputT 是 workbench.get 的入参
+type WorkbenchGetInputT = any
+type WorkbenchGetOutputT = WorkbenchGetOutput
+
+// WorkbenchPickMediaInputT 是 workbench.pickMedia 的入参
+type WorkbenchPickMediaInputT = WorkbenchPickMediaInput
+type WorkbenchPickMediaOutputT = *WorkbenchPickMediaOutput
+
+// WorkbenchResetInputT 是 workbench.reset 的入参
+type WorkbenchResetInputT = any
+type WorkbenchResetOutputT = WorkbenchResetOutput
+
+// WorkbenchSaveCssSnippetInputT 是 workbench.saveCssSnippet 的入参
+type WorkbenchSaveCssSnippetInputT = WorkbenchSaveCssSnippetInput
+type WorkbenchSaveCssSnippetOutputT = WorkbenchSaveCssSnippetOutput
+
+// WorkbenchSaveLayoutPresetInputT 是 workbench.saveLayoutPreset 的入参
+type WorkbenchSaveLayoutPresetInputT = WorkbenchSaveLayoutPresetInput
+type WorkbenchSaveLayoutPresetOutputT = WorkbenchSaveLayoutPresetOutput
+
+// WorkbenchSetBackgroundInputT 是 workbench.setBackground 的入参
+type WorkbenchSetBackgroundInputT = WorkbenchSetBackgroundInput
+type WorkbenchSetBackgroundOutputT = WorkbenchSetBackgroundOutput
+
+// WorkbenchSetLayoutInputT 是 workbench.setLayout 的入参
+type WorkbenchSetLayoutInputT = WorkbenchSetLayoutInput
+type WorkbenchSetLayoutOutputT = WorkbenchSetLayoutOutput
+
+// WorkbenchSetSafeModeInputT 是 workbench.setSafeMode 的入参
+type WorkbenchSetSafeModeInputT = WorkbenchSetSafeModeInput
+type WorkbenchSetSafeModeOutputT = WorkbenchSetSafeModeOutput
+
 // WorkspaceCheckpointRestoreInputT 是 workspace.checkpointRestore 的入参
 type WorkspaceCheckpointRestoreInputT = WorkspaceCheckpointRestoreInput
 type WorkspaceCheckpointRestoreOutputT = WorkspaceCheckpointRestoreOutput
@@ -69496,6 +81739,12 @@ type EventAiTtsEndT = EventAiTtsEnd
 type EventAiUserProfileChangedT = EventAiUserProfileChanged
 type EventAiUserQuestionT = EventAiUserQuestion
 type EventAvatarEventT = json.RawMessage
+type EventBlackboardsChangedT = EventBlackboardsChanged
+type EventBotsChangedT = EventBotsChanged
+type EventBotsDlqChangedT = EventBotsDlqChanged
+type EventBotsInboxChangedT = EventBotsInboxChanged
+type EventBotsLoopPreventedT = EventBotsLoopPrevented
+type EventBotsRunUpdatedT = EventBotsRunUpdated
 type EventBrowserWindowClosedT = EventBrowserWindowClosed
 type EventBrowserWindowLoadedT = EventBrowserWindowLoaded
 type EventCharacterAssetsChangedT = EventCharacterAssetsChanged
@@ -69513,8 +81762,10 @@ type EventCliUpdateEventT = EventCliUpdateEvent
 type EventComputerActivityT = EventComputerActivity
 type EventComputerChangedT = map[string]any
 type EventConnectionsChangedT = any
+type EventConnectorsChangedT = EventConnectorsChanged
 type EventConversationsChangedT = EventConversationsChanged
 type EventConversationsRuntimeChangedT = EventConversationsRuntimeChanged
+type EventCustomAgentsChangedT = []EventCustomAgentsChangedItem
 type EventDelegateCompletedT = EventDelegateCompleted
 type EventDesktopBubbleT = EventDesktopBubble
 type EventDesktopChangedT = EventDesktopChanged
@@ -69524,6 +81775,7 @@ type EventDesktopP2ChangedT = EventDesktopP2Changed
 type EventDesktopReminderT = EventDesktopReminder
 type EventDesktopSummaryT = EventDesktopSummary
 type EventExtChangedT = any
+type EventExtAgentsChangedT = []EventExtAgentsChangedItem
 type EventFleetChangedT = EventFleetChanged
 type EventGatewayChangedT = any
 type EventGatewayRetryingT = EventGatewayRetrying
@@ -69531,6 +81783,7 @@ type EventHarnessChangedT = EventHarnessChanged
 type EventHarnessEventsT = []EventHarnessEventsItem
 type EventHarnessTabMessageT = EventHarnessTabMessage
 type EventHarnessTabsChangedT = EventHarnessTabsChanged
+type EventHooksChangedT = []EventHooksChangedItem
 type EventKbChangedT = any
 type EventKbDownloadT = EventKbDownload
 type EventKbProgressT = EventKbProgress
@@ -69554,6 +81807,7 @@ type EventNavVoiceSettingsRequestedT = map[string]any
 type EventOnboardingProfileChangedT = EventOnboardingProfileChanged
 type EventOnboardingShowT = EventOnboardingShow
 type EventPersonaChangedT = EventPersonaChanged
+type EventPluginsChangedT = []EventPluginsChangedItem
 type EventProjectChangedT = []EventProjectChangedItem
 type EventProviderLinkChangedT = []EventProviderLinkChangedItem
 type EventProvidersChangedT = EventProvidersChanged
@@ -69565,6 +81819,9 @@ type EventSchedResultT = EventSchedResult
 type EventSideTerminalDataT = EventSideTerminalData
 type EventSideTerminalExitT = EventSideTerminalExit
 type EventStartupChangedT = EventStartupChanged
+type EventStudioDocChangedT = EventStudioDocChanged
+type EventStudioHandoffRequestedT = EventStudioHandoffRequested
+type EventStudioSummaryChangedT = EventStudioSummaryChanged
 type EventSwarmChangedT = EventSwarmChanged
 type EventSwarmJoinablesChangedT = []EventSwarmJoinablesChangedItem
 type EventSwarmNotifyT = EventSwarmNotify
@@ -69582,3 +81839,4 @@ type EventVoiceMascotSettingsChangedT = EventVoiceMascotSettingsChanged
 type EventVoiceProgressT = EventVoiceProgress
 type EventWindowMouseEnterT = any
 type EventWindowMouseLeaveT = any
+type EventWorkbenchChangedT = EventWorkbenchChanged

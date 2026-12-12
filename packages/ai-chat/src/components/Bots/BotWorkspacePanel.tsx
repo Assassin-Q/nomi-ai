@@ -1,0 +1,457 @@
+import { brand } from '@nomi-ai/types';
+import { Button, EmptyState, Icon, Input, Select, t } from '@nomi-ai/ui';
+import { IconPlus, IconRobot, IconTrash } from '@tabler/icons-react';
+import React, { useState } from 'react';
+
+import { confirmDialog } from '../ConfirmDialog';
+
+import { BotChatPanel } from './BotChatPanel';
+import { findUnboundExternalTriggers } from './botDefaults';
+import { BotHeaderBar, type BotTab } from './BotHeaderBar';
+import { BotRunsPanel } from './BotRunsPanel';
+import styles from './Bots.module.css';
+import { BotSettingsDrawer } from './BotSettingsDrawer';
+import { BotWorkflowDialog } from './BotWorkflowDialog';
+import { DagEditor } from './DagEditor/DagEditor';
+import type { BotRunDetail, BotSpec, PlaybookDAG, ValidationIssue } from './DagEditor/types';
+import { DlqPanel } from './DlqPanel';
+import { LedgerPanel } from './LedgerPanel';
+import type { BotsDataController } from './useBotsData';
+
+interface BotWorkspacePanelProps {
+  draftBot: BotSpec | null;
+  activeBot: BotSpec | null;
+  effectiveBotId: string;
+  displayedEnabled: boolean;
+  dirty: boolean;
+  botTab: BotTab;
+  settingsOpen: boolean;
+  busy: boolean;
+  data: BotsDataController;
+  botDlq: BotsDataController['dlq'];
+  issues: ValidationIssue[];
+  scopedRunDetail: BotRunDetail | null;
+  onBackToHub: () => void;
+  onSelectTab: (tab: BotTab) => void;
+  onSetSettingsOpen: (open: boolean) => void;
+  onUpdateDraft: (updater: (prev: BotSpec) => BotSpec) => void;
+  onToggleEnabled: (enabled: boolean) => void;
+  onScheduleValidate: (dag: PlaybookDAG, snapshot: BotSpec) => void;
+  onCreateBlankBot: () => void;
+  onOpenTemplates: () => void;
+  onDeleteBot: (id: string) => Promise<void>;
+  onClearDraft: (id: string) => void;
+  onSetIssues: (issues: ValidationIssue[]) => void;
+  onSetRunDetail: (detail: BotRunDetail | null) => void;
+  onOpenHITL: () => void;
+  onOpenConnectors: () => void;
+  runSafe: (fn: () => Promise<void>) => Promise<void>;
+}
+
+export const BotWorkspacePanel: React.FC<BotWorkspacePanelProps> = ({
+  draftBot,
+  activeBot,
+  effectiveBotId,
+  displayedEnabled,
+  dirty,
+  botTab,
+  settingsOpen,
+  busy,
+  data,
+  botDlq,
+  issues,
+  scopedRunDetail,
+  onBackToHub,
+  onSelectTab,
+  onSetSettingsOpen,
+  onUpdateDraft,
+  onToggleEnabled,
+  onScheduleValidate,
+  onCreateBlankBot,
+  onOpenTemplates,
+  onDeleteBot,
+  onClearDraft,
+  onSetIssues,
+  onSetRunDetail,
+  onOpenHITL,
+  onOpenConnectors,
+  runSafe,
+}) => {
+  const [workflowId, setWorkflowId] = useState('primary');
+  const [adding, setAdding] = useState(false);
+  const [attaching, setAttaching] = useState(false);
+  const [enableError, setEnableError] = useState('');
+  const [prevScope, setPrevScope] = useState(`${effectiveBotId}:${settingsOpen}`);
+  const curScope = `${effectiveBotId}:${settingsOpen}`;
+  if (curScope !== prevScope) {
+    setPrevScope(curScope);
+    if (enableError) setEnableError('');
+  }
+
+  if (!draftBot) {
+    return (
+      <div className={styles.content}>
+        <EmptyState
+          icon={IconRobot}
+          title={t('ui.bots.welcome-title', brand.appName)}
+          description={t('ui.bots.welcome-desc')}
+          action={
+            <div className={styles.row}>
+              <Button size="sm" variant="primary" disabled={busy} onClick={onCreateBlankBot}>
+                <Icon icon={IconPlus} size={14} />
+                {t('ui.bots.new-bot')}
+              </Button>
+              <Button size="sm" variant="secondary" onClick={onOpenTemplates}>
+                {t('ui.bots.open-templates')}
+              </Button>
+            </div>
+          }
+        />
+      </div>
+    );
+  }
+
+  const selectedFlow = draftBot.workflows?.find((w) => w.id === workflowId);
+  const activeFlow = selectedFlow ?? draftBot;
+  const changeFlow = (id: string) => {
+    setWorkflowId(id);
+    onSetRunDetail(null);
+    onSetIssues([]);
+  };
+  const updateFlow = (patch: Partial<Pick<BotSpec, 'playbook' | 'name' | 'description'>>) => {
+    onUpdateDraft((prev) =>
+      selectedFlow
+        ? {
+            ...prev,
+            workflows: prev.workflows?.map((w) =>
+              w.id === selectedFlow.id ? { ...w, ...patch } : w,
+            ),
+          }
+        : { ...prev, ...patch },
+    );
+  };
+  const flowNames = [draftBot.name, ...(draftBot.workflows ?? []).map((w) => w.name)].map((name) =>
+    name.trim().toLowerCase(),
+  );
+  const attach = async (spec: BotSpec) => {
+    if (dirty) throw new Error(t('ui.bots.route-save-first'));
+    if (flowNames.includes(spec.name.trim().toLowerCase()))
+      throw new Error(t('ui.bots.route-duplicate'));
+    const { name, description, triggers, playbook, capabilities } = spec;
+    const flow = { id: crypto.randomUUID(), name, description, triggers, playbook, capabilities };
+    setAttaching(true);
+    try {
+      const saved = await data.updateBot({
+        ...draftBot,
+        workflows: [...(draftBot.workflows ?? []), flow],
+      });
+      if (!saved) throw new Error(t('ui.bots.sidebar-create-failed'));
+      setAdding(false);
+      changeFlow(flow.id);
+    } finally {
+      setAttaching(false);
+    }
+  };
+
+  const handleSave = () =>
+    void runSafe(async () => {
+      setEnableError('');
+      if (new Set(flowNames).size !== flowNames.length)
+        throw new Error(t('ui.bots.route-duplicate'));
+      const toSave: BotSpec = {
+        ...draftBot,
+        enabled: activeBot?.enabled ?? draftBot.enabled,
+      };
+      const saved = await data.updateBot(toSave);
+      if (saved?.id) onClearDraft(saved.id);
+    });
+
+  const handleToggleEnabledWithCheck = (enabled: boolean) => {
+    if (!enabled) {
+      setEnableError('');
+      onToggleEnabled(false);
+      return;
+    }
+    const unbound = findUnboundExternalTriggers(draftBot.triggers);
+    if (unbound.length > 0) {
+      setEnableError(String(t('ui.bots.enable-blocked-missing-connector')));
+      return;
+    }
+    setEnableError('');
+    const triggerConfigChanged =
+      Boolean(activeBot) &&
+      (JSON.stringify(draftBot.triggers) !== JSON.stringify(activeBot?.triggers ?? []) ||
+        JSON.stringify(draftBot.capabilities.connections ?? []) !==
+          JSON.stringify(activeBot?.capabilities.connections ?? []));
+    if (triggerConfigChanged && draftBot.id) {
+      void runSafe(async () => {
+        const saved = await data.updateBot({ ...draftBot, enabled: true });
+        if (saved?.id) onClearDraft(saved.id);
+      });
+      return;
+    }
+    onToggleEnabled(true);
+  };
+
+  const handleTestRun = () => {
+    if (!draftBot.id) return;
+    void runSafe(async () => {
+      const run =
+        selectedFlow && botTab === 'dag'
+          ? await data.triggerManual(draftBot.id!, {}, selectedFlow.id)
+          : await data.triggerManual(draftBot.id!, {});
+      if (botTab === 'dag' && run?.id) {
+        const detail = await data.getRunDetail(run.id);
+        if (detail) onSetRunDetail(detail);
+      } else if (botTab !== 'chat') {
+        onSelectTab('runs');
+      }
+    });
+  };
+
+  return (
+    <>
+      <BotHeaderBar
+        draftBot={draftBot}
+        displayedEnabled={displayedEnabled}
+        dirty={dirty}
+        botTab={botTab}
+        detailsOpen={settingsOpen}
+        busy={busy}
+        onToggleDetails={() => onSetSettingsOpen(!settingsOpen)}
+        onBackToChat={() => onSelectTab('chat')}
+        onSave={handleSave}
+        onTestRun={handleTestRun}
+      />
+
+      {adding && (
+        <BotWorkflowDialog
+          onCreateConnector={data.createConnector}
+          attachTo={draftBot.name}
+          initialRuntime={{ kind: 'nomi', modelRef: null }}
+          initialPrompt=""
+          initialName=""
+          connectors={data.connectors}
+          busy={busy || attaching}
+          onGenerate={data.generateFromPrompt}
+          onOpenConnectors={onOpenConnectors}
+          onClose={() => setAdding(false)}
+          onCreate={attach}
+        />
+      )}
+
+      {botTab === 'chat' && (
+        <BotChatPanel
+          key={effectiveBotId}
+          bot={activeBot ?? draftBot}
+          onAddWorkflow={dirty ? undefined : () => setAdding(true)}
+          runs={data.runs}
+          inbox={data.inbox}
+          busy={busy}
+          onSendMessage={async (text, workflow) => {
+            if (!draftBot.id) return null;
+            return workflow && workflow !== 'primary'
+              ? data.triggerManual(draftBot.id, { message: text, text }, workflow)
+              : data.triggerManual(draftBot.id, { message: text, text });
+          }}
+          onGetRunDetail={data.getRunDetail}
+          onCancelRun={data.cancelRun}
+          onResolveInbox={data.resolveInbox}
+          onInspectXRay={(runId) =>
+            void runSafe(async () => {
+              const detail = await data.getRunDetail(runId);
+              if (detail) {
+                setWorkflowId(detail.run.workflowId ?? 'primary');
+                onSetRunDetail(detail);
+                onSelectTab('dag');
+              }
+            })
+          }
+          onOpenConnectors={onOpenConnectors}
+          onOpenSettings={() => onSetSettingsOpen(true)}
+          onSwitchToDag={() => onSelectTab('dag')}
+        />
+      )}
+
+      {botTab === 'dag' && (
+        <div className={styles.studioCanvasHost}>
+          <div className={styles.workflowBar}>
+            <Select
+              size="sm"
+              variant="ghost"
+              className={styles.flowSelect}
+              aria-label={t('ui.bots.route-manage')}
+              value={selectedFlow?.id ?? 'primary'}
+              onChange={(e) => changeFlow(e.target.value)}
+              options={[
+                { value: 'primary', label: t('ui.bots.route-primary') + ' · ' + draftBot.name },
+                ...(draftBot.workflows ?? []).map((w) => ({ value: w.id, label: w.name })),
+              ]}
+            />
+            {selectedFlow && (
+              <Input
+                size="sm"
+                aria-label={t('ui.bots.route-name')}
+                value={selectedFlow.name}
+                onChange={(e) => updateFlow({ name: e.target.value })}
+              />
+            )}
+            <Input
+              size="sm"
+              aria-label={t('ui.bots.route-usage')}
+              placeholder={t('ui.bots.route-usage')}
+              value={activeFlow.description ?? ''}
+              onChange={(e) => updateFlow({ description: e.target.value })}
+            />
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={dirty || busy}
+              onClick={() => setAdding(true)}
+            >
+              <Icon icon={IconPlus} size={14} />
+              {t('ui.bots.route-add')}
+            </Button>
+            {dirty && <span className={styles.muted}>{t('ui.bots.route-save-first')}</span>}
+            {selectedFlow && (
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={busy}
+                onClick={async () => {
+                  if (
+                    !(await confirmDialog({
+                      message: t('ui.bots.route-delete', selectedFlow.name),
+                      danger: true,
+                    }))
+                  )
+                    return;
+                  onUpdateDraft((prev) => ({
+                    ...prev,
+                    workflows: prev.workflows?.filter((w) => w.id !== selectedFlow.id),
+                  }));
+                  changeFlow('primary');
+                }}
+              >
+                <Icon icon={IconTrash} size={14} />
+                {t('ui.bots.route-remove')}
+              </Button>
+            )}
+          </div>
+          <DagEditor
+            key={selectedFlow?.id ?? 'primary'}
+            botId={effectiveBotId}
+            dag={activeFlow.playbook}
+            connectors={data.connectors}
+            boards={data.boards}
+            bots={data.bots}
+            onChange={(next) => {
+              updateFlow({ playbook: next });
+              onScheduleValidate(
+                next,
+                selectedFlow ? { ...draftBot, ...selectedFlow, id: draftBot.id } : draftBot,
+              );
+            }}
+            validationIssues={issues}
+            runDetail={scopedRunDetail}
+            onExitXRay={() => onSetRunDetail(null)}
+            onGenerateFromPrompt={
+              selectedFlow
+                ? undefined
+                : (prompt) =>
+                    runSafe(async () => {
+                      const compiled = await data.generateFromPrompt(prompt);
+                      if (compiled) {
+                        onUpdateDraft((prev) => ({
+                          ...prev,
+                          playbook: compiled.bot.playbook,
+                          triggers: compiled.bot.triggers,
+                          schedulePolicy: compiled.bot.schedulePolicy,
+                        }));
+                        onSetIssues(compiled.validation.issues);
+                      }
+                    })
+            }
+            onOpenHITL={onOpenHITL}
+            onReplayFromStep={(nodeId) => {
+              if (!scopedRunDetail) return;
+              void runSafe(async () => {
+                const r = await data.replayFromStep(scopedRunDetail.run.id, nodeId);
+                if (r) {
+                  const detail = await data.getRunDetail(r.id);
+                  if (detail) onSetRunDetail(detail);
+                }
+              });
+            }}
+          />
+        </div>
+      )}
+
+      {botTab === 'runs' && (
+        <BotRunsPanel
+          onOpenConnectors={onOpenConnectors}
+          onOpenSettings={() => onSetSettingsOpen(true)}
+          onSwitchToDag={() => onSelectTab('dag')}
+          runs={data.runs}
+          busy={busy}
+          onInspectXRay={(runId) =>
+            void runSafe(async () => {
+              const detail = await data.getRunDetail(runId);
+              if (detail) {
+                setWorkflowId(detail.run.workflowId ?? 'primary');
+                onSetRunDetail(detail);
+                onSelectTab('dag');
+              }
+            })
+          }
+          onCancelRun={(runId) =>
+            void runSafe(async () => {
+              await data.cancelRun(runId);
+            })
+          }
+        />
+      )}
+
+      {botTab === 'ledger' && (
+        <div className={styles.content}>
+          <LedgerPanel
+            botId={effectiveBotId}
+            records={data.ledger}
+            onUpsert={data.upsertLedger}
+            onDelete={data.deleteLedger}
+          />
+        </div>
+      )}
+
+      {botTab === 'dlq' && (
+        <div className={styles.content}>
+          <DlqPanel items={botDlq} onReplay={data.replayDlq} onDismiss={data.dismissDlq} />
+        </div>
+      )}
+
+      <BotSettingsDrawer
+        open={settingsOpen}
+        draftBot={draftBot}
+        connectors={data.connectors}
+        displayedEnabled={displayedEnabled}
+        dirty={dirty}
+        botTab={botTab}
+        busy={busy}
+        runsCount={data.runs.length}
+        ledgerCount={data.ledger.length}
+        dlqCount={botDlq.length}
+        enableError={enableError}
+        onClearEnableError={() => setEnableError('')}
+        onClose={() => onSetSettingsOpen(false)}
+        onUpdateDraft={onUpdateDraft}
+        onToggleEnabled={handleToggleEnabledWithCheck}
+        onSave={handleSave}
+        onTestRun={handleTestRun}
+        onSelectTab={onSelectTab}
+        onBackToHub={onBackToHub}
+        onOpenConnectors={onOpenConnectors}
+        onDeleteBot={onDeleteBot}
+      />
+    </>
+  );
+};

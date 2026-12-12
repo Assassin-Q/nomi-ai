@@ -103,77 +103,15 @@ type Deps struct {
 	Events       deps.Events
 }
 
-type Live struct {
-	Status           string     `json:"status"`
-	Error            string     `json:"error,omitempty"`
-	Tools            []LiveTool `json:"tools"`
-	At               int64      `json:"at,omitempty"`
-	Auth             string     `json:"auth,omitempty"`
-	HasAuthorization bool       `json:"hasAuthorization,omitempty"`
-}
-
-type LiveTool struct {
-	Name        string `json:"name"`
-	Description string `json:"description"`
-	ReadOnly    bool   `json:"readOnly"`
-	Dangerous   bool   `json:"dangerous"`
-}
-
-type SkillInfo struct {
-	SkillMeta
-	Enabled bool     `json:"enabled"`
-	Builtin bool     `json:"builtin"`
-	Files   []string `json:"files"`
-	Dir     string   `json:"dir"`
-	Error   string   `json:"error,omitempty"`
-}
-
-type MigrateChoice struct {
-	Key    string `json:"key"`
-	Action string `json:"action,omitempty"`
-}
-
-type MigrateImported struct {
-	Key  string `json:"key"`
-	Kind string `json:"kind"`
-	Name string `json:"name"`
-}
-type MigrateSkipped struct {
-	Key  string `json:"key"`
-	Name string `json:"name"`
-}
-type MigrateFailed struct {
-	Key   string `json:"key"`
-	Name  string `json:"name"`
-	Error string `json:"error"`
-}
-type MigrateResult struct {
-	Imported []MigrateImported `json:"imported"`
-	Skipped  []MigrateSkipped  `json:"skipped"`
-	Failed   []MigrateFailed   `json:"failed"`
-}
-
-var toolLabel = map[string]string{"claude": "Claude Code", "codex": "Codex"}
-
-const maxRead = 64 * 1024
-
-type builtinSkill struct {
-	meta SkillMeta
-	body string
-}
-
-var builtinSkills = []builtinSkill{
-	{SkillMeta{Name: "weekly-report", Description: "electron.common.use-when-the-user-wants-a-weekly-report", Version: "1.0", License: "MIT", Author: "Nomi"}, "electron.common.weekly-report-helper-1-first-find-out-or"},
-	{SkillMeta{Name: "meeting-notes", Description: "electron.common.use-when-the-user-pastes-meeting-notes-a", Version: "1.0", License: "MIT", Author: "Nomi"}, "electron.common.meeting-minutes-output-three-parts-decisions-action-items"},
-}
-var builtinFiles = map[string][][2]string{
-	"meeting-notes": {{"template.md", "electron.common.decisions-action-items-item-owner-due-date-open"}},
-}
-
 type Service struct {
-	d             Deps
-	mu            sync.Mutex
-	servers       []*McpServerEntry
+	d       Deps
+	mu      sync.Mutex
+	servers []*McpServerEntry
+	// pluginServers are MCP servers contributed by enabled plugins. They are listed
+	// and can be toggled, but they are never written into mcp.json.
+	pluginServers    []*McpServerEntry
+	pluginEnabled    map[string]bool
+	pluginEnableKeys map[string]string
 	live          map[string]Live
 	oauth         map[string]*oauthSession
 	operations    map[string]*mcpOperation
@@ -196,7 +134,7 @@ func New(d Deps) *Service {
 	if d.Secrets == nil {
 		d.Secrets = security.NewMemoryBox()
 	}
-	s := &Service{d: d, live: map[string]Live{}, oauth: map[string]*oauthSession{}, operations: map[string]*mcpOperation{}, closing: map[string]chan struct{}{}, disabled: map[string]bool{}, migrateCache: map[string]any{}, rawTools: map[string]ToolDef{}}
+	s := &Service{d: d, pluginEnableKeys: map[string]string{}, live: map[string]Live{}, oauth: map[string]*oauthSession{}, operations: map[string]*mcpOperation{}, closing: map[string]chan struct{}{}, disabled: map[string]bool{}, migrateCache: map[string]any{}, rawTools: map[string]ToolDef{}}
 	_ = os.MkdirAll(d.Root, 0o755)
 	_ = os.MkdirAll(d.SkillsRoot, 0o755)
 	s.servers = s.loadServers()
@@ -394,7 +332,7 @@ func (s *Service) runtime() McpRuntime {
 func (s *Service) Start() {
 	s.mu.Lock()
 	ids := []string{}
-	for _, e := range s.servers {
+	for _, e := range s.allServersLocked() {
 		if e.Enabled {
 			ids = append(ids, e.ID)
 		}
@@ -427,7 +365,7 @@ func (s *Service) ListMcp() map[string]any {
 	defer s.mu.Unlock()
 	svc := s.runtime()
 	servers := []any{}
-	for _, e := range s.servers {
+	for _, e := range s.allServersLocked() {
 		l, ok := s.live[e.ID]
 		if !ok {
 			l = Live{Status: "off", Tools: []LiveTool{}}
@@ -472,6 +410,11 @@ func (s *Service) find(id string) *McpServerEntry {
 			return e
 		}
 	}
+	for _, e := range s.pluginServers {
+		if e.ID == id {
+			return e
+		}
+	}
 	return nil
 }
 
@@ -481,11 +424,18 @@ func (s *Service) Upsert(ctx context.Context, raw map[string]any) (McpServerEntr
 	if id, _ := raw["id"].(string); id != "" {
 		prev = s.find(id)
 	}
+	if prev != nil && prev.Origin == "plugin" {
+		s.mu.Unlock()
+		return McpServerEntry{}, &McpConfigError{T("electron.common.invalid-configuration")}
+	}
 	taken := map[string]bool{}
 	for _, e := range s.servers {
 		if e != prev {
 			taken[e.ID] = true
 		}
+	}
+	for _, e := range s.pluginServers {
+		taken[e.ID] = true
 	}
 	in := map[string]any{}
 	if prev != nil {
@@ -573,6 +523,14 @@ func (s *Service) Upsert(ctx context.Context, raw map[string]any) (McpServerEntr
 }
 
 func (s *Service) Remove(ctx context.Context, id string) bool {
+	s.mu.Lock()
+	if e := s.find(id); e != nil && e.Origin == "plugin" {
+		// Plugin servers are owned by the plugin. Removing them here would only
+		// hide them until the next plugin sync.
+		s.mu.Unlock()
+		return false
+	}
+	s.mu.Unlock()
 	s.Disconnect(ctx, id)
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -603,7 +561,15 @@ func (s *Service) Toggle(ctx context.Context, id string, enabled bool) bool {
 		return false
 	}
 	e.Enabled = enabled
-	s.saveServers()
+	if e.Origin == "plugin" {
+		key := s.pluginEnableKey(e)
+		s.loadPluginEnabledLocked()[key] = enabled
+		if err := s.savePluginEnabledLocked(); err != nil {
+			s.audit("mcp_plugin_toggle", deps.O("id", id, "err", err.Error()), "user", "error", "settings", 0)
+		}
+	} else {
+		s.saveServers()
+	}
 	s.mu.Unlock()
 	if enabled {
 		_, _ = s.Connect(ctx, id)

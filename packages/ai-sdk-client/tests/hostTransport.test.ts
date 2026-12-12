@@ -15,7 +15,12 @@ vi.mock('@nomi-ai/contract', async (importOriginal) => {
   const actual = await importOriginal();
   return {
     ...(actual as Record<string, unknown>),
-    createWebSocketClientTransport: (options: { url: string; token: string; surface: string }) => {
+    createWebSocketClientTransport: (options: {
+      url: string;
+      token: string;
+      surface: string;
+      onStatus?: (status: string) => void;
+    }) => {
       const t = { __ws: true, ...options };
       fakeTransports.push(t);
       return t;
@@ -26,6 +31,7 @@ vi.mock('@nomi-ai/contract', async (importOriginal) => {
 import {
   ensureGoHostTransport,
   installGoHostTransport,
+  onGoHostTransportReconnect,
   waitGoHostTransportOpen,
 } from '../src/hostTransport';
 
@@ -90,5 +96,68 @@ describe('installGoHostTransport', () => {
     second.status = 'connecting';
     second.waitOpen = async () => true;
     await expect(waitGoHostTransportOpen(500)).resolves.toBe(true);
+  });
+
+  it('onGoHostTransportReconnect 仅在断线重连后再次 open 时触发且隔离回调异常', () => {
+    setHash(`#ws=${WS_URL}&token=${TOKEN}`);
+    const okListener = vi.fn();
+    const badListener = vi.fn(() => {
+      throw new Error('boom');
+    });
+    const removedListener = vi.fn();
+
+    const offOk = onGoHostTransportReconnect(okListener);
+    const offBad = onGoHostTransportReconnect(badListener);
+    const offRemoved = onGoHostTransportReconnect(removedListener);
+    offRemoved();
+
+    expect(installGoHostTransport('chat')).toBe(true);
+    const first = fakeTransports[0] as {
+      status: string;
+      onStatus?: (status: string) => void;
+    };
+
+    // 首次建连 open 不应触发重连监听
+    first.onStatus?.('open');
+    expect(okListener).not.toHaveBeenCalled();
+
+    // 经历 reconnecting 后恢复 open，触发监听并隔离单个监听报错
+    first.onStatus?.('reconnecting');
+    first.onStatus?.('open');
+    expect(okListener).toHaveBeenCalledTimes(1);
+    expect(badListener).toHaveBeenCalledTimes(1);
+    expect(removedListener).not.toHaveBeenCalled();
+
+    // closed 后重建连接并再次 open，应再次触发重连监听
+    first.onStatus?.('closed');
+    first.status = 'closed';
+    expect(ensureGoHostTransport()).toBe(true);
+    const second = fakeTransports[1] as { onStatus?: (status: string) => void };
+    second.onStatus?.('open');
+    expect(okListener).toHaveBeenCalledTimes(2);
+
+    offOk();
+    offBad();
+  });
+
+  it('ensureGoHostTransport 与 waitGoHostTransportOpen 边界条件', async () => {
+    // 无 hash 或无 window 时返回 false
+    setHash('');
+    expect(ensureGoHostTransport('chat')).toBe(false);
+    await expect(waitGoHostTransportOpen()).resolves.toBe(false);
+
+    vi.stubGlobal('window', undefined);
+    expect(ensureGoHostTransport('chat')).toBe(false);
+    vi.unstubAllGlobals();
+
+    // 已 open 时直接返回 true；connecting 且无 waitOpen 时返回 false
+    setHash(`#ws=${WS_URL}&token=${TOKEN}`);
+    expect(installGoHostTransport('chat')).toBe(true);
+    const t = fakeTransports[0] as { status: string };
+    t.status = 'open';
+    await expect(waitGoHostTransportOpen()).resolves.toBe(true);
+
+    t.status = 'connecting';
+    await expect(waitGoHostTransportOpen()).resolves.toBe(false);
   });
 });

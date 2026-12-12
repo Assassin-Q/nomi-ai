@@ -3,6 +3,7 @@ import {
   IconBellRinging as SwarmNotifyIcon,
   IconBinaryTree2 as SwarmIcon,
   IconDots as Ellipsis,
+  IconLayoutBoard as LayoutBoard,
   IconPinned as Pin,
   IconPinnedOff as PinOff,
 } from '@tabler/icons-react';
@@ -14,7 +15,7 @@ import type { HarnessTabMeta } from '../../services/harnessClient';
 import type { HistorySession } from '../../services/historyClient';
 import type { SwarmJoinableSession, SwarmSummary } from '../../services/swarmClient';
 import type { ConversationBackend } from '../../types/chat';
-import { ENDPOINT_NAME } from '../../utils/endpointBadge';
+import { endpointDisplayName, endpointKeyOf } from '../../utils/endpointBadge';
 import { isImeComposing } from '../../utils/keyboard';
 import { type ProjectColor, projectColorVar } from '../../utils/projectColors';
 import { useIsSessionDragging } from '../../utils/sessionPaneDrag';
@@ -92,9 +93,9 @@ const LeadBackendIcon: React.FC<{ backend: ConversationBackend | undefined }> = 
       data-testid="thread-backend"
       data-endpoint={backend}
       role="img"
-      aria-label={t('ui.cli-monitor.active-backend', ENDPOINT_NAME[backend])}
+      aria-label={t('ui.cli-monitor.active-backend', endpointDisplayName(backend))}
     >
-      <EndpointIcon backend={backend} size={14} variant="color" decorative />
+      <EndpointIcon backend={endpointKeyOf(backend)} size={14} variant="color" decorative />
     </span>
   );
 };
@@ -196,6 +197,8 @@ const ThreadItemImpl: React.FC<{
   projectColor?: ProjectColor;
   /** 项目树里的会话行：左侧让出一点内边距，行首状态点 / 底座图标不贴住树形导引线 */
   tree?: boolean;
+  /** 关联 Studio 文档/条目数量（由父级统一订阅后按行下传，避免每行订阅外部 store） */
+  studioCount?: number;
   style?: React.CSSProperties;
 }> = ({
   c,
@@ -221,6 +224,7 @@ const ThreadItemImpl: React.FC<{
   projectName,
   projectColor,
   tree = false,
+  studioCount = 0,
   style,
 }) => {
   // 语言切换时重渲染：memo 挡住了根组件的更新，这里自己订阅（#140）
@@ -345,9 +349,20 @@ const ThreadItemImpl: React.FC<{
           </span>
         </span>
         {/* 行尾：状态角标（未读 / 出错 / 停止）、跨对话通知、蜂群徽标与置顶标记；悬停时让位给行内操作 */}
-        {liveBadgeEl || c.pinnedAt || swarm || joinable || unreadSwarmNotifyCount > 0 ? (
+        {liveBadgeEl ||
+        c.pinnedAt ||
+        swarm ||
+        joinable ||
+        unreadSwarmNotifyCount > 0 ||
+        studioCount > 0 ? (
           <span className={styles.threadTail}>
             {liveBadgeEl}
+            {studioCount > 0 && (
+              <span className={rowStyles.threadStudioBadge} data-testid="thread-studio-badge">
+                <Icon icon={LayoutBoard} size={12} />
+                <span>{studioCount}</span>
+              </span>
+            )}
             {unreadSwarmNotifyCount > 0 && (
               <span
                 className={styles.threadSwarmNotify}
@@ -456,6 +471,8 @@ export type VirtualProps = {
   projectNames?: ReadonlyMap<string, string>;
   /** 会话 id → 项目颜色（「已置顶」分区行上的角标点） */
   projectColors?: ReadonlyMap<string, ProjectColor>;
+  /** 会话 id → Studio 摘要映射（由列表容器单次订阅下传） */
+  studioBySession?: Readonly<Record<string, { itemCount: number; docCount: number }>>;
 };
 
 /** react-window 2 already memoizes rowComponent (shallow props compare); no extra memo here. */
@@ -482,9 +499,12 @@ export const VirtualRow = ({
   swarmInboxCounts,
   projectNames,
   projectColors,
+  studioBySession,
   ariaAttributes,
 }: RowComponentProps<VirtualProps>) => {
   const c = items[index]!;
+  const studioBucket = studioBySession?.[c.id];
+  const studioCount = studioBucket ? studioBucket.itemCount || studioBucket.docCount : 0;
   return (
     <div style={style} {...ariaAttributes}>
       <ThreadItem
@@ -509,6 +529,7 @@ export const VirtualRow = ({
         unreadSwarmNotifyCount={c.tabId ? 0 : (swarmInboxCounts?.get(c.id) ?? 0)}
         projectName={projectNames?.get(c.id)}
         projectColor={projectColors?.get(c.id)}
+        studioCount={studioCount}
       />
     </div>
   );

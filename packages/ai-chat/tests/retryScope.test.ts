@@ -38,6 +38,22 @@ const reconnecting = {
 beforeEach(() => listeners.clear());
 
 describe('网关重连提示的来源过滤', () => {
+  it('托管 CLI 在首字前显示重连原因，恢复后清除', () => {
+    const live = { text: '', startedAt: 1000 };
+    const native = { kind: 'reconnect', text: '503 Service Unavailable' };
+    const { result, rerender } = renderHook(
+      (retrying: boolean) => useLiveWithGatewayRetry(live, retrying ? native : undefined),
+      { initialProps: true },
+    );
+    emit({ ...reconnecting, scope: 'turn' });
+    expect(deriveStatus({ phase: 'running', live: result.current, items: [] })).toMatchObject({
+      kind: 'reconnect',
+      detail: native.text,
+    });
+    rerender(false);
+    expect(result.current?.status).toBeUndefined();
+  });
+
   it('主对话（scope=turn）的重连照常显示', () => {
     const { result } = renderHook(() => useGatewayRetry(true));
     emit({ ...reconnecting, scope: 'turn', reqId: 'req_1' });

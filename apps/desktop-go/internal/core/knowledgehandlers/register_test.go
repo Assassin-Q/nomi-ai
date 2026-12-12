@@ -47,12 +47,12 @@ func callOK[Out any](t *testing.T, r *contract.Router, name, inputJSON string) O
 	return out
 }
 
-func TestInstallCovers121(t *testing.T) {
+func TestInstallCoversKnowledge(t *testing.T) {
 	r := contract.NewRouter()
 	n := Install(r, Services{})
 	reg := r.Registered()
-	if n != 121 || len(reg) != 121 {
-		t.Fatalf("got n=%d len=%d, want 121", n, len(reg))
+	if n != 167 || len(reg) != 167 {
+		t.Fatalf("got n=%d len=%d, want 167", n, len(reg))
 	}
 	counts := map[string]int{}
 	for name, kind := range reg {
@@ -62,14 +62,15 @@ func TestInstallCovers121(t *testing.T) {
 		ns := strings.SplitN(name, ".", 2)[0]
 		counts[ns]++
 		switch ns {
-		case "kb", "mem", "sched", "local", "hub", "ext", "tasks", "connections":
+		case "kb", "mem", "sched", "local", "hub", "ext", "tasks", "connections", "bots", "blackboards", "connectors":
 		default:
 			t.Errorf("unexpected namespace %s", name)
 		}
 	}
 	core := counts["kb"] + counts["mem"] + counts["sched"] + counts["local"] + counts["hub"] + counts["ext"]
-	if core != 84 || counts["tasks"] != 31 || counts["connections"] != 6 {
-		t.Fatalf("unexpected counts: core=%d tasks=%d connections=%d (%v)", core, counts["tasks"], counts["connections"], counts)
+	if core != 84 || counts["tasks"] != 31 || counts["connections"] != 7 || counts["bots"] != 26 || counts["blackboards"] != 11 || counts["connectors"] != 8 {
+		t.Fatalf("unexpected counts: core=%d tasks=%d connections=%d bots=%d blackboards=%d connectors=%d (%v)",
+			core, counts["tasks"], counts["connections"], counts["bots"], counts["blackboards"], counts["connectors"], counts)
 	}
 }
 

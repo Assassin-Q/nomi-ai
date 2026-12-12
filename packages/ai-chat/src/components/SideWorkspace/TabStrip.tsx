@@ -14,6 +14,7 @@ import {
   IconColumns2 as Columns2,
   IconFileText as FileText,
   IconFolderOpen as FolderOpen,
+  IconLayoutBoard as LayoutBoard,
   IconListTree as ListTree,
   IconGitCompare as GitCompareArrows,
   IconWorld as Globe,
@@ -48,6 +49,7 @@ import { basename, resourceTarget } from '../../utils/resourceLinks';
 import { dropIndex, type SideTabItem, type SubagentTarget } from '../../utils/sideTabs';
 import { AgentHoverCard, setHoverCardsSuppressed } from '../AgentHoverCard';
 import { EndpointIcon } from '../EndpointIcon';
+import { PluginSlotHost } from '../PluginSlots';
 import type { PreviewEntry } from '../ResourcePreview/ResourcePreview';
 import { TitlebarContent } from '../TitleBar/panels';
 
@@ -72,6 +74,7 @@ const TabIcon: React.FC<{
   if (item.kind === 'side-chat') return <Icon icon={MessageCirclePlus} size={14} />;
   if (item.kind === 'browser') return <Icon icon={Globe} size={14} />;
   if (item.kind === 'trace') return <Icon icon={RouteIcon} size={14} />;
+  if (item.kind === 'plugin-studio') return <Icon icon={LayoutBoard} size={14} />;
   if (item.kind === 'terminal') return <Icon icon={TerminalIcon} size={14} />;
   if (item.target?.kind === 'side-chat') return <Icon icon={MessageCirclePlus} size={14} />;
   if (item.kind === 'file')
@@ -230,6 +233,10 @@ export const SideTabStrip: React.FC<{
       const page = item.page && item.page.kind === 'trace' ? item.page : undefined;
       return page?.title || t('ui.devtools.session-trace');
     }
+    if (item.kind === 'plugin-studio') {
+      const page = item.page && item.page.kind === 'plugin-studio' ? item.page : undefined;
+      return page?.title || t('ui.session-workspace.studio-untitled');
+    }
     if (item.kind === 'terminal') {
       const page = item.page && item.page.kind === 'terminal' ? item.page : undefined;
       if (page?.title) return page.title;
@@ -267,6 +274,7 @@ export const SideTabStrip: React.FC<{
   return (
     <TitlebarContent name="center" enabled={inTitlebar}>
       <div className={styles.strip} data-testid="side-tab-strip">
+        <PluginSlotHost slot="workspace.tab" variant="compact" />
         <div
           ref={stripRef}
           className={styles.tabs}

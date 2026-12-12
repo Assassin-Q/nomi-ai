@@ -1,0 +1,200 @@
+.titlebarRow {
+  display: flex;
+  align-items: center;
+  gap: var(--cd-space-1);
+  -webkit-app-region: no-drag;
+}
+
+.compactFrame {
+  width: 96px;
+  height: var(--cd-control-h-sm);
+  border: 0;
+  border-radius: var(--cd-radius-sm);
+  background: transparent;
+}
+
+.widgetStrip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--cd-space-2);
+  padding: var(--cd-space-2) var(--cd-space-3);
+}
+
+.canvasDock {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cd-space-2);
+  margin: var(--cd-space-2) var(--cd-space-3);
+  padding: var(--cd-space-2) var(--cd-space-3);
+  border-radius: var(--cd-radius-md);
+  border: 1px solid var(--cd-color-border-subtle);
+  background: var(--cd-color-surface-raised);
+}
+
+.canvasHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--cd-space-2);
+}
+
+.canvasTitle {
+  display: flex;
+  align-items: center;
+  gap: var(--cd-space-2);
+  font-size: var(--cd-font-size-xs);
+  font-weight: var(--cd-font-weight-medium);
+  color: var(--cd-color-text);
+}
+
+.canvasGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: var(--cd-space-2);
+}
+
+.slotCard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cd-space-1);
+  padding: var(--cd-space-2);
+  border-radius: var(--cd-radius-md);
+  border: 1px solid var(--cd-color-border-subtle);
+  background: var(--cd-color-surface-sunken);
+  min-width: 220px;
+  flex: 1 1 260px;
+}
+
+.slotCardHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--cd-space-2);
+}
+
+.slotTitle {
+  font-size: var(--cd-font-size-xs);
+  font-weight: var(--cd-font-weight-medium);
+  color: var(--cd-color-text-muted);
+}
+
+.slotFrame {
+  width: 100%;
+  min-height: 120px;
+  border: 0;
+  border-radius: var(--cd-radius-sm);
+  background: transparent;
+}
+
+.fillFrame {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  flex: 1;
+  border: 0;
+  background: transparent;
+}
+
+.panelHost {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cd-space-2);
+  padding: var(--cd-space-2) var(--cd-space-3);
+}
+
+.railHost {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--cd-space-1);
+  padding: var(--cd-space-1);
+}
+
+.overlayHost {
+  position: absolute;
+  right: var(--cd-space-3);
+  bottom: calc(var(--cd-space-3) + 48px);
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: var(--cd-space-2);
+  pointer-events: none;
+}
+
+.overlayCard {
+  pointer-events: auto;
+  min-width: 200px;
+  max-width: 320px;
+  border-radius: var(--cd-radius-md);
+  border: 1px solid var(--cd-color-border-subtle);
+  background: var(--cd-color-surface-raised);
+  box-shadow: var(--cd-shadow-lg);
+  overflow: hidden;
+}
+
+.bottomPanel {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--cd-color-border-subtle);
+  background: var(--cd-color-surface-raised);
+  min-height: 0;
+  z-index: 2;
+}
+
+.bottomPanelHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--cd-space-2);
+  padding: var(--cd-space-1) var(--cd-space-3);
+  min-height: var(--cd-control-h-sm);
+}
+
+.bottomPanelTitle {
+  font-size: var(--cd-font-size-xs);
+  font-weight: var(--cd-font-weight-medium);
+  color: var(--cd-color-text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bottomPanelBody {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--cd-space-2);
+  padding: 0 var(--cd-space-3) var(--cd-space-2);
+  max-height: 220px;
+  overflow: auto;
+}
+
+.statusBar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--cd-space-1);
+  height: var(--cd-control-h-xs);
+  min-height: var(--cd-control-h-xs);
+  padding: 0 var(--cd-space-2);
+  border-top: 1px solid var(--cd-color-border-subtle);
+  background: var(--cd-color-surface-raised);
+  overflow: hidden;
+  z-index: 2;
+}
+
+.statusBar .compactFrame {
+  height: calc(var(--cd-control-h-xs) - 2px);
+}
+
+.navBlocked {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--cd-space-2) var(--cd-space-3);
+  border-radius: var(--cd-radius-sm);
+  border: 1px solid var(--cd-color-border-subtle);
+  background: var(--cd-color-surface-sunken);
+  color: var(--cd-color-danger);
+  font-size: var(--cd-font-size-xs);
+}

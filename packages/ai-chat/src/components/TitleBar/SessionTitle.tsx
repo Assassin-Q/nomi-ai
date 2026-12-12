@@ -326,18 +326,29 @@ const PAGE_TITLE = {
   tasks: 'ui.providers-schedule.tasks',
   assets: 'ui.media.asset-library',
   fleet: 'ui.cli-monitor.fleet-board',
+  bots: 'ui.bots.nav-title',
 } as const;
 
 export const TitleBarTitle: React.FC<{
-  page: keyof typeof PAGE_TITLE | null;
+  page: keyof typeof PAGE_TITLE | `plugin:${string}` | null;
   onFork?: (id: string) => void;
   onExport?: (id: string) => void;
 }> = ({ page, onFork, onExport }) => {
   useLocale();
   if (!page) return <SessionTitle onFork={onFork} onExport={onExport} />;
-  return (
-    <span className="app-titlebar-session" data-testid="titlebar-page">
-      {t(PAGE_TITLE[page])}
-    </span>
-  );
+  if (page.startsWith('plugin:')) {
+    return (
+      <span className="app-titlebar-session" data-testid="titlebar-page">
+        {page.slice('plugin:'.length)}
+      </span>
+    );
+  }
+  if (page === 'tasks' || page === 'assets' || page === 'fleet' || page === 'bots') {
+    return (
+      <span className="app-titlebar-session" data-testid="titlebar-page">
+        {t(PAGE_TITLE[page])}
+      </span>
+    );
+  }
+  return <SessionTitle onFork={onFork} onExport={onExport} />;
 };

@@ -7,6 +7,7 @@ import {
   IconFolder as Folder,
   IconFolderOpen as FolderOpen,
   IconFolders as FolderTree,
+  IconLayoutBoard as LayoutBoard,
   IconList as List,
   IconPinned as Pinned,
   IconPlus as Plus,
@@ -14,10 +15,12 @@ import {
 } from '@tabler/icons-react';
 import React, { useEffect, useRef, useState } from 'react';
 
+import { useSubagentPane } from '../../contexts/SubagentPaneContext';
 import { useNewChatMenuPrefs } from '../../hooks/useNewChatMenuPrefs';
 import { hasTransport } from '../../services/api';
 import { useDelegatePresets, type RunnerPreset } from '../../services/delegateClient';
 import { useGatewayState } from '../../services/nomiModel';
+import { findPluginForStudioType, useStudioSummary } from '../../services/studio';
 import { CONVERSATION_BACKENDS, type ConversationBackend } from '../../types/chat';
 import { projectColorVar } from '../../utils/projectColors';
 import { NewChatMenu } from '../NewChatMenu';
@@ -49,38 +52,46 @@ export const Rows: React.FC<{
   pinnedSection?: boolean;
   /** 项目树里的会话行：左侧多让一点内边距（树形缩进之外） */
   tree?: boolean;
-}> = ({ items, activeId, rows, pinnedSection = false, tree = false }) => (
-  <>
-    {items.map((c) => (
-      <ThreadItem
-        key={c.id}
-        c={c}
-        active={c.id === activeId}
-        tab={c.tabId ? rows.tabById.get(c.tabId) : undefined}
-        running={c.tabId ? undefined : rows.runningIds?.has(c.id)}
-        done={c.tabId ? undefined : rows.doneIds?.has(c.id)}
-        outcome={c.tabId ? undefined : rows.outcomes?.[c.id]}
-        onOpen={rows.open}
-        onCtx={rows.onCtx}
-        renaming={rows.renamingId === c.id}
-        onRename={rows.onRename}
-        onPinToggle={rows.onPinToggle}
-        onMore={rows.onMore}
-        onPeek={rows.onPeek}
-        onDragPointerDown={rows.onDragPointerDown}
-        backend={rows.backends?.get(c.id)}
-        swarm={c.tabId ? undefined : rows.swarms?.get(c.id)}
-        joinable={c.tabId ? false : Boolean(rows.swarmJoinables?.has(c.id))}
-        joinableRolePrompt={c.tabId ? undefined : rows.swarmJoinables?.get(c.id)?.rolePrompt}
-        unreadSwarmNotifyCount={c.tabId ? 0 : (rows.swarmInboxCounts?.get(c.id) ?? 0)}
-        pinnedSection={pinnedSection}
-        tree={tree}
-        projectName={pinnedSection ? rows.projectNames?.get(c.id) : undefined}
-        projectColor={pinnedSection ? rows.projectColors?.get(c.id) : undefined}
-      />
-    ))}
-  </>
-);
+}> = ({ items, activeId, rows, pinnedSection = false, tree = false }) => {
+  const studioBySession = rows.studioBySession;
+  return (
+    <>
+      {items.map((c) => {
+        const studioBucket = studioBySession?.[c.id];
+        const studioCount = studioBucket ? studioBucket.itemCount || studioBucket.docCount : 0;
+        return (
+          <ThreadItem
+            key={c.id}
+            c={c}
+            active={c.id === activeId}
+            tab={c.tabId ? rows.tabById.get(c.tabId) : undefined}
+            running={c.tabId ? undefined : rows.runningIds?.has(c.id)}
+            done={c.tabId ? undefined : rows.doneIds?.has(c.id)}
+            outcome={c.tabId ? undefined : rows.outcomes?.[c.id]}
+            onOpen={rows.open}
+            onCtx={rows.onCtx}
+            renaming={rows.renamingId === c.id}
+            onRename={rows.onRename}
+            onPinToggle={rows.onPinToggle}
+            onMore={rows.onMore}
+            onPeek={rows.onPeek}
+            onDragPointerDown={rows.onDragPointerDown}
+            backend={rows.backends?.get(c.id)}
+            swarm={c.tabId ? undefined : rows.swarms?.get(c.id)}
+            joinable={c.tabId ? false : Boolean(rows.swarmJoinables?.has(c.id))}
+            joinableRolePrompt={c.tabId ? undefined : rows.swarmJoinables?.get(c.id)?.rolePrompt}
+            unreadSwarmNotifyCount={c.tabId ? 0 : (rows.swarmInboxCounts?.get(c.id) ?? 0)}
+            pinnedSection={pinnedSection}
+            tree={tree}
+            projectName={pinnedSection ? rows.projectNames?.get(c.id) : undefined}
+            projectColor={pinnedSection ? rows.projectColors?.get(c.id) : undefined}
+            studioCount={studioCount}
+          />
+        );
+      })}
+    </>
+  );
+};
 
 /**
  * 顶部「已置顶」分区：所有置顶的会话集中在这里，按 pinnedAt 倒序（后置顶的在上），
@@ -173,6 +184,7 @@ export const ProjectGroups: React.FC<{
   rows: VirtualProps;
   /** 「项目」标题右侧：整理「…」+ 新建项目 */
   headerActions?: React.ReactNode;
+  recentActions: React.ReactNode;
   /** 开发模式「全部」视图下点击项目新建按钮弹出后端选择菜单，允许为同一项目选不同 CLI */
   canPickBackend?: boolean;
   /** 各 CLI 可执行文件探测结果，用于标记未安装项 */
@@ -195,6 +207,7 @@ export const ProjectGroups: React.FC<{
   activeId,
   rows,
   headerActions,
+  recentActions,
   canPickBackend = false,
   bins,
   onProjectPeek,
@@ -216,6 +229,12 @@ export const ProjectGroups: React.FC<{
   const newMenuP = usePresence(canPickBackend ? newFor : null);
   const presets = useDelegatePresets(!!newMenuP.value);
   const gateway = useGatewayState();
+  const studioSummary = useStudioSummary();
+  const rowsWithStudio = React.useMemo(
+    () => (rows.studioBySession ? rows : { ...rows, studioBySession: studioSummary.bySession }),
+    [rows, studioSummary.bySession],
+  );
+  const pane = useSubagentPane();
   const menuPrefs = useNewChatMenuPrefs();
   const newPopRef = useRef<HTMLDivElement | null>(null);
 
@@ -265,6 +284,11 @@ export const ProjectGroups: React.FC<{
           const newLabel = t('ui.cli-monitor.new-chat-in-project', name);
           const editLabel = t('ui.cli-monitor.project-edit', name);
           const menuOpenHere = canPickBackend && newFor?.group.key === g.key;
+          const studioBucket = studioSummary.byProject[g.key];
+          const studioCount = studioBucket ? studioBucket.itemCount || studioBucket.docCount : 0;
+          const studioAttention = studioBucket
+            ? studioBucket.openComments + studioBucket.changedCount
+            : 0;
           return (
             <div
               key={g.key}
@@ -311,6 +335,40 @@ export const ProjectGroups: React.FC<{
                     <span className={styles.listCount}>{g.items.length}</span>
                   )}
                 </button>
+                {studioCount > 0 && (
+                  <button
+                    type="button"
+                    className={ws.wsStudioBadge}
+                    aria-label={t('ui.session-workspace.studio-sidebar-badge', studioCount)}
+                    data-testid="project-studio-badge"
+                    onClick={() => {
+                      if (
+                        !studioBucket?.latestDocId ||
+                        !studioBucket.latestStudioType ||
+                        !pane?.openPluginStudio
+                      ) {
+                        return;
+                      }
+                      const plugin = findPluginForStudioType(studioBucket.latestStudioType);
+                      if (!plugin) return;
+                      pane.openPluginStudio({
+                        pluginId: plugin.pluginId,
+                        studioType: studioBucket.latestStudioType,
+                        docId: studioBucket.latestDocId,
+                        title: studioBucket.latestTitle,
+                      });
+                    }}
+                  >
+                    <Icon icon={LayoutBoard} size={12} />
+                    <span>{studioCount}</span>
+                    {studioAttention > 0 && (
+                      <>
+                        <span className={ws.wsStudioDot} aria-hidden />
+                        <span>{studioAttention}</span>
+                      </>
+                    )}
+                  </button>
+                )}
                 <button
                   type="button"
                   className={ws.wsNew}
@@ -360,7 +418,7 @@ export const ProjectGroups: React.FC<{
               </div>
               {!isCollapsed && (
                 <div className={ws.wsItems}>
-                  <Rows items={shown} activeId={activeId} rows={rows} tree />
+                  <Rows items={shown} activeId={activeId} rows={rowsWithStudio} tree />
                   {g.items.length > WORKSPACE_PREVIEW && (
                     <MoreToggle
                       shown={count}
@@ -404,27 +462,33 @@ export const ProjectGroups: React.FC<{
           />
         </AnchoredPopover>
       )}
-      {/* 「其他对话」：不在任何项目里的会话；一个都没有时整个分区不显示 */}
-      {rest.length > 0 && (
-        <div className={ws.wsRecent} data-testid="workspace-recent">
-          <SectionHeader
-            label={t('ui.cli-monitor.other-chats')}
-            open={recentOpen}
-            onToggle={() => onToggleCollapsed(SECTION_RECENT, recentOpen)}
-            testId="recent-section-toggle"
+      <div className={ws.wsRecent} data-testid="workspace-recent">
+        <SectionHeader
+          label={t('ui.cli-monitor.other-chats')}
+          open={recentOpen}
+          onToggle={() => onToggleCollapsed(SECTION_RECENT, recentOpen)}
+          testId="recent-section-toggle"
+          actions={recentActions}
+          showActions
+        />
+        {recentOpen && rest.length === 0 && !canPickBackend && (
+          <div className={ws.wsEmpty} data-testid="conversation-list-empty">
+            {t('ui.chat-settings.no-past-conversations')}
+          </div>
+        )}
+        {recentOpen && (
+          <Rows items={rest.slice(0, restCount)} activeId={activeId} rows={rowsWithStudio} />
+        )}
+        {recentOpen && rest.length > RECENT_PREVIEW && (
+          <MoreToggle
+            shown={restCount}
+            total={rest.length}
+            onMore={() => paging.more(restKey, RECENT_PREVIEW)}
+            onLess={() => paging.less(restKey)}
+            testId="workspace-recent-more"
           />
-          {recentOpen && <Rows items={rest.slice(0, restCount)} activeId={activeId} rows={rows} />}
-          {recentOpen && rest.length > RECENT_PREVIEW && (
-            <MoreToggle
-              shown={restCount}
-              total={rest.length}
-              onMore={() => paging.more(restKey, RECENT_PREVIEW)}
-              onLess={() => paging.less(restKey)}
-              testId="workspace-recent-more"
-            />
-          )}
-        </div>
-      )}
+        )}
+      </div>
     </>
   );
 };

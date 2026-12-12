@@ -1,7 +1,7 @@
 /**
  * Agents 会话能不能附图（与主进程 sendTab 里的检查一致）：
- * - dsh：命令行本身没有图片输入，一律不行；
- * - 其它：看这个会话当前用的模型——CLI / 网关明确说不支持看图（Codex input_modalities、
+ * - 按各 CLI 清单的 images 能力位判断不支持附图的后端（`none`）；
+ * - 其它后端：看这个会话当前用的模型——CLI / 网关明确说不支持看图（Codex input_modalities、
  *   网关模型 vision: false）才拦，不知道就放行，交给 CLI / 网关处理。
  */
 import { t } from '@nomi-ai/ui';
@@ -27,7 +27,7 @@ export interface CliImageSupport {
 
 /** 后端本身能不能收图（不看模型） */
 export function cliImageSupport(backend: HarnessBackend | undefined | null): CliImageCapability {
-  // 按插件清单的 images 能力位（如 dsh 的命令行没有图片输入）
+  // 按插件清单的 images 能力位判断是否支持图片输入
   return cliAcceptsImages(backend) ? 'full' : 'none';
 }
 
@@ -40,7 +40,7 @@ export function imageSupportFor(
   if (cliImageSupport(tab.backend) === 'none')
     return {
       capability: 'none',
-      reason: t('ui.session-workspace.the-cli-has-no-image-input-so-images', 'dsh'),
+      reason: t('ui.session-workspace.the-cli-has-no-image-input-so-images', tab.backend),
     };
   const own = tab.modelOverride?.trim() || null;
   const m = own ? catalog?.models.find((x) => x.id === own) : catalog?.defaultModel;

@@ -13,11 +13,11 @@ describe('agent 能力位（来自插件清单，P9.4）', () => {
     expect(hasOfficialAccount('claude')).toBe(true);
     expect(hasOfficialAccount('dsh')).toBe(false);
     expect(hasOfficialAccount('nomi')).toBe(false);
-    expect(cliAcceptsImages('dsh')).toBe(false);
+    expect(cliAcceptsImages('dsh')).toBe(true);
     expect(cliAcceptsImages('codex')).toBe(true);
     // Nomi 自己与未知后端按能收图处理
     expect(cliAcceptsImages('nomi')).toBe(true);
-    expect(cliImageSupport('dsh')).toBe('none');
+    expect(cliImageSupport('dsh')).toBe('full');
     expect(cliImageSupport('grok')).toBe('full');
     expect(hasSlashCommands('dsh')).toBe(false);
     expect(hasSlashCommands('grok')).toBe(true);

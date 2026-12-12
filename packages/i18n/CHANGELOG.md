@@ -1,5 +1,20 @@
 # @nomi-ai/i18n
 
+## 0.5.5
+
+### Patch Changes
+
+- 56d2c38: feat(bots): Reuse local GitHub CLI sign-in and linked accounts for GitHub workflows. Create missing connectors directly from workflow previews, browse accessible repositories, choose what to poll, and select workflows with Ctrl/Cmd+Enter without sending the draft. Use Ctrl/Cmd+Shift+Enter to run.
+- 50aab60: fix(bots,chat): Restrict parallel connector steps to automatic reads, stop external writes when the journal is unavailable, and recover approved steps after a restart. Show editable action parameters in both chat and the approval inbox. Retain the original custom agent prompt and model when retrying an interrupted turn.
+- 50aab60: feat(bots): Choose a CLI or built-in model in one shared picker for Bot creation and workflow generation, and personalize Bots with animated CLI pixel pets and multi-angle 3D portraits on transparent backgrounds.
+- 50aab60: feat(bots): Give each Bot multiple workflows, conversational history and intent-based task suggestions. Preview a workflow example without starting a run or requesting approval. Show the generated response during review and after approval instead of internal receipts.
+- 50aab60: feat(bots): Create a Bot from a preset or a short description, review automation settings before enabling, and edit starter messages or retry failed messages without losing the draft.
+- 50aab60: feat(bots): Choose a model and track elapsed time while workflow generation is protected from accidental dismissal. Preview and edit workflows, browse templates by scenario and jump from failed runs to the relevant settings.
+- fa75d20: fix(workbench): harden 2.6 plugin permissions, studio bridge scopes, bot governance, and workbench UI architecture
+- f5dba84: feat(chat): move the CLI-mode toggle into the sidebar user menu, show the computer name at the bottom, and remove the empty-chat prompt cards
+- 57a1799: Wire managed-conversation custom agents and prompt hooks via runtimeSend systemExtra, register enabled external agent drivers into mainchat as ext.<id> (exec/HTTP/ACP/stream-json), and fire turn:finished hooks after chat turns.
+- 748b93f: Keep conversation sections together, open Bot creation in the main area from a separate sidebar section, and show only enabled Bots in the sidebar and search. Confirming a generated workflow creates and enables it in one step. The workflow dialog has a single close action.
+
 ## 0.5.4
 
 ### Patch Changes

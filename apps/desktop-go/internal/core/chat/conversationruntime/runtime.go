@@ -157,6 +157,19 @@ type RecoveryResult struct {
 	Lost bool
 }
 
+// ModelOverride is a per-turn provider/model routing hint from a custom agent.
+// It applies only to the current managed API attempt and never persists a session switch.
+// FallbackProviderID/FallbackModelID are used only when the primary request fails before
+// delivery; they come from resolving custom-agent fallbackChainId as a "provider/model" ref.
+type ModelOverride struct {
+	ProviderID         string
+	ModelID            string
+	Temperature        *float64
+	MaxTokens          *int
+	FallbackProviderID string
+	FallbackModelID    string
+}
+
 type RuntimeRequest struct {
 	// WirePayload is an ephemeral adapter projection, never part of the sealed ledger plan.
 	WirePayload     *string
@@ -164,6 +177,11 @@ type RuntimeRequest struct {
 	NativeSessionID string
 	Plan            Plan // Send ONLY Plan.Payload, never another copy of RequestBody.
 	Images          []string
+	// SystemExtra is optional prompt material for managed API turns (custom agents / hooks).
+	// It is never persisted into the ledger user entry.
+	SystemExtra string
+	// ModelOverride is optional per-turn routing for managed API turns (custom agents).
+	ModelOverride ModelOverride
 }
 
 func (r RuntimeRequest) Payload() string {
@@ -387,12 +405,16 @@ const (
 )
 
 type Request struct {
-	MessageID   string   `json:"messageId"`
-	TurnID      string   `json:"turnId"`
-	Text        string   `json:"text"`
-	Attachments []string `json:"attachments,omitempty"` // explicitly refused when backend lacks attachment support
-	Images      []string `json:"images,omitempty"`
-	Retry       bool     `json:"retry,omitempty"` // explicit user intent, never set by automatic recovery
+	MessageID string `json:"messageId"`
+	TurnID    string `json:"turnId"`
+	Text      string `json:"text"`
+	// SystemExtra is optional system prompt material for the managed API runtime only.
+	SystemExtra string `json:"systemExtra,omitempty"`
+	// ModelOverride is optional per-turn routing for the managed API runtime only.
+	ModelOverride ModelOverride `json:"modelOverride,omitempty"`
+	Attachments   []string      `json:"attachments,omitempty"` // explicitly refused when backend lacks attachment support
+	Images        []string      `json:"images,omitempty"`
+	Retry         bool          `json:"retry,omitempty"` // explicit user intent, never set by automatic recovery
 }
 
 type SessionState struct {

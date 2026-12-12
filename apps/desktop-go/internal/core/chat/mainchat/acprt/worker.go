@@ -3,6 +3,7 @@ package acprt
 import (
 	"fmt"
 	"math"
+	"os"
 	"strings"
 	"sync"
 	"time"
@@ -70,10 +71,19 @@ func officialLaunchFor(cfg Config) clisdk.AgentLaunch {
 }
 
 func officialArgs(cfg Config) []string {
-	args := append([]string{}, builtin.AcpArgs(cfg.BackendID)...)
-	args = append(args, cli.AcpExtraArgs(cfg.BackendID, cfg.ExtraDirs)...)
-	if len(cfg.ExtraArgs) > 0 {
-		args = append(args, cfg.ExtraArgs...)
+	var args []string
+	if strings.HasPrefix(cfg.BackendID, "ext.") {
+		// External ACP drivers supply their own argv (often ["acp"] or ["--acp"]).
+		args = append([]string{}, cfg.ExtraArgs...)
+		if len(args) == 0 {
+			args = []string{"acp"}
+		}
+	} else {
+		args = append([]string{}, builtin.AcpArgs(cfg.BackendID)...)
+		args = append(args, cli.AcpExtraArgs(cfg.BackendID, cfg.ExtraDirs)...)
+		if len(cfg.ExtraArgs) > 0 {
+			args = append(args, cfg.ExtraArgs...)
+		}
 	}
 	return args
 }
@@ -97,6 +107,14 @@ func officialEnv(cfg Config) []string {
 				drop[k] = true
 			}
 			launchEnv = launch.Env
+		}
+	} else if cfg.BackendID == "dsh" {
+		perm := cli.PermissionLaunchFor("dsh", toCliPermissionMode(cfg.PermissionMode), nil)
+		if perm.Env != nil {
+			for _, k := range perm.Env.Keys() {
+				drop[k] = true
+			}
+			launchEnv = perm.Env
 		}
 	}
 	base := cli.WithCliPath(usage.ProcessEnv())
@@ -122,6 +140,11 @@ func (r *Runtime) spawn() *worker {
 	cfg := r.config
 	convID := r.token.ConversationID
 	r.mu.Unlock()
+	if cfg.BackendID == "dsh" {
+		if home, err := os.UserHomeDir(); err == nil && home != "" {
+			_ = cli.RepairDshPatchFile(cli.DshPatchPath(home))
+		}
+	}
 	args := officialArgs(cfg)
 	env := officialEnv(cfg)
 	w := &worker{

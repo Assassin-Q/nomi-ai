@@ -16,6 +16,7 @@ import {
   PluginMarketplaceTab,
   QualityPanel,
   UsagePanel,
+  WorkbenchStudioSection,
 } from '../lazyPanels';
 import { onboardingClient } from '../Onboarding/client';
 
@@ -205,6 +206,8 @@ export const SettingsView: React.FC<Props> = ({
           </SectionPage>
         );
       }
+      case 'studio':
+        return <WorkbenchStudioSection tab={tabOf('studio')} onTab={(x) => setTab('studio', x)} />;
       case 'nomi':
         return (
           <NomiSection

@@ -8,7 +8,19 @@ import { describe, expect, it } from 'vitest';
 import { appContract, knowledgeEvents, knowledgeProcedures } from '../src/app';
 import { createTestClient } from '../src/testing';
 
-const NAMESPACES = ['kb', 'mem', 'sched', 'tasks', 'connections', 'local', 'hub', 'ext'];
+const NAMESPACES = [
+  'kb',
+  'mem',
+  'sched',
+  'tasks',
+  'connections',
+  'local',
+  'hub',
+  'ext',
+  'bots',
+  'blackboards',
+  'connectors',
+];
 
 describe('knowledge 契约', () => {
   it('过程名 / kind / surfaces / dangerous', () => {
@@ -28,13 +40,38 @@ describe('knowledge 契约', () => {
     }
   });
 
-  it('旧通道都在 aiIPC 上：不限 surfaces；授权类过程是 dangerous', () => {
+  it('旧通道都在 aiIPC 上：不限 surfaces；bot 平台过程限 chat 且授权 / 变更类过程是 dangerous', () => {
     const dangerous = Object.entries(knowledgeProcedures)
       .filter(([, d]) => (d as { dangerous?: boolean }).dangerous)
       .map(([n]) => n);
     expect(dangerous.sort()).toEqual([
+      'blackboards.create',
+      'blackboards.delete',
+      'blackboards.deleteEntry',
+      'blackboards.putEntry',
+      'blackboards.releaseLease',
+      'blackboards.update',
+      'bots.cancelRun',
+      'bots.create',
+      'bots.delete',
+      'bots.deleteLedger',
+      'bots.dismissDlq',
+      'bots.instantiateTemplate',
+      'bots.replayDlq',
+      'bots.replayFromStep',
+      'bots.resolveInbox',
+      'bots.setEnabled',
+      'bots.triggerManual',
+      'bots.update',
+      'bots.upsertLedger',
       'connections.addGithub',
       'connections.rebind',
+      'connectors.create',
+      'connectors.delete',
+      'connectors.rotateWebhookSecret',
+      'connectors.setTunnelBaseUrl',
+      'connectors.test',
+      'connectors.update',
       'ext.mcpAuthorize',
       'ext.mcpConnect',
       'ext.mcpSetTrustBatch',
@@ -48,8 +85,18 @@ describe('knowledge 契约', () => {
       'tasks.grant',
       'tasks.setMode',
     ]);
-    for (const d of Object.values(knowledgeProcedures)) {
-      expect((d as { surfaces?: unknown }).surfaces).toBeUndefined();
+    for (const [name, d] of Object.entries(knowledgeProcedures)) {
+      const surfaces = (d as { surfaces?: unknown }).surfaces;
+      if (
+        name === 'connections.githubRepos' ||
+        name.startsWith('bots.') ||
+        name.startsWith('blackboards.') ||
+        name.startsWith('connectors.')
+      ) {
+        expect(surfaces).toEqual(['chat']);
+      } else {
+        expect(surfaces).toBeUndefined();
+      }
     }
   });
 
@@ -152,6 +199,52 @@ describe('knowledge 契约', () => {
       appContract.events['local.progress'].safeParse({ id: 'm', received: 1, total: 2 }).success,
     ).toBe(true);
     expect(appContract.events['mem.status'].safeParse({ busy: 'c1' }).success).toBe(false);
+    // bots / blackboards / connectors 强类型事件与 dangerous 约束 (S11)
+    expect(
+      appContract.events['bots.runUpdated'].safeParse({
+        id: 'r1',
+        botId: 'b1',
+        status: 'running',
+        startedAt: 100,
+      }).success,
+    ).toBe(true);
+    expect(appContract.events['bots.runUpdated'].safeParse('raw-string').success).toBe(false);
+    expect(appContract.events['bots.changed'].safeParse({ botId: 'b1' }).success).toBe(true);
+    expect(appContract.events['bots.changed'].safeParse(123).success).toBe(false);
+    expect(
+      appContract.events['bots.inboxChanged'].safeParse({ id: 'inb-1', status: 'pending' }).success,
+    ).toBe(true);
+    expect(appContract.events['bots.inboxChanged'].safeParse(null).success).toBe(false);
+    expect(appContract.events['bots.dlqChanged'].safeParse({ id: 'd1' }).success).toBe(true);
+    expect(appContract.events['bots.dlqChanged'].safeParse('bad').success).toBe(false);
+    expect(appContract.events['bots.loopPrevented'].safeParse({ kind: 'hop_limit' }).success).toBe(
+      true,
+    );
+    expect(appContract.events['bots.loopPrevented'].safeParse({}).success).toBe(false);
+    expect(appContract.events['blackboards.changed'].safeParse({ boardId: 'bb1' }).success).toBe(
+      true,
+    );
+    expect(appContract.events['connectors.changed'].safeParse({ listening: true }).success).toBe(
+      true,
+    );
+    expect(appContract.events['connectors.changed'].safeParse(false).success).toBe(false);
+    for (const proc of [
+      'bots.delete',
+      'bots.setEnabled',
+      'bots.triggerManual',
+      'bots.cancelRun',
+      'bots.instantiateTemplate',
+      'bots.upsertLedger',
+      'bots.deleteLedger',
+      'bots.dismissDlq',
+      'blackboards.create',
+      'blackboards.update',
+      'blackboards.delete',
+      'connectors.delete',
+      'connectors.test',
+    ] as const) {
+      expect(p[proc].dangerous).toBe(true);
+    }
   });
 
   it('round-trip：具名入参、严格序列化、业务错误码、事件', async () => {

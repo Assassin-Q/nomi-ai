@@ -11,6 +11,7 @@ import (
 	"unicode/utf8"
 
 	blm "github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/ai/bundleigbase/llm"
+	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/ai/sdk/facade"
 	cr "github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/core/chat/conversationruntime"
 	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/core/workspace/desktop"
 	util "github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/jsutil"
@@ -209,36 +210,122 @@ func (m *managedAgent) Start(ctx context.Context, r cr.RuntimeRequest, accept fu
 		if textOnly {
 			method = "stream"
 		}
-		messages := []any{userMsg}
+		sysParts := make([]string, 0, 2)
+		if extra := strings.TrimSpace(r.SystemExtra); extra != "" {
+			sysParts = append(sysParts, extra)
+		}
 		if !textOnly && m.h.o.SkillsContext != nil {
 			if skills := strings.TrimSpace(m.h.o.SkillsContext()); skills != "" {
-				messages = []any{map[string]any{"role": "system", "content": skills}, userMsg}
+				sysParts = append(sysParts, skills)
 			}
 		}
-		options := map[string]any{
-			"role":     "chat",
-			"reqId":    r.Token.AttemptID,
-			"messages": messages,
-			"quiet":    true,
-			"extra":    extra,
+		messages := []any{userMsg}
+		if len(sysParts) > 0 {
+			messages = []any{map[string]any{"role": "system", "content": strings.Join(sysParts, "\n\n")}, userMsg}
 		}
-		if m.cfg.Model != "" && m.cfg.Model != "chat-route" {
-			options["model"] = m.cfg.Model
+		// C5: 保存干净 baseOptions 快照；每次 prepare / fallback 重试从深拷贝副本构造，防止重复注入系统提示词或二次裁剪消息
+		buildAttemptOptions := func(useFallback bool) map[string]any {
+			copiedExtra := make(map[string]any, len(extra))
+			for k, v := range extra {
+				copiedExtra[k] = v
+			}
+			copiedMsgs := make([]any, len(messages))
+			for i, rawMsg := range messages {
+				if mMap, ok := rawMsg.(map[string]any); ok {
+					cp := make(map[string]any, len(mMap))
+					for mk, mv := range mMap {
+						cp[mk] = mv
+					}
+					copiedMsgs[i] = cp
+				} else {
+					copiedMsgs[i] = rawMsg
+				}
+			}
+			attemptOpts := map[string]any{
+				"role":     "chat",
+				"reqId":    r.Token.AttemptID,
+				"messages": copiedMsgs,
+				"quiet":    true,
+				"extra":    copiedExtra,
+			}
+			if m.cfg.Model != "" && m.cfg.Model != "chat-route" {
+				attemptOpts["model"] = m.cfg.Model
+			}
+			over := r.ModelOverride
+			if over.ProviderID != "" || over.ModelID != "" || over.Temperature != nil || over.MaxTokens != nil ||
+				over.FallbackProviderID != "" || over.FallbackModelID != "" {
+				prov, model := over.ProviderID, over.ModelID
+				if useFallback {
+					// Fallback 时以 Fallback* 覆盖主配置；若只配了 FallbackModelID 而未配 FallbackProviderID 则保留原 provider
+					if over.FallbackProviderID != "" {
+						prov = over.FallbackProviderID
+					}
+					if over.FallbackModelID != "" {
+						model = over.FallbackModelID
+					}
+				}
+				if prov != "" {
+					attemptOpts["provider"] = prov
+				}
+				if model != "" {
+					attemptOpts["model"] = model
+				}
+				if over.Temperature != nil {
+					attemptOpts["temperature"] = *over.Temperature
+				}
+				if over.MaxTokens != nil && *over.MaxTokens > 0 {
+					attemptOpts["maxTokens"] = float64(*over.MaxTokens)
+				}
+			}
+			return attemptOpts
 		}
-		if err := m.h.prepare(options, method, operation.Done()); err != nil {
+
+		over := r.ModelOverride
+		hasFallback := over.FallbackProviderID != "" || over.FallbackModelID != ""
+		prepareAttempt := func(useFallback bool) (map[string]any, *facade.ChatStreamOptions, error) {
+			attemptOpts := buildAttemptOptions(useFallback)
+			if err := m.h.prepare(attemptOpts, method, operation.Done()); err != nil {
+				return attemptOpts, nil, err
+			}
+			parsed, err := toOptions(attemptOpts, operation.Done())
+			if err != nil {
+				return attemptOpts, nil, err
+			}
+			parsed.Quiet = true
+			return attemptOpts, parsed, nil
+		}
+
+		var options map[string]any
+		var o *facade.ChatStreamOptions
+		var err error
+		for attempt := 0; attempt < 2; attempt++ {
+			if operation.Err() != nil {
+				e := event(cr.EventFailed)
+				e.Detail = "API agent execution canceled; no automatic replay"
+				_ = accept(e)
+				return
+			}
+			if attempt == 1 && (!hasFallback || delivered) {
+				break
+			}
+			options, o, err = prepareAttempt(attempt == 1)
+			if err != nil {
+				if attempt == 0 && hasFallback && operation.Err() == nil && !delivered {
+					continue
+				}
+				e := event(cr.EventFailed)
+				e.Detail = err.Error()
+				_ = accept(e)
+				return
+			}
+			break
+		}
+		if o == nil {
 			e := event(cr.EventFailed)
-			e.Detail = err.Error()
+			e.Detail = "API agent options unavailable"
 			_ = accept(e)
 			return
 		}
-		o, err := toOptions(options, operation.Done())
-		if err != nil {
-			e := event(cr.EventFailed)
-			e.Detail = err.Error()
-			_ = accept(e)
-			return
-		}
-		o.Quiet = true
 
 		runCtx := operation
 		if !textOnly {
@@ -305,6 +392,12 @@ func (m *managedAgent) Start(ctx context.Context, r cr.RuntimeRequest, accept fu
 		if modelName == "chat-route" {
 			modelName = ""
 		}
+		if over.ModelID != "" {
+			modelName = over.ModelID
+		}
+		if v, _ := options["model"].(string); v != "" {
+			modelName = v
+		}
 		var responseModel string
 		var turnUsage *cr.TurnUsage
 		thinkingActive := false
@@ -337,7 +430,7 @@ func (m *managedAgent) Start(ctx context.Context, r cr.RuntimeRequest, accept fu
 		if textOnly {
 			streamFn = m.h.o.Chat.Stream
 		}
-		err = streamFn(runCtx, o, func(c blm.ChatChunk) {
+		onChunk := func(c blm.ChatChunk) {
 			if c.Type == "error" {
 				msg := "API agent stream emitted an error chunk"
 				if c.Error != nil && *c.Error != "" {
@@ -497,7 +590,48 @@ func (m *managedAgent) Start(ctx context.Context, r cr.RuntimeRequest, accept fu
 					_ = accept(ce)
 				}
 			}
-		})
+		}
+		runStream := func() {
+			err = streamFn(runCtx, o, onChunk)
+		}
+		runStream()
+		if (err != nil || streamError != nil) && operation.Err() == nil && !delivered && hasFallback {
+			if fbOpts, o2, prepErr := prepareAttempt(true); prepErr == nil {
+				options = fbOpts
+				o = o2
+				err = nil
+				streamError = nil
+				fullText.Reset()
+				utf16Len = 0
+				thinkSeq = 0
+				thinkID = ""
+				thinkText = ""
+				thinkStart = 0
+				thinkTextAt = 0
+				thinkingActive = false
+				seenTools = map[string]bool{}
+				toolArgs = map[string]string{}
+				toolTextAt = map[string]int{}
+				modelName = m.cfg.Model
+				if modelName == "chat-route" {
+					modelName = ""
+				}
+				if v, _ := options["model"].(string); v != "" {
+					modelName = v
+				} else if over.FallbackModelID != "" {
+					modelName = over.FallbackModelID
+				} else if over.ModelID != "" {
+					modelName = over.ModelID
+				}
+				responseModel = ""
+				turnUsage = nil
+				hasFallback = false
+				runStream()
+			} else {
+				err = prepErr
+			}
+		}
+		closeThinking()
 		if err != nil {
 			e := event(cr.EventFailed)
 			e.Detail = err.Error()
@@ -516,7 +650,6 @@ func (m *managedAgent) Start(ctx context.Context, r cr.RuntimeRequest, accept fu
 			_ = accept(e)
 			return
 		}
-		closeThinking()
 		if ack() {
 			if fullText.Len() > 0 {
 				te := event(cr.EventText)

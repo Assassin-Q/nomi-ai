@@ -1,6 +1,9 @@
 package bootstrap
 
 import (
+	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/core/intelligence/hooks"
+	"strconv"
+
 	"context"
 	"encoding/base64"
 	"encoding/json"
@@ -21,8 +24,10 @@ import (
 	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/ai/runtime/aisdk/mcpbridge"
 	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/ai/runtime/igtools"
 	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/ai/sdk/facade"
+	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/contract/gen"
 	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/core/chat/chatassets"
 	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/core/chat/convassets"
+	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/core/chat/mainchat"
 	mainchathost "github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/core/chat/mainchat/host"
 	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/core/chat/sidechat"
 	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/core/coding/cli/delegate"
@@ -38,6 +43,7 @@ import (
 	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/core/provider/usage"
 	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/core/shellhandlers"
 	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/core/workspace/desktop"
+	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/core/workspace/studio"
 	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/hostports"
 	util "github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/jsutil"
 	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/migrate"
@@ -47,12 +53,11 @@ import (
 func (a *bootstrapApp) initDomains() {
 	// 知识库 / 记忆 / 定时 / 本地模型 / 导出 / 扩展；Desktop 与桌面工具共用同一个 DesktopService。
 	// complete()：知识库 / 记忆 / 日程的 AI 补全，延迟绑定 ChatFacade（AI runtime 未就绪 → electron.common.ai-service-not-ready）
-	complete := func(ctx context.Context, msgs []deps.Msg) (string, error) {
+	completeForRole := func(ctx context.Context, role string, msgs []deps.Msg) (string, error) {
 		chatFacade := a.chatFacadeRef.Load()
 		if chatFacade == nil {
 			return "", errors.New(i18n.T("electron.common.ai-service-not-ready"))
 		}
-		role := "chat"
 		cm := make([]blm.ChatMessage, 0, len(msgs))
 		for _, m := range msgs {
 			cm = append(cm, blm.ChatMessage{Role: m.Role, Content: m.Content})
@@ -62,6 +67,9 @@ func (a *bootstrapApp) initDomains() {
 			return "", err
 		}
 		return resp.Content, nil
+	}
+	complete := func(ctx context.Context, msgs []deps.Msg) (string, error) {
+		return completeForRole(ctx, "chat", msgs)
 	}
 	// LocalModelService 的 gateway()（没有网关服务时为 null）；网关服务稍后创建，延迟取
 	// aiRuntime 的 listProviders / providerCredentials 走网关；知识库与语音共用
@@ -73,7 +81,19 @@ func (a *bootstrapApp) initDomains() {
 			}
 			return shellhandlers.LocalGateway(a.gatewaySvc)()
 		},
-		Complete:     complete,
+		Complete:        complete,
+		CompleteForRole: completeForRole,
+		GenerateCLI: func(ctx context.Context, runner gen.BotsGenerateFromPromptInputRunner, prompt string) (string, error) {
+			val := func(s *string) string {
+				if s != nil {
+					return *s
+				}
+				return ""
+			}
+			return mainchathost.GenerateWorkflow(ctx, runner.Cli, mainchat.RuntimeConfig{
+				Source: runner.Source, Model: val(runner.Model), AccountID: val(runner.AccountId), Effort: val(runner.ReasoningEffort),
+			}, mainchathost.Deps{Gateway: a.gatewaySvc, Accounts: harnessAccounts}, prompt)
+		},
 		UserData:     a.userData,
 		Router:       a.router,
 		Secrets:      security.NewSecretBox("extensions"),
@@ -96,13 +116,14 @@ func (a *bootstrapApp) initDomains() {
 				a.sh.Show(shell.Chat)
 			}
 		},
-		Providers:    kbProviders(a.aiGateway),
-		Credentials:  kbCredentials(a.aiGateway),
-		ChatProvider: kbChatProvider(a.desktopSvc),
-		MemoryFacade: aiMemory(&a.aiFacade),
-		Confirm:      knowledgehandlers.ConfirmAdapter{B: a.desktopSvc.Broker},
+		Providers:      kbProviders(a.aiGateway),
+		Credentials:    kbCredentials(a.aiGateway),
+		ChatProvider:   kbChatProvider(a.desktopSvc),
+		MemoryFacade:   aiMemory(&a.aiFacade),
+		Confirm:        knowledgehandlers.ConfirmAdapter{B: a.desktopSvc.Broker},
+		DeferBotsStart: true,
 	})
-	closeContextMcp := wireContextMcp(a.userData, a.desktopSvc, a.b8.Mem, a.b8.KB, a.bundle.Conversations.Assets())
+	closeContextMcp := wireContextMcp(a.userData, a.desktopSvc, a.b8.Mem, a.b8.KB, a.bundle.Conversations.Assets(), a.bundle.Studio)
 	a.addCleanup("context-mcp", closeContextMcp)
 	// 内存 ProviderStore + ProviderService（providers.* 契约过程 + providers.changed）
 	providerBox := security.NewSecretBox("providers")
@@ -176,6 +197,22 @@ func (a *bootstrapApp) initDomains() {
 			}
 			return gwstore.ResolveModelMeta(nil, model, nil, nil).Vision
 		}
+		opts.BeforeToolCall = func(ctx context.Context, name, input string) error {
+			_, err := hooks.FireBefore(ctx, a.bundle.Hooks, "tool:beforeCall", map[string]string{
+				"tool":  name,
+				"input": input,
+			})
+			return err
+		}
+		opts.AfterToolCall = func(ctx context.Context, name, input, output string, err error) {
+			payload := map[string]string{"tool": name, "input": input, "output": output}
+			if err != nil {
+				payload["error"] = err.Error()
+			} else {
+				payload["ok"] = "1"
+			}
+			_ = hooks.FireAsync(a.bundle.Hooks, "tool:afterCall", payload)
+		}
 	})
 	a.providerSvc = providerSvc
 	if a.b8.Ext != nil && a.b8.Ext.Plugins() != nil {
@@ -235,6 +272,11 @@ func (a *bootstrapApp) initDomains() {
 	for _, def := range markExternalReads(a.bundle.Conversations.Assets().Definitions(attachmentToolOptions(a.userData, a.desktopSvc)), a.desktopSvc.Broker.MarkRead) {
 		a.toolRegistry.Register(def)
 	}
+	if a.bundle != nil && a.bundle.Studio != nil {
+		for _, def := range studio.ToolDefinitions(a.bundle.Studio) {
+			a.toolRegistry.Register(def)
+		}
+	}
 	mcpLog := mcpLogger{}
 	mcpSvc := mcpbridge.New(mcpbridge.Options{
 		GetRegistry: func() tools.Registry { return a.toolRegistry },
@@ -247,13 +289,64 @@ func (a *bootstrapApp) initDomains() {
 	}, mcpLog)
 	a.addCleanup("mcp", mcpSvc.Dispose)
 	a.b8.Ext.Attach(func() extensions.McpRuntime { return mcpbridge.ExtRuntime{S: mcpSvc} }, mcpbridge.ExtRegistry{R: a.toolRegistry})
+	if a.bundle != nil {
+		if a.bundle.Plugins != nil {
+			a.bundle.Plugins.SetLogger(func(msg string, kv ...any) {
+				if a.rootLog != nil {
+					a.rootLog.Warn(msg, kv...)
+				}
+			})
+			a.addCleanup("plugins", a.bundle.Plugins.Dispose)
+		}
+		if a.bundle.Hooks != nil {
+			a.addCleanup("hooks", a.bundle.Hooks.Close)
+		}
+	}
+	a.wirePluginConsumers()
 	// ChatFacade + AiContractRouter 的 ai.chat.*
 	chatFacade := facade.NewChat(facade.Deps{
 		LLM:   func() facade.Registry { return airouter.Routed{R: llmRegistry} },
 		Tools: func() tools.Registry { return a.toolRegistry },
 		Emit:  airouter.PublishAssistantMessage(a.router.Emit),
+		BeforeLLMRequest: func(ctx context.Context, o *facade.ChatStreamOptions) error {
+			payload := map[string]string{}
+			if o != nil {
+				if o.Provider != nil {
+					payload["provider"] = *o.Provider
+				}
+				if o.Model != nil {
+					payload["model"] = *o.Model
+				}
+				if o.ReqID != nil {
+					payload["reqId"] = *o.ReqID
+				}
+			}
+			_, err := hooks.FireBefore(ctx, a.bundle.Hooks, "llm:beforeRequest", payload)
+			return err
+		},
+		AfterLLMResponse: func(ctx context.Context, o *facade.ChatStreamOptions, err error) {
+			payload := map[string]string{}
+			if o != nil {
+				if o.Provider != nil {
+					payload["provider"] = *o.Provider
+				}
+				if o.Model != nil {
+					payload["model"] = *o.Model
+				}
+				if o.ReqID != nil {
+					payload["reqId"] = *o.ReqID
+				}
+			}
+			if err != nil {
+				payload["error"] = err.Error()
+			} else {
+				payload["ok"] = "1"
+			}
+			_ = hooks.FireAsync(a.bundle.Hooks, "llm:afterResponse", payload)
+		},
 	})
 	a.chatFacadeRef.Store(chatFacade)
+	a.wireBotRunners(chatFacade, mcpSvc)
 	// desktop.attachRuntime（工具结果接收者 / 摘要补全）+ prepareChat（会话工作区 + 外发检查）
 	a.desktopSvc.AttachRuntime(shellhandlers.DesktopRuntimeHooks(a.providerSvc, llmRegistry, a.gatewaySvc,
 		func(ctx context.Context, role string, msgs []blm.ChatMessage) (string, error) {
@@ -318,6 +411,7 @@ func (a *bootstrapApp) initDomains() {
 		}})
 	a.chatHandlers.Register(a.router)
 	a.bundle.ConversationRuntime.Register("api", a.chatHandlers.ManagedAgentTarget)
+	a.bundle.ConversationRuntime.StartIdleReclaim(2*time.Minute, 10*time.Minute)
 	a.addCleanup("mainchat", a.bundle.ConversationRuntime.Close)
 	computerChats = a.chatHandlers
 	shellhandlers.BeforeConversationArchive = func(id string) error {
@@ -367,9 +461,7 @@ func (a *bootstrapApp) initDomains() {
 				}
 			}
 		}
-		if contextMcpSrv != nil {
-			contextMcpSrv.Revoke("mainchat:" + id)
-		}
+		revokeMainchatContext(id)
 		a.chatHandlers.AbortConversation(id)
 		if askBroker != nil {
 			askBroker.CancelConversation(id)
@@ -383,7 +475,14 @@ func (a *bootstrapApp) initDomains() {
 	})
 	// AIClient 门面：ai.sessions / tools / memory / asr / tts / avatar（32 个过程）。
 	a.aiFacade = aifacade.New(aifacade.Options{Now: nowMs, Tools: a.toolRegistry, Profile: userProfile, Avatar: true,
-		AvatarHost: func(cue *util.Obj) { a.router.Emit("avatar.event", cue) }, Emit: a.router.Emit})
+		AvatarHost: func(cue *util.Obj) { a.router.Emit("avatar.event", cue) }, Emit: a.router.Emit,
+		OnMoodChanged: func(name string, weight *float64) {
+			payload := map[string]string{"mood": name, "name": name}
+			if weight != nil {
+				payload["weight"] = strconv.FormatFloat(*weight, 'f', -1, 64)
+			}
+			_ = hooks.FireAsync(a.bundle.Hooks, "mascot:moodChanged", payload)
+		}})
 	a.aiFacade.Register(a.router)
 	// 持续任务的 Nomi 无界面执行（docs/features/scheduling-calendar.md）：工具白名单 + 不冒气泡；审批走 broker 的后台模式
 	a.b8.Tasks.RegisterExecutor("nomi", tasks.NewNomiExecutor(tasks.NomiDeps{
@@ -548,19 +647,17 @@ func (a *bootstrapApp) initDomains() {
 	// AI 运行时与门面就绪后再启动（记忆启动时把事实与摘要同步给门面）；
 	// handlers 与密钥迁移均就绪前由 SetAdmit 拦住出队，防止恢复出的 running 任务抢跑
 	a.b8.Tasks.Runtime.SetAdmit(func(tasks.Task) bool { return a.bootTasksReady() })
+	if a.b8.Sched != nil {
+		a.b8.Sched.SetHookFire(func(_ context.Context, event string, payload map[string]string) {
+			_ = hooks.FireAsync(a.bundle.Hooks, event, payload)
+		})
+	}
 	a.b8.Start()
 	a.addCleanup("knowledge-b8", a.b8.Stop)
 }
 
-// mcpLogger：mcpbridge.Logger（ConsoleRuntimeLogger 的 [mcp] 前缀）
-type mcpLogger struct{}
-
-func (mcpLogger) Info(m string, kv ...any)  { log.Println(append([]any{"[mcp]", m}, kv...)...) }
-func (mcpLogger) Warn(m string, kv ...any)  { log.Println(append([]any{"[mcp] WARN", m}, kv...)...) }
-func (mcpLogger) Error(m string, kv ...any) { log.Println(append([]any{"[mcp] ERROR", m}, kv...)...) }
-
 // 读 / 写密钥（网关 store、供应商 token、语音 key、AI 聊天）的契约过程：2.0.4 密钥迁移完成前先等
-var secretGatedPrefixes = []string{"gateway.", "providers.", "ai.", "voice.", "tts.", "usage.", "harness.", "cli.", "cliAccount.", "delegate.", "local."}
+var secretGatedPrefixes = []string{"gateway.", "providers.", "ai.", "voice.", "tts.", "usage.", "harness.", "cli.", "cliAccount.", "delegate.", "local.", "bots.", "blackboards.", "connectors."}
 
 // firstWindowShown：任一窗口页面加载完（桌面角色被设置隐藏时是主窗口）就关闭
 func firstWindowShown() <-chan struct{} {

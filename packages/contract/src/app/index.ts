@@ -13,7 +13,12 @@ import { defineContract } from '../contract';
 
 import { aiEventSurfaces, aiEvents, aiProcedures } from './ai';
 import { codingErrors, codingEvents, codingEventSurfaces, codingProcedures } from './coding';
-import { knowledgeErrors, knowledgeEvents, knowledgeProcedures } from './knowledge';
+import {
+  knowledgeErrors,
+  knowledgeEvents,
+  knowledgeEventSurfaces,
+  knowledgeProcedures,
+} from './knowledge';
 import { mascotErrors, mascotEvents, mascotEventSurfaces, mascotProcedures } from './mascot';
 import { mediaErrors, mediaEvents, mediaEventSurfaces, mediaProcedures } from './media';
 import { shellErrors, shellEvents, shellEventSurfaces, shellProcedures } from './shell';
@@ -96,6 +101,7 @@ export const appContract = defineContract({
     ...mediaEventSurfaces,
     ...shellEventSurfaces,
     ...codingEventSurfaces,
+    ...knowledgeEventSurfaces,
     ...mascotEventSurfaces,
   },
   errors: [
@@ -170,7 +176,13 @@ export const APP_LARGE_RESULT_PROCEDURES = [
 ] as const satisfies readonly (keyof AppContract['procedures'])[];
 
 /** 视图里要换址的本应用协议（内核给的资源地址用的自定义协议） */
-export const HOST_ASSET_SCHEMES = ['chat-asset', 'character-pack'] as const;
+export const HOST_ASSET_SCHEMES = [
+  'chat-asset',
+  'character-pack',
+  'plugin',
+  'workbench-asset',
+  'studio-asset',
+] as const;
 /** Go 宿主的资产服务器网关前缀（与 Go `assetproto.GatewayURL` 一致，见 docs D-B10-5） */
 export const HOST_ASSET_GATEWAY_PREFIX = '/__scheme/';
 
@@ -230,6 +242,7 @@ export {
 } from './coding';
 export {
   knowledgeEvents,
+  knowledgeEventSurfaces,
   knowledgeProcedures,
   type KnowledgeEventName,
   type KnowledgeProcedureName,

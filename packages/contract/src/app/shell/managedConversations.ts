@@ -241,6 +241,24 @@ export const managedConversationProcedures = {
       messageId: z.string().min(1).max(256),
       turnId: z.string().min(1).max(256),
       text: z.string().max(1048576),
+      /** Optional system prompt extras (custom agents / prompt hooks) for managed API turns. */
+      systemExtra: z.string().max(1048576).optional(),
+      /** Optional custom agent ID resolved and applied by Go runtime (system prompt + variables + model/fallback). */
+      customAgentId: z.string().max(128).optional(),
+      /** Template variables expanded into customAgent system prompt. */
+      customAgentVars: z.record(z.string(), z.string()).optional(),
+      /** Per-turn model override from a custom agent; does not persist a session model switch. */
+      modelOverride: z
+        .object({
+          providerId: z.string().max(256).optional(),
+          modelId: z.string().max(256).optional(),
+          temperature: z.number().optional(),
+          maxTokens: z.number().int().positive().optional(),
+          /** Resolved from custom-agent fallbackChainId when it is a provider/model ref. */
+          fallbackProviderId: z.string().max(256).optional(),
+          fallbackModelId: z.string().max(256).optional(),
+        })
+        .optional(),
       images: z.array(z.string().max(16_777_216)).max(16).optional(),
       retry: z.boolean().optional(),
     }),

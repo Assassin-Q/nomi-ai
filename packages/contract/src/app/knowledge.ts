@@ -23,6 +23,30 @@ import { z } from 'zod';
 import type { EventMap, ProcedureMap } from '../contract';
 
 import {
+  BlackboardEntryView,
+  BlackboardLeaseView,
+  BlackboardRevisionView,
+  BlackboardView,
+  BotBudgetPolicy,
+  BotCapabilityGrant,
+  BotDLQEntry,
+  BotHITLInboxItem,
+  BotHITLResolution,
+  BotLedgerRecord,
+  BotNLCompileResult,
+  BotPlaybookDAG,
+  BotRunDetailView,
+  BotRunView,
+  BotSpecSchema,
+  BotTemplateView,
+  BotValidationResult,
+  ConnectorConfigView,
+  ConnectorCreateInput,
+  ConnectorTestResult,
+  ConnectorUpdateInput,
+  WebhookRouteStatusView,
+} from './knowledge/botSchemas';
+import {
   ChatTurn,
   HubExportResult,
   KbDocView,
@@ -86,6 +110,13 @@ import {
   ConnectionView,
 } from './knowledge/taskSchemas';
 
+const botDialogue = z.object({
+  id: z.string(),
+  message: z.string(),
+  reply: z.string(),
+  createdAt: z.number(),
+  workflowId: z.string().optional(),
+});
 const none = z.void();
 const id = z.object({ id: z.string() });
 const name = z.object({ name: z.string() });
@@ -505,6 +536,17 @@ export const knowledgeProcedures = {
     input: z.object({ host: z.string().optional() }),
     output: ConnectionDetectResult,
   },
+  'connections.githubRepos': {
+    kind: 'query',
+    surfaces: ['chat'],
+    input: z.object({
+      id: z.string().optional(),
+      login: z.string().min(1),
+      host: z.string().min(1),
+      page: z.number().int().min(1).max(1000),
+    }),
+    output: z.object({ names: z.array(z.string()), hasMore: z.boolean() }),
+  },
   /** 添加 GitHub 连接：复用本机 gh 登录，或粘贴令牌 */
   'connections.addGithub': {
     kind: 'mutation',
@@ -649,6 +691,326 @@ export const knowledgeProcedures = {
     output: ok,
   },
   'ext.pluginUninstall': { kind: 'mutation', input: id, output: ok },
+  // ---------- bots.*：持久 Bot 引擎与编排 ----------
+  'bots.list': { kind: 'query', input: none, output: z.array(BotSpecSchema), surfaces: ['chat'] },
+  'bots.get': { kind: 'query', input: id, output: BotSpecSchema, surfaces: ['chat'] },
+  'bots.create': {
+    kind: 'mutation',
+    input: BotSpecSchema,
+    output: BotSpecSchema,
+    surfaces: ['chat'],
+    dangerous: true,
+  },
+  'bots.update': {
+    kind: 'mutation',
+    input: BotSpecSchema,
+    output: BotSpecSchema,
+    surfaces: ['chat'],
+    dangerous: true,
+  },
+  'bots.delete': { kind: 'mutation', input: id, output: ok, surfaces: ['chat'], dangerous: true },
+  'bots.setEnabled': {
+    kind: 'mutation',
+    input: z.object({ id: z.string(), enabled: z.boolean() }),
+    output: ok,
+    surfaces: ['chat'],
+    dangerous: true,
+  },
+  'bots.validateDag': {
+    kind: 'query',
+    input: z.object({
+      playbook: BotPlaybookDAG,
+      budget: BotBudgetPolicy.optional(),
+      capabilities: BotCapabilityGrant.optional(),
+    }),
+    output: BotValidationResult,
+    surfaces: ['chat'],
+  },
+  'bots.generateFromPrompt': {
+    kind: 'mutation',
+    input: z.object({
+      prompt: z.string(),
+      modelRef: z.string().min(1).max(300).optional(),
+      runner: z
+        .object({
+          cli: z.string().min(1).max(64),
+          source: z.enum(['local', 'official', 'thirdParty']),
+          accountId: z.string().max(256).optional(),
+          model: z.string().max(300).optional(),
+          reasoningEffort: z.string().max(32).optional(),
+        })
+        .optional(),
+    }),
+    output: BotNLCompileResult,
+    surfaces: ['chat'],
+  },
+  'bots.chat': {
+    kind: 'mutation',
+    input: z.object({
+      botId: z.string().min(1),
+      message: z.string().min(1).max(64000),
+      chatOnly: z.boolean(),
+    }),
+    output: botDialogue,
+    surfaces: ['chat'],
+  },
+  'bots.dialogue': { kind: 'query', input: id, output: z.array(botDialogue), surfaces: ['chat'] },
+  'bots.example': {
+    kind: 'mutation',
+    input: z.object({
+      botId: z.string().min(1),
+      language: z.enum(['zh', 'en']),
+      workflowId: z.string().optional(),
+    }),
+    output: z.object({ input: z.string().min(1), result: z.string().min(1) }),
+    surfaces: ['chat'],
+  },
+  'bots.triggerManual': {
+    kind: 'mutation',
+    input: z.object({
+      botId: z.string(),
+      workflowId: z.string().optional(),
+      payload: z.record(z.string(), z.unknown()).optional(),
+    }),
+    output: BotRunView.nullable(),
+    surfaces: ['chat'],
+    dangerous: true,
+  },
+  'bots.listRuns': {
+    kind: 'query',
+    input: z.object({ botId: z.string().optional(), limit: z.number().int().optional() }),
+    output: z.array(BotRunView),
+    surfaces: ['chat'],
+  },
+  'bots.getRunDetail': { kind: 'query', input: id, output: BotRunDetailView, surfaces: ['chat'] },
+  'bots.cancelRun': {
+    kind: 'mutation',
+    input: id,
+    output: BotRunView,
+    surfaces: ['chat'],
+    dangerous: true,
+  },
+  'bots.replayFromStep': {
+    kind: 'mutation',
+    input: z.object({ runId: z.string(), nodeId: z.string() }),
+    output: BotRunView,
+    surfaces: ['chat'],
+    dangerous: true,
+  },
+  'bots.listTemplates': {
+    kind: 'query',
+    input: none,
+    output: z.array(BotTemplateView),
+    surfaces: ['chat'],
+  },
+  'bots.instantiateTemplate': {
+    kind: 'mutation',
+    input: z.object({ templateId: z.string(), nameOverride: z.string().optional() }),
+    output: z.array(BotSpecSchema),
+    surfaces: ['chat'],
+    dangerous: true,
+  },
+  'bots.listLedger': {
+    kind: 'query',
+    input: z.object({
+      botId: z.string(),
+      status: z.string().optional(),
+      tag: z.string().optional(),
+      limit: z.number().int().optional(),
+    }),
+    output: z.array(BotLedgerRecord),
+    surfaces: ['chat'],
+  },
+  'bots.upsertLedger': {
+    kind: 'mutation',
+    input: BotLedgerRecord,
+    output: BotLedgerRecord,
+    surfaces: ['chat'],
+    dangerous: true,
+  },
+  'bots.deleteLedger': {
+    kind: 'mutation',
+    input: z.object({ botId: z.string(), entityKey: z.string() }),
+    output: ok,
+    surfaces: ['chat'],
+    dangerous: true,
+  },
+  'bots.listInbox': {
+    kind: 'query',
+    input: z.object({ botId: z.string().optional(), status: z.string().optional() }),
+    output: z.array(BotHITLInboxItem),
+    surfaces: ['chat'],
+  },
+  'bots.resolveInbox': {
+    kind: 'mutation',
+    input: z.object({ id: z.string(), resolution: BotHITLResolution }),
+    output: BotRunView,
+    surfaces: ['chat'],
+    dangerous: true,
+  },
+  'bots.listDlq': {
+    kind: 'query',
+    input: z.object({ botId: z.string().optional(), status: z.string().optional() }),
+    output: z.array(BotDLQEntry),
+    surfaces: ['chat'],
+  },
+  'bots.replayDlq': {
+    kind: 'mutation',
+    input: z.object({
+      id: z.string(),
+      payloadOverride: z.record(z.string(), z.unknown()).optional(),
+    }),
+    output: BotRunView.nullable(),
+    surfaces: ['chat'],
+    dangerous: true,
+  },
+  'bots.dismissDlq': {
+    kind: 'mutation',
+    input: id,
+    output: ok,
+    surfaces: ['chat'],
+    dangerous: true,
+  },
+  // ---------- blackboards.*：多 Bot 共享黑板 ----------
+  'blackboards.list': {
+    kind: 'query',
+    input: none,
+    output: z.array(BlackboardView),
+    surfaces: ['chat'],
+  },
+  'blackboards.get': { kind: 'query', input: id, output: BlackboardView, surfaces: ['chat'] },
+  'blackboards.create': {
+    kind: 'mutation',
+    input: BlackboardView,
+    output: BlackboardView,
+    surfaces: ['chat'],
+    dangerous: true,
+  },
+  'blackboards.update': {
+    kind: 'mutation',
+    input: BlackboardView,
+    output: BlackboardView,
+    surfaces: ['chat'],
+    dangerous: true,
+  },
+  'blackboards.delete': {
+    kind: 'mutation',
+    input: id,
+    output: ok,
+    surfaces: ['chat'],
+    dangerous: true,
+  },
+  'blackboards.listEntries': {
+    kind: 'query',
+    input: z.object({
+      boardId: z.string(),
+      prefix: z.string().optional(),
+      kind: z.string().optional(),
+      limit: z.number().int().optional(),
+    }),
+    output: z.array(BlackboardEntryView),
+    surfaces: ['chat'],
+  },
+  'blackboards.putEntry': {
+    kind: 'mutation',
+    input: z.object({
+      boardId: z.string(),
+      key: z.string(),
+      kind: z.string().optional(),
+      value: z.unknown().optional(),
+      expectedVersion: z.number().int().optional(),
+      reason: z.string().optional(),
+      tags: z.array(z.string()).optional(),
+    }),
+    output: BlackboardEntryView,
+    surfaces: ['chat'],
+    dangerous: true,
+  },
+  'blackboards.deleteEntry': {
+    kind: 'mutation',
+    input: z.object({ boardId: z.string(), key: z.string() }),
+    output: ok,
+    surfaces: ['chat'],
+    dangerous: true,
+  },
+  'blackboards.listLeases': {
+    kind: 'query',
+    input: z.object({ boardId: z.string() }),
+    output: z.array(BlackboardLeaseView),
+    surfaces: ['chat'],
+  },
+  'blackboards.releaseLease': {
+    kind: 'mutation',
+    input: z.object({ boardId: z.string(), key: z.string() }),
+    output: ok,
+    surfaces: ['chat'],
+    dangerous: true,
+  },
+  'blackboards.listRevisions': {
+    kind: 'query',
+    input: z.object({
+      boardId: z.string(),
+      key: z.string().optional(),
+      limit: z.number().int().optional(),
+    }),
+    output: z.array(BlackboardRevisionView),
+    surfaces: ['chat'],
+  },
+  // ---------- connectors.*：Webhook / GitHub / Email 连接器 ----------
+  'connectors.list': {
+    kind: 'query',
+    input: none,
+    output: z.array(ConnectorConfigView),
+    surfaces: ['chat'],
+  },
+  'connectors.create': {
+    kind: 'mutation',
+    input: ConnectorCreateInput,
+    output: ConnectorConfigView,
+    surfaces: ['chat'],
+    dangerous: true,
+  },
+  'connectors.update': {
+    kind: 'mutation',
+    input: ConnectorUpdateInput,
+    output: ConnectorConfigView,
+    surfaces: ['chat'],
+    dangerous: true,
+  },
+  'connectors.delete': {
+    kind: 'mutation',
+    input: id,
+    output: ok,
+    surfaces: ['chat'],
+    dangerous: true,
+  },
+  'connectors.test': {
+    kind: 'mutation',
+    input: id,
+    output: ConnectorTestResult,
+    surfaces: ['chat'],
+    dangerous: true,
+  },
+  'connectors.webhookStatus': {
+    kind: 'query',
+    input: none,
+    output: WebhookRouteStatusView,
+    surfaces: ['chat'],
+  },
+  'connectors.setTunnelBaseUrl': {
+    kind: 'mutation',
+    input: z.object({ url: z.string() }),
+    output: WebhookRouteStatusView,
+    surfaces: ['chat'],
+    dangerous: true,
+  },
+  'connectors.rotateWebhookSecret': {
+    kind: 'mutation',
+    input: id,
+    output: z.object({ id: z.string(), secret: z.string(), updatedAt: z.number() }),
+    surfaces: ['chat'],
+    dangerous: true,
+  },
 } as const satisfies ProcedureMap;
 
 export const knowledgeEvents = {
@@ -675,7 +1037,62 @@ export const knowledgeEvents = {
   /** 模型 / 运行时下载、Ollama 拉取的进度 */
   'local.progress': LocalProgressEvent,
   'ext.changed': z.null(),
+  'bots.changed': z.looseObject({
+    botId: z.string().optional(),
+    deletedId: z.string().optional(),
+    enabled: z.boolean().optional(),
+    circuitBreakerTripped: z.boolean().optional(),
+    pluginTemplatesCount: z.number().optional(),
+  }),
+  'bots.runUpdated': z.object({
+    id: z.string(),
+    botId: z.string(),
+    status: z.string(),
+    triggerKind: z.string().optional(),
+    startedAt: z.number().optional(),
+    finishedAt: z.number().nullable().optional(),
+    error: z.string().optional(),
+  }),
+  'bots.inboxChanged': z.looseObject({
+    id: z.string(),
+    botId: z.string().optional(),
+    runId: z.string().optional(),
+    nodeId: z.string().optional(),
+    status: z.string().optional(),
+    targetAction: z.string().optional(),
+  }),
+  'bots.dlqChanged': z.looseObject({
+    id: z.string(),
+    botId: z.string().optional(),
+    status: z.string().optional(),
+  }),
+  'bots.loopPrevented': z.object({
+    kind: z.string(),
+    detail: z.record(z.string(), z.unknown()).optional(),
+  }),
+  'blackboards.changed': z.looseObject({
+    boardId: z.string().optional(),
+    deletedBoardId: z.string().optional(),
+    key: z.string().optional(),
+    releasedKey: z.string().optional(),
+    board: BlackboardView.optional(),
+  }),
+  'connectors.changed': z.looseObject({
+    id: z.string().optional(),
+    deletedId: z.string().optional(),
+    listening: z.boolean().optional(),
+  }),
 } as const satisfies EventMap;
+
+export const knowledgeEventSurfaces = {
+  'bots.changed': ['chat'],
+  'bots.runUpdated': ['chat'],
+  'bots.inboxChanged': ['chat'],
+  'bots.dlqChanged': ['chat'],
+  'bots.loopPrevented': ['chat'],
+  'blackboards.changed': ['chat'],
+  'connectors.changed': ['chat'],
+} as const;
 
 /**
  * 业务错误码（UPPER_SNAKE_CASE，不得与其他域重名）；处理函数用 `ctx.fail(code, message)` 抛出。
@@ -706,6 +1123,12 @@ export const knowledgeErrors = [
   'CONNECTIONS_BAD_PARAMS',
   'CONNECTIONS_FAILED',
   'CONNECTIONS_DUPLICATE',
+  'BOTS_NOT_FOUND',
+  'BOTS_INVALID_DAG',
+  'BOTS_BUDGET_EXCEEDED',
+  'BLACKBOARDS_CONFLICT',
+  'BLACKBOARDS_LEASE_HELD',
+  'CONNECTORS_INVALID',
 ] as const satisfies readonly string[];
 
 export type KnowledgeProcedureName = keyof typeof knowledgeProcedures & string;

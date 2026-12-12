@@ -268,6 +268,9 @@ func (r *Runtime) spawn() *worker {
 				kind, _ := ev.Get("kind").(string)
 				switch kind {
 				case "harness":
+					if util.Str(ev.Get("child")) != "" {
+						return
+					}
 					w.parsed(util.AsObj(ev.Get("event")))
 				case "request":
 					// Every JSON-RPC request id observed; recovery ACK requires that the
@@ -324,6 +327,8 @@ func codexApprovalToolName(method, summary string) string {
 		return "bash"
 	case "item/fileChange/requestApproval":
 		return "apply_patch"
+	case "item/permissions/requestApproval":
+		return "permissions"
 	default:
 		if strings.TrimSpace(summary) != "" {
 			return summary
@@ -428,7 +433,9 @@ func (w *worker) inspectItem(phase string, item drivers.Json) {
 				}
 			}
 		case "collabAgentToolCall", "subAgentActivity", "subagent":
-			failDetail = "unsupported native subagent/collab tool"
+			if w.permissionMode == "deny" {
+				failDetail = "unsupported native subagent/collab tool"
+			}
 		case "commandExecution", "fileChange", "dynamicToolCall", "webSearch":
 			if w.permissionMode == "deny" {
 				failDetail = "unsupported native tool; never auto-approved"
@@ -518,15 +525,73 @@ func (w *worker) parsedLocked(ev *util.Obj) (title string, onTitle func(string),
 	if t.terminal {
 		return "", nil, ""
 	}
+	if t.reconnecting {
+		switch typ {
+		case "text", "text-delta", "thinking", "tool", "agent", "plan":
+			t.reconnecting = false
+			me := event(t, cr.EventMeta)
+			me.Status = &cr.RuntimeStatus{Kind: "clear"}
+			if fd := w.queueLocked(me); fd != "" {
+				return "", nil, fd
+			}
+		}
+	}
 	switch typ {
+	case "status":
+		kind := util.Str(ev.Get("kind"))
+		switch kind {
+		case "reconnect", "retry", "clear", "compact":
+			t.reconnecting = kind == "reconnect" || kind == "retry"
+			me := event(t, cr.EventMeta)
+			me.Status = &cr.RuntimeStatus{Kind: kind, Text: util.Str(ev.Get("text"))}
+			return "", nil, w.queueLocked(me)
+		}
 	case "error":
 		msg := strings.TrimSpace(util.Str(ev.Get("message")))
 		if msg == "" {
 			msg = "native error event"
 		}
 		return "", nil, msg
-	case "question", "agent":
+	case "question":
 		return "", nil, "native error or unsupported interactive/background capability"
+	case "agent":
+		if w.permissionMode == "deny" {
+			return "", nil, "unsupported native subagent/collab tool"
+		}
+		if fd := w.clearTurnThinkingLocked(t, true); fd != "" {
+			return "", nil, fd
+		}
+		aid := strings.TrimSpace(util.Str(ev.Get("id")))
+		if aid != "" {
+			st := strings.TrimSpace(util.Str(ev.Get("status")))
+			if st == "" {
+				st = "running"
+			}
+			summary := strings.TrimSpace(util.Str(ev.Get("label")))
+			if summary == "" {
+				summary = strings.TrimSpace(util.Str(ev.Get("agentType")))
+			}
+			detail := strings.TrimSpace(util.Str(ev.Get("summary")))
+			if detail == "" {
+				detail = strings.TrimSpace(util.Str(ev.Get("progress")))
+			}
+			textAt := util.UTF16Len(t.text)
+			te := event(t, cr.EventTrace)
+			te.Trace = &cr.TraceEntry{
+				ID:      "agent:" + aid,
+				Kind:    "agent",
+				Tool:    "subagent",
+				Summary: summary,
+				Status:  st,
+				Detail:  detail,
+				At:      time.Now().UnixMilli(),
+				TextAt:  &textAt,
+			}
+			if fd := w.queueLocked(te); fd != "" {
+				return "", nil, fd
+			}
+		}
+		return "", nil, ""
 	case "permission":
 		t.unsupported = true
 		return "", nil, "unsupported native approval/tool; never auto-approved"
@@ -637,6 +702,48 @@ func (w *worker) parsedLocked(ev *util.Obj) (title string, onTitle func(string),
 		}
 		if m := util.Str(ev.Get("model")); m != "" && m != "cli-default" {
 			t.model = m
+		}
+	case "plan":
+		if fd := w.clearTurnThinkingLocked(t, true); fd != "" {
+			return "", nil, fd
+		}
+		planID := strings.TrimSpace(util.Str(ev.Get("planId")))
+		id := "plan:default"
+		if planID != "" {
+			id = "plan:" + planID
+		}
+		payload := util.NewObj()
+		if entries := ev.Get("entries"); entries != nil {
+			payload.Set("entries", entries)
+		} else {
+			payload.Set("entries", []any{})
+		}
+		if planID != "" {
+			payload.Set("planId", planID)
+		}
+		textAt := util.UTF16Len(t.text)
+		te := event(t, cr.EventTrace)
+		te.Trace = &cr.TraceEntry{
+			ID:     id,
+			Kind:   "plan",
+			Detail: util.Stringify(payload),
+			At:     time.Now().UnixMilli(),
+			TextAt: &textAt,
+		}
+		return "", nil, w.queueLocked(te)
+	case "notice":
+		if txt := strings.TrimSpace(util.Str(ev.Get("text"))); txt != "" {
+			tag := strings.TrimSpace(util.Str(ev.Get("tag")))
+			if tag == "" {
+				tag = "info"
+			}
+			me := event(t, cr.EventMeta)
+			me.Notice = &cr.RuntimeNotice{
+				Tag:  tag,
+				Text: txt,
+				At:   time.Now().UnixMilli(),
+			}
+			return "", nil, w.queueLocked(me)
 		}
 	}
 	return "", nil, ""

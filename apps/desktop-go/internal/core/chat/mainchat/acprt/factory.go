@@ -10,11 +10,11 @@ import (
 	"runtime"
 	"slices"
 	"strings"
-	"sync"
 
 	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/cliplugins/builtin"
 	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/cliplugins/catalog"
 	cr "github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/core/chat/conversationruntime"
+	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/core/chat/mainchat/runtimecache"
 	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/core/coding/cli"
 	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/jsutil"
 )
@@ -40,9 +40,9 @@ type Config struct {
 	LaunchSig                             string
 	OnRelease                             func()
 	McpServers                            []McpServerConfig
-	OnQuestion         func(id string, params *util.Obj, reply func(body *util.Obj, cancel bool))
-	OnQuestionsCleared func()
-	OnModelCatalog     func(backend, source string, catalog *util.Obj)
+	OnQuestion                            func(id string, params *util.Obj, reply func(body *util.Obj, cancel bool))
+	OnQuestionsCleared                    func()
+	OnModelCatalog                        func(backend, source string, catalog *util.Obj)
 }
 
 // PermissionModes 返回指定 ACP 底座支持的产品侧权限模式列表。
@@ -120,9 +120,8 @@ func defaultPermissionMode(backendID string) string {
 
 type Factory struct {
 	backendID string
-	mu        sync.Mutex
 	resolve   func(string) (Config, error)
-	instances map[string]map[string]*Runtime
+	*runtimecache.Cache[Runtime]
 }
 
 // New builds a managed runtime factory for a single builtin ACP backend.
@@ -130,7 +129,7 @@ func New(backendID string, resolve func(string) (Config, error)) *Factory {
 	return &Factory{
 		backendID: backendID,
 		resolve:   resolve,
-		instances: map[string]map[string]*Runtime{},
+		Cache:     runtimecache.New((*Runtime).close),
 	}
 }
 
@@ -190,58 +189,50 @@ func DefaultConfig(backendID, cwd string) (Config, error) {
 	}, nil
 }
 
-// Target resolves the immutable native identity and compatibility key for one conversation.
-func (f *Factory) Target(id string) (cr.Target, error) {
-	r, err := f.runtime(id)
-	if err != nil {
-		return cr.Target{}, err
-	}
-	return r.target(), nil
-}
-
 func supportsInplaceModelSwitch(cfg Config) bool {
 	return cfg.Source != "thirdParty" &&
 		builtin.ModelSwitch(cfg.BackendID) == "inplace" &&
 		cli.SupportsModelOverride(cfg.BackendID)
 }
 
-func (f *Factory) runtime(id string) (*Runtime, error) {
+// Target resolves the immutable native identity and compatibility key for one conversation.
+func (f *Factory) Target(id string) (cr.Target, error) {
 	if f.resolve == nil {
-		return nil, errors.New("ACP binding resolver unavailable")
+		return cr.Target{}, errors.New("ACP binding resolver unavailable")
 	}
 	cfg, err := f.resolve(id)
 	if err != nil {
-		return nil, err
+		return cr.Target{}, err
 	}
 	if cfg.BackendID == "" {
 		cfg.BackendID = f.backendID
 	}
-	if !builtin.UsesAcp(cfg.BackendID) {
-		return nil, fmt.Errorf("%q is not a builtin ACP CLI", cfg.BackendID)
+	if !builtin.UsesAcp(cfg.BackendID) && !strings.HasPrefix(cfg.BackendID, "ext.") {
+		return cr.Target{}, fmt.Errorf("%q is not a builtin ACP CLI", cfg.BackendID)
 	}
 	for _, s := range []string{cfg.Executable, cfg.Cwd, cfg.ConfigDir} {
 		if !filepath.IsAbs(s) {
-			return nil, fmt.Errorf("%s binding paths must be absolute", builtin.FullName(cfg.BackendID))
+			return cr.Target{}, fmt.Errorf("%s binding paths must be absolute", builtin.FullName(cfg.BackendID))
 		}
 	}
 	cfg.Executable, err = filepath.EvalSymlinks(cfg.Executable)
 	if err != nil {
-		return nil, err
+		return cr.Target{}, err
 	}
 	cfg.Cwd, err = filepath.EvalSymlinks(cfg.Cwd)
 	if err != nil {
-		return nil, err
+		return cr.Target{}, err
 	}
 	if physical, e := filepath.EvalSymlinks(cfg.ConfigDir); e == nil {
 		cfg.ConfigDir = physical
 	}
 	bin, err := os.Stat(cfg.Executable)
 	if err != nil {
-		return nil, err
+		return cr.Target{}, err
 	}
 	dir, err := os.Stat(cfg.Cwd)
 	if err != nil || !dir.IsDir() {
-		return nil, fmt.Errorf("%s working directory unavailable", builtin.FullName(cfg.BackendID))
+		return cr.Target{}, fmt.Errorf("%s working directory unavailable", builtin.FullName(cfg.BackendID))
 	}
 	permMode := cfg.PermissionMode
 	if permMode == "" {
@@ -256,29 +247,34 @@ func (f *Factory) runtime(id string) (*Runtime, error) {
 	}
 	env := cr.CompatibilityKey{Model: envModel, PermissionMode: permMode}
 	key := identity.Key(env)
-	f.mu.Lock()
-	if f.instances[id] == nil {
-		f.instances[id] = map[string]*Runtime{}
-	}
-	r := f.instances[id][key]
-	isCached := r != nil
-	if r == nil {
-		r = &Runtime{config: cfg, identity: identity, env: env}
-		f.instances[id][key] = r
-	}
-	f.mu.Unlock()
+	r, isCached := f.Get(id, key, cfg.OnRelease, func() *Runtime {
+		return &Runtime{config: cfg, identity: identity, env: env}
+	})
 	if isCached {
-		if inplace {
-			r.setModelAndEffort(cfg.Model, cfg.Effort)
-		} else {
-			r.setEffort(cfg.Effort)
-		}
+		f.OnCommit(id, func() {
+			if inplace {
+				r.setModelAndEffort(cfg.Model, cfg.Effort)
+			} else {
+				r.setEffort(cfg.Effort)
+			}
+		})
 	}
-	return r, nil
+	target := cr.Target{Runtime: r, Identity: identity, Env: env, Effort: cfg.Effort}
+	if inplace {
+		target.Model = cfg.Model
+	}
+	return target, nil
 }
 
 func identityFor(cfg Config, bin, dir os.FileInfo) cr.NativeIdentity {
-	fp := "acp-managed-v1:" + strings.Join(builtin.AcpArgs(cfg.BackendID), ",") + ":" + directoryIdentity(cfg.Cwd, dir)
+	acpArgs := builtin.AcpArgs(cfg.BackendID)
+	if strings.HasPrefix(cfg.BackendID, "ext.") {
+		acpArgs = append([]string{}, cfg.ExtraArgs...)
+		if len(acpArgs) == 0 {
+			acpArgs = []string{"acp"}
+		}
+	}
+	fp := "acp-managed-v1:" + strings.Join(acpArgs, ",") + ":" + directoryIdentity(cfg.Cwd, dir)
 	if len(cfg.ExtraDirs) > 0 {
 		extra := slices.Clone(cfg.ExtraDirs)
 		slices.Sort(extra)
@@ -326,15 +322,11 @@ func identityFor(cfg Config, bin, dir os.FileInfo) cr.NativeIdentity {
 }
 
 // Release tears down all cached native ACP runtimes owned by one conversation.
+// When id is empty, ReleaseAll is invoked to tear down every cached runtime for this factory.
 func (f *Factory) Release(id string) {
-	f.mu.Lock()
-	runtimes := f.instances[id]
-	delete(f.instances, id)
-	f.mu.Unlock()
-	for _, r := range runtimes {
-		r.close()
-		if r.config.OnRelease != nil {
-			r.config.OnRelease()
-		}
+	if id == "" {
+		f.ReleaseAll()
+		return
 	}
+	f.Cache.Release(id)
 }

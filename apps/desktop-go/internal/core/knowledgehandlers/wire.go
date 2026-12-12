@@ -2,6 +2,8 @@ package knowledgehandlers
 
 import (
 	"context"
+	"errors"
+	"log"
 	"path/filepath"
 	"sync"
 	"time"
@@ -10,6 +12,8 @@ import (
 	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/core/foundation/deps"
 	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/core/foundation/security"
 	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/core/i18n"
+	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/core/intelligence/bots"
+	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/core/intelligence/bots/connectors"
 	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/core/intelligence/connections"
 	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/core/intelligence/extensions"
 	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/core/intelligence/knowledge"
@@ -17,6 +21,7 @@ import (
 	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/core/intelligence/memory"
 	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/core/intelligence/schedule"
 	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/core/intelligence/tasks"
+	gatewaynet "github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/gateway/net"
 )
 
 // asLocalDesktop：真实 DesktopAdapter 自带 say / setLocalOnly；测试用的 Noop 走 localDesktop 兜底
@@ -46,16 +51,18 @@ func (d localDesktop) SetLocalOnly(on bool) {
 }
 
 type WireDeps struct {
-	UserData     string
-	Router       *contract.Router
-	T            i18n.Translate
-	Desktop      deps.Desktop // main.go 传 DesktopAdapter{desktopSvc}；nil → NoopDesktop（仅测试）
-	Ports        deps.Ports   // nil → NoopPorts（仅测试）
-	Complete     deps.CompleteFunc
-	OpenChat     func()
-	Gateway      func() local.GatewayLike
-	Secrets      security.SecretBox
-	OpenExternal func(string) error
+	UserData        string
+	Router          *contract.Router
+	T               i18n.Translate
+	Desktop         deps.Desktop // main.go 传 DesktopAdapter{desktopSvc}；nil → NoopDesktop（仅测试）
+	Ports           deps.Ports   // nil → NoopPorts（仅测试）
+	Complete        deps.CompleteFunc
+	CompleteForRole RoleCompleteFunc
+	GenerateCLI     WorkflowCLIFunc
+	OpenChat        func()
+	Gateway         func() local.GatewayLike
+	Secrets         security.SecretBox
+	OpenExternal    func(string) error
 	// 知识库的云端供应商（向量、云端同意）：aiRuntime.listProviders / providerCredentials、desktop.providerFor('chat')
 	Providers    func() []knowledge.Provider
 	Credentials  func(id string) *knowledge.Credentials
@@ -65,18 +72,21 @@ type WireDeps struct {
 	// 旧提醒列表（任务页只读并入）；缺省不列
 	LegacyReminders func() []tasks.LegacyReminder
 	Confirm         extensions.ConfirmBroker
+	DeferBotsStart  bool
 }
 
 type Bundle struct {
-	KB    *knowledge.Service
-	Mem   *memory.Service
-	Sched *schedule.Service
-	Local *local.Service
-	Hub   *local.Hub
-	Ext   *extensions.Service
-	Tasks *tasks.Service
-	Conns *connections.Service
-	N     int
+	KB            *knowledge.Service
+	Mem           *memory.Service
+	Sched         *schedule.Service
+	Local         *local.Service
+	Hub           *local.Hub
+	Ext           *extensions.Service
+	Tasks         *tasks.Service
+	Conns         *connections.Service
+	Bots          *bots.Service
+	BotConnectors *connectors.Manager
+	N             int
 	// ApplyWorktree：main 在编排器 / 桌面服务就绪后接上（tasks.applyWorktree）
 	ApplyWorktree func(iso tasks.CliIsolation, files []string, title string) tasks.WorktreeApply
 	// AbortChatReq / ResolveWorkspace：main 在聊天路由与桌面服务就绪后接上（tasks.handoffFromChat）
@@ -87,9 +97,11 @@ type Bundle struct {
 	// ManagedInFlightHandoff：main 在会话运行时就绪后接上（托管会话进行中转后台由内核接管取消与写记录）
 	ManagedInFlightHandoff ManagedInFlightHandoffFunc
 
-	kbMu        sync.Mutex
-	kbListeners map[int]func()
-	kbSeq       int
+	kbMu           sync.Mutex
+	kbListeners    map[int]func()
+	kbSeq          int
+	deferBotsStart bool
+	botsStartOnce  sync.Once
 }
 
 // OnKBChanged：内核内部监听知识库变化（kb.changed；持续任务的 app 事件源）。
@@ -140,7 +152,7 @@ func Wire(d WireDeps) *Bundle {
 	ev := deps.EventsFunc(d.Router.Emit)
 	extensions.SetTranslator(d.T)
 	local.SetTranslator(d.T)
-	b := &Bundle{}
+	b := &Bundle{deferBotsStart: d.DeferBotsStart}
 	kbEv := deps.EventsFunc(func(event string, payload any) {
 		d.Router.Emit(event, payload)
 		if event == "kb.changed" {
@@ -185,10 +197,62 @@ func Wire(d WireDeps) *Bundle {
 			}
 			return out
 		}})
-	b.Conns = connections.New(connections.Deps{File: ud("connections.json"), Secrets: d.Secrets, Emit: d.Router.Emit})
+	b.Conns = connections.New(connections.Deps{File: ud("connections.json"), Secrets: d.Secrets, Emit: d.Router.Emit, HTTP: connections.HTTPDo(gatewaynet.CreateUpstreamFetch(gatewaynet.FetchOptions{}))})
+	var botSvc *bots.Service
+	connMgr, connErr := connectors.NewManager(connectors.ManagerDeps{
+		DBFile:      ud("bots_connectors.db"),
+		Connections: b.Conns,
+		Secrets:     d.Secrets,
+		WebhookPort: 18731,
+		Emit:        d.Router.Emit,
+		DeliverTrigger: func(ev bots.TriggerEvent) error {
+			if botSvc == nil {
+				return errors.New("bots service not initialized")
+			}
+			return botSvc.DeliverInboundTrigger(ev)
+		},
+	})
+	if connErr != nil {
+		log.Printf("[bots] connectors manager init failed: %v", connErr)
+	}
+	var connRunner bots.ConnectorRunner
+	if connMgr != nil {
+		connRunner = connMgr.ExecuteAction
+	}
+	var llmRunner bots.LLMRunner
+	if d.Complete != nil {
+		llmRunner = func(ctx context.Context, req bots.LLMRequest) (bots.LLMResponse, error) {
+			var msgs []deps.Msg
+			if req.System != "" {
+				msgs = append(msgs, deps.Msg{Role: "system", Content: req.System})
+			}
+			msgs = append(msgs, deps.Msg{Role: "user", Content: req.Prompt})
+			out, err := d.Complete(ctx, msgs)
+			if err != nil {
+				return bots.LLMResponse{}, err
+			}
+			return bots.LLMResponse{Output: out}, nil
+		}
+	}
+	botSvc, botErr := bots.NewService(bots.ServiceDeps{
+		DBFile:    ud("bots.db"),
+		LLM:       llmRunner,
+		Connector: connRunner,
+		Emit:      d.Router.Emit,
+	})
+	if botErr != nil {
+		log.Printf("[bots] bots service init failed: %v", botErr)
+	}
+	b.Bots = botSvc
+	b.BotConnectors = connMgr
 	b.N = Install(d.Router, Services{
-		Conns: func() *connections.Service { return b.Conns },
-		Tasks: func() *tasks.Service { return b.Tasks },
+		Conns:           func() *connections.Service { return b.Conns },
+		Tasks:           func() *tasks.Service { return b.Tasks },
+		Bots:            func() *bots.Service { return b.Bots },
+		BotConnectors:   func() *connectors.Manager { return b.BotConnectors },
+		Complete:        d.Complete,
+		CompleteForRole: d.CompleteForRole,
+		GenerateCLI:     d.GenerateCLI,
 		ApplyWorktree: func(iso tasks.CliIsolation, files []string, title string) tasks.WorktreeApply {
 			if b.ApplyWorktree == nil {
 				return tasks.WorktreeApply{Applied: []string{}, Skipped: []string{}, Conflicted: []string{}, Denied: append([]string{}, files...)}
@@ -225,16 +289,56 @@ func Wire(d WireDeps) *Bundle {
 	return b
 }
 
+// SetBotRunners attaches desktop LLM, Agent, Hook, and MCP runners after bootstrap construction.
+func (b *Bundle) SetBotRunners(
+	llm bots.LLMRunner,
+	agent bots.AgentRunner,
+	hook bots.HookRunner,
+	mcpExec func(context.Context, bots.ConnectorRequest) (bots.ConnectorResponse, error),
+) {
+	if b.Bots != nil {
+		b.Bots.SetRunners(llm, agent, hook)
+	}
+	if b.BotConnectors != nil && mcpExec != nil {
+		b.BotConnectors.SetMCPExecute(mcpExec)
+	}
+}
+
+// StartBots starts the webhook/polling connectors and async Bot scheduler/recovery exactly once.
+func (b *Bundle) StartBots() {
+	b.botsStartOnce.Do(func() {
+		if b.BotConnectors != nil {
+			if err := b.BotConnectors.Start(context.Background()); err != nil {
+				log.Printf("[bots] connectors start warning: %v", err)
+			}
+		}
+		if b.Bots != nil {
+			if err := b.Bots.Start(context.Background()); err != nil {
+				log.Printf("[bots] engine start warning: %v", err)
+			}
+		}
+	})
+}
+
 func (b *Bundle) Start() {
 	b.KB.Start()
 	b.Mem.Start()
 	b.Sched.Start()
 	b.Tasks.Start()
 	b.Ext.Start()
+	if !b.deferBotsStart {
+		b.StartBots()
+	}
 	go b.Local.AutoStart()
 }
 
 func (b *Bundle) Stop() {
+	if b.BotConnectors != nil {
+		_ = b.BotConnectors.Stop()
+	}
+	if b.Bots != nil {
+		_ = b.Bots.Stop()
+	}
 	b.Tasks.Stop()
 	b.Sched.Stop()
 	b.Mem.Flush()

@@ -39,130 +39,9 @@ type Deps struct {
 	Gateway             *gwstore.Service
 	Accounts            *accounts.AccountService
 	AskBroker           *askuser.Broker
-	ContextMcp          func(convID, label string, readOnly bool) *McpServerSpec
+	ContextMcp          func(convID, backend, label string, readOnly bool) *McpServerSpec
 	ContextBridgeStatus func() (memEnabled, kbEnabled bool)
 	OnModelCatalog      func(backend, source string, catalog *util.Obj)
-}
-
-type cachedTabLaunch struct {
-	modelRef      string
-	effort        string
-	longContext   *bool
-	contextTokens *float64
-	launch        *gwstore.TabLaunch
-}
-
-func boolPtrEqual(a, b *bool) bool {
-	if a == nil || b == nil {
-		return a == b
-	}
-	return *a == *b
-}
-
-func floatPtrEqual(a, b *float64) bool {
-	if a == nil || b == nil {
-		return a == b
-	}
-	return *a == *b
-}
-
-func cloneBoolPtr(p *bool) *bool {
-	if p == nil {
-		return nil
-	}
-	v := *p
-	return &v
-}
-
-func cloneFloatPtr(p *float64) *float64 {
-	if p == nil {
-		return nil
-	}
-	v := *p
-	return &v
-}
-
-type managedLaunchCache struct {
-	mu      sync.Mutex
-	entries map[string]cachedTabLaunch
-	gw      *gwstore.Service
-}
-
-func newManagedLaunchCache(gw *gwstore.Service) *managedLaunchCache {
-	return &managedLaunchCache{entries: map[string]cachedTabLaunch{}, gw: gw}
-}
-
-func (c *managedLaunchCache) tabID(convID string) string {
-	return "mainchat:" + convID
-}
-
-func (c *managedLaunchCache) acquireThirdParty(cliID, convID, modelRef, effort string, longContext *bool, contextTokens *float64) (*gwstore.TabLaunch, error) {
-	if c == nil || c.gw == nil {
-		return nil, errors.New("gateway service unavailable for thirdParty source")
-	}
-	key := convID + "|" + cliID
-	c.mu.Lock()
-	if cur, ok := c.entries[key]; ok && cur.modelRef == modelRef && cur.effort == effort && boolPtrEqual(cur.longContext, longContext) && floatPtrEqual(cur.contextTokens, contextTokens) && cur.launch != nil {
-		l := cur.launch
-		c.mu.Unlock()
-		return l, nil
-	}
-	c.mu.Unlock()
-
-	l, err := c.gw.CliLaunchForTabWithWindow(cliID, c.tabID(convID), modelRef, effort, longContext, contextTokens)
-	if err != nil {
-		return nil, err
-	}
-	if l == nil {
-		return nil, errors.New("gateway is not ready or CLI endpoint unavailable for thirdParty source")
-	}
-	c.mu.Lock()
-	c.entries[key] = cachedTabLaunch{modelRef: modelRef, effort: effort, longContext: cloneBoolPtr(longContext), contextTokens: cloneFloatPtr(contextTokens), launch: l}
-	c.mu.Unlock()
-	return l, nil
-}
-
-func (c *managedLaunchCache) releaseBackend(convID, cliID string) {
-	if c == nil {
-		return
-	}
-	key := convID + "|" + cliID
-	c.mu.Lock()
-	_, had := c.entries[key]
-	if had {
-		delete(c.entries, key)
-	}
-	gw := c.gw
-	c.mu.Unlock()
-	if had && gw != nil {
-		tabID := c.tabID(convID)
-		gw.ReleaseTab(cliID, tabID, -1)
-		gw.ReleaseAgent(cliID, tabID)
-	}
-}
-
-func (c *managedLaunchCache) releaseConv(convID string) {
-	if c == nil {
-		return
-	}
-	prefix := convID + "|"
-	var cliIDs []string
-	c.mu.Lock()
-	for k := range c.entries {
-		if strings.HasPrefix(k, prefix) {
-			cliIDs = append(cliIDs, strings.TrimPrefix(k, prefix))
-			delete(c.entries, k)
-		}
-	}
-	gw := c.gw
-	c.mu.Unlock()
-	if gw != nil {
-		tabID := c.tabID(convID)
-		for _, cliID := range cliIDs {
-			gw.ReleaseTab(cliID, tabID, -1)
-			gw.ReleaseAgent(cliID, tabID)
-		}
-	}
 }
 
 type resolvedSourceConfig struct {
@@ -283,7 +162,7 @@ func applyManagedSource(cliID, convID, defaultDir string, pref mainchat.RuntimeC
 	}
 	switch source {
 	case "local":
-		cache.releaseBackend(convID, cliID)
+		cache.leaveGateway(convID, cliID)
 		res.LaunchSig = "local"
 		res.StripEnv = gatewayOfficialStrip(deps.Gateway)
 		return res, nil
@@ -294,7 +173,7 @@ func applyManagedSource(cliID, convID, defaultDir string, pref mainchat.RuntimeC
 		if deps.Accounts == nil {
 			return resolvedSourceConfig{}, errors.New("official account service unavailable")
 		}
-		cache.releaseBackend(convID, cliID)
+		cache.leaveGateway(convID, cliID)
 		var accPtr *string
 		if pref.AccountID != "" && pref.AccountID != "default" {
 			idCopy := pref.AccountID
@@ -350,7 +229,7 @@ func applyManagedSource(cliID, convID, defaultDir string, pref mainchat.RuntimeC
 		if modelRef == "" {
 			return resolvedSourceConfig{}, fmt.Errorf("no third-party model selected or configured for %s", builtin.FullName(cliID))
 		}
-		tl, err := cache.acquireThirdParty(cliID, convID, modelRef, pref.Effort, pref.LongContext, pref.ContextLimit)
+		tl, err := cache.acquireThirdParty(cliID, convID, modelRef, pref.Effort, pref.RestoredConfigDir, pref.LongContext, pref.ContextLimit)
 		if err != nil {
 			return resolvedSourceConfig{}, err
 		}
@@ -408,6 +287,9 @@ var apiManagedPermissionModes = []string{"deny", "ask", "acceptEdits", "auto", "
 func managedPermissionModesLookup(backend string) []string {
 	if backend == "api" {
 		return append([]string(nil), apiManagedPermissionModes...)
+	}
+	if strings.HasPrefix(backend, "ext.") {
+		return []string{"ask"}
 	}
 	if !builtin.IsBuiltinCliID(backend) {
 		return nil
@@ -489,11 +371,14 @@ func registerBuiltinCLIOnce(cliID string, r *mainchat.Registry, s *convstore.Sto
 	wrapRelease := func(rel func(string)) func(string) {
 		return func(id string) {
 			rel(id)
-			cache.releaseConv(id)
+			// Select may already have registered a different CLI for this conversation.
+			cache.releaseBackend(id, cliID)
 		}
 	}
 	var factoryTarget mainchat.Factory
 	var factoryRelease func(string)
+	var begin func(string) func(bool)
+	var keepWarm func(string) bool
 	switch builtin.Transport(cliID) {
 	case "stream-json":
 		base, err := claudert.DefaultConfig("")
@@ -507,7 +392,7 @@ func registerBuiltinCLIOnce(cliID string, r *mainchat.Registry, s *convstore.Sto
 			}
 			return claudeConfigFor(s, p, curBase, r.ConfigFor(id, cliID), id, deps, cache)
 		})
-		factoryTarget, factoryRelease = factory.Target, factory.Release
+		factoryTarget, factoryRelease, begin, keepWarm = factory.Target, factory.Release, factory.Begin, factory.KeepWarm
 	case "app-server":
 		base, err := codexrt.DefaultConfig("")
 		if err != nil {
@@ -520,7 +405,7 @@ func registerBuiltinCLIOnce(cliID string, r *mainchat.Registry, s *convstore.Sto
 			}
 			return codexConfigFor(s, p, curBase, r.ConfigFor(id, cliID), id, deps, cache)
 		})
-		factoryTarget, factoryRelease = factory.Target, factory.Release
+		factoryTarget, factoryRelease, begin, keepWarm = factory.Target, factory.Release, factory.Begin, factory.KeepWarm
 	case "acp":
 		base, err := acprt.DefaultConfig(cliID, "")
 		if err != nil {
@@ -533,7 +418,7 @@ func registerBuiltinCLIOnce(cliID string, r *mainchat.Registry, s *convstore.Sto
 			}
 			return acpConfigFor(s, p, curBase, r.ConfigFor(id, cliID), id, deps, cache)
 		})
-		factoryTarget, factoryRelease = factory.Target, factory.Release
+		factoryTarget, factoryRelease, begin, keepWarm = factory.Target, factory.Release, factory.Begin, factory.KeepWarm
 	case "exec":
 		base, err := dshrt.DefaultConfig(cliID, "")
 		if err != nil {
@@ -546,7 +431,7 @@ func registerBuiltinCLIOnce(cliID string, r *mainchat.Registry, s *convstore.Sto
 			}
 			return dshConfigFor(s, p, curBase, r.ConfigFor(id, cliID), id, deps, cache)
 		})
-		factoryTarget, factoryRelease = factory.Target, factory.Release
+		factoryTarget, factoryRelease, begin, keepWarm = factory.Target, factory.Release, factory.Begin, factory.KeepWarm
 	default:
 		return false
 	}
@@ -555,13 +440,21 @@ func registerBuiltinCLIOnce(cliID string, r *mainchat.Registry, s *convstore.Sto
 	if registered[cliID] {
 		return false
 	}
-	r.RegisterOwned(cliID, factoryTarget, wrapRelease(factoryRelease))
+	r.RegisterStaged(cliID, factoryTarget, wrapRelease(factoryRelease), func(id string) func(bool) {
+		finishLaunch := cache.begin(id, cliID)
+		finishRuntime := begin(id)
+		return func(ok bool) { finishRuntime(ok); finishLaunch(ok) }
+	}, keepWarm)
 	registered[cliID] = true
 	return true
 }
 
 // projectCwd returns the selected project's primary folder for one conversation.
 // There is no implicit home directory, temp directory or untracked workspace.
+func ProjectCwd(s *convstore.Store, p *projects.Store, id string) (string, error) {
+	return projectCwd(s, p, id)
+}
+
 func projectCwd(s *convstore.Store, p *projects.Store, id string) (string, error) {
 	raw, ok, err := s.ConversationMeta(id)
 	if err != nil {
@@ -623,7 +516,7 @@ func contextMcpFor(deps Deps, convID, backend, effPerm string) *McpServerSpec {
 	if label == "" {
 		label = backend
 	}
-	return deps.ContextMcp(convID, label, effPerm == "deny" || effPerm == "plan")
+	return deps.ContextMcp(convID, backend, label, effPerm == "deny" || effPerm == "plan")
 }
 
 func claudeConfigFor(s *convstore.Store, p *projects.Store, base claudert.Config, pref mainchat.RuntimeConfig, id string, deps Deps, cache *managedLaunchCache) (claudert.Config, error) {
@@ -631,6 +524,10 @@ func claudeConfigFor(s *convstore.Store, p *projects.Store, base claudert.Config
 	if err != nil {
 		return claudert.Config{}, err
 	}
+	return claudeConfigAt(cwd, base, pref, id, deps, cache)
+}
+
+func claudeConfigAt(cwd string, base claudert.Config, pref mainchat.RuntimeConfig, id string, deps Deps, cache *managedLaunchCache) (claudert.Config, error) {
 	res, err := applyManagedSource("claude", id, base.ConfigDir, pref, deps, cache)
 	if err != nil {
 		return claudert.Config{}, err
@@ -667,6 +564,10 @@ func codexConfigFor(s *convstore.Store, p *projects.Store, base codexrt.Config, 
 	if err != nil {
 		return codexrt.Config{}, err
 	}
+	return codexConfigAt(cwd, base, pref, id, deps, cache)
+}
+
+func codexConfigAt(cwd string, base codexrt.Config, pref mainchat.RuntimeConfig, id string, deps Deps, cache *managedLaunchCache) (codexrt.Config, error) {
 	res, err := applyManagedSource("codex", id, base.ConfigDir, pref, deps, cache)
 	if err != nil {
 		return codexrt.Config{}, err
@@ -723,6 +624,10 @@ func acpConfigFor(s *convstore.Store, p *projects.Store, base acprt.Config, pref
 	if err != nil {
 		return acprt.Config{}, err
 	}
+	return acpConfigAt(roots, base, pref, id, deps, cache)
+}
+
+func acpConfigAt(roots projects.Roots, base acprt.Config, pref mainchat.RuntimeConfig, id string, deps Deps, cache *managedLaunchCache) (acprt.Config, error) {
 	res, err := applyManagedSource(base.BackendID, id, base.ConfigDir, pref, deps, cache)
 	if err != nil {
 		return acprt.Config{}, err
@@ -781,6 +686,10 @@ func dshConfigFor(s *convstore.Store, p *projects.Store, base dshrt.Config, pref
 	if err != nil {
 		return dshrt.Config{}, err
 	}
+	return dshConfigAt(cwd, base, pref, id, deps, cache)
+}
+
+func dshConfigAt(cwd string, base dshrt.Config, pref mainchat.RuntimeConfig, id string, deps Deps, cache *managedLaunchCache) (dshrt.Config, error) {
 	res, err := applyManagedSource(base.BackendID, id, base.ConfigDir, pref, deps, cache)
 	if err != nil {
 		return dshrt.Config{}, err

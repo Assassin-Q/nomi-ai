@@ -20,6 +20,9 @@ func registerConnections(r *contract.Router, sv Services) {
 	contract.CallTyped(r, gen.ProcConnectionsDetect, callMappedSvc[connections.Service, gen.ConnectionsDetectInputT, gen.ConnectionsDetectOutputT](sv.Conns, "connections", "CONNECTIONS", func(ctx context.Context, s *connections.Service, in gen.ConnectionsDetectInputT) (connections.DetectResult, error) {
 		return s.Detect(ctx, derefStr(in.Host))
 	}))
+	contract.CallTyped(r, gen.ProcConnectionsGithubRepos, callMappedSvc[connections.Service, gen.ConnectionsGithubReposInputT, gen.ConnectionsGithubReposOutputT](sv.Conns, "connections", "CONNECTIONS", func(ctx context.Context, s *connections.Service, in gen.ConnectionsGithubReposInputT) (connections.GithubRepositories, error) {
+		return s.GithubRepos(ctx, connections.GithubBinding{ID: derefStr(in.Id), Login: in.Login, Host: in.Host}, in.Page)
+	}))
 	contract.CallTyped(r, gen.ProcConnectionsAddGithub, callMappedSvc[connections.Service, gen.ConnectionsAddGithubInputT, gen.ConnectionsAddGithubOutputT](sv.Conns, "connections", "CONNECTIONS", func(ctx context.Context, s *connections.Service, raw gen.ConnectionsAddGithubInputT) (*connections.Connection, error) {
 		var addIn connections.AddInput
 		if trimmed := bytes.TrimSpace(raw); len(trimmed) > 0 && !bytes.Equal(trimmed, []byte("null")) {

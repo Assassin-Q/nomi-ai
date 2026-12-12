@@ -16,13 +16,14 @@ import (
 // Mutable adapter state is accessed under r.mu / w.mu. Product callbacks
 // execute on the ordered consumer, NEVER under that lock or a factory lock.
 type Runtime struct {
-	mu       sync.Mutex
-	config   Config
-	identity cr.NativeIdentity
-	env      cr.CompatibilityKey
-	worker   *worker
-	token    cr.AttemptToken
-	closed   bool
+	mu         sync.Mutex
+	config     Config
+	identity   cr.NativeIdentity
+	env        cr.CompatibilityKey
+	worker     *worker
+	token      cr.AttemptToken
+	closed     bool
+	coldResume bool
 
 	titleMu      sync.Mutex
 	onTitle      func(string)
@@ -277,17 +278,17 @@ func (r *Runtime) NativeSessionMeta() (sessionID, configDir string) {
 	return sessionID, configDir
 }
 
-func (r *Runtime) target() cr.Target {
+func (r *Runtime) RequiresWarmProcess() bool {
 	r.mu.Lock()
-	model := r.config.Model
-	effort := r.config.Effort
-	inplace := supportsInplaceModelSwitch(r.config)
+	w := r.worker
+	keep := !r.closed && !r.coldResume
 	r.mu.Unlock()
-	targetModel := ""
-	if inplace && model != "" {
-		targetModel = model
+	if !keep || w == nil {
+		return false
 	}
-	return cr.Target{Runtime: r, Identity: r.identity, Env: r.env, Model: targetModel, Effort: effort}
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.completed && w.failure == "" && !w.stopped
 }
 
 func (r *Runtime) Capabilities() cr.Capabilities {

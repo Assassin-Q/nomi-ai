@@ -8,6 +8,23 @@ import (
 	"time"
 )
 
+// CheckSwitch rejects stale/busy requests before a factory allocates any resources.
+// Switch repeats these checks at the actual transaction boundary.
+func (c *Session) CheckSwitch(expected *uint64) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.storageErr != nil {
+		return c.storageErr
+	}
+	if expected != nil && *expected != c.generation {
+		return ErrStaleEvent
+	}
+	if !c.idleLocked(false) {
+		return ErrBusy
+	}
+	return nil
+}
+
 // Switch executes a durable, idle-only, 5-stage runtime switch transaction:
 // saved-source -> preparing-target -> recovering-target -> handoff -> committing.
 // It never dispatches a user turn, never modifies workspace files, and rolls

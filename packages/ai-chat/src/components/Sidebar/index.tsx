@@ -20,6 +20,7 @@ import { useCliTabSync } from '../../hooks/useCliTabSync';
 import { useConversationListView } from '../../hooks/useConversationListView';
 import { useNewProject } from '../../hooks/useNewProject';
 import { useSwarmIndex, useSwarmJoinables, useSwarmUnreadInboxCounts } from '../../hooks/useSwarm';
+import { api, hasTransport } from '../../services/api';
 import { cliUpdateClient } from '../../services/cliUpdateClient';
 import {
   CONVERSATIONS_CHANGED_EVENT,
@@ -37,7 +38,9 @@ import { type ConversationBackend } from '../../types/chat';
 import { CLI_BACKENDS } from '../../utils/endpointBadge';
 import { isSessionPaneDragging } from '../../utils/sessionPaneDrag';
 import type { SessionPaneSide } from '../../utils/sessionPanes';
+import type { SidebarBotItem } from '../Bots/botDefaults';
 import { GettingStarted } from '../GettingStarted';
+import { PluginSlotHost } from '../PluginSlots';
 import type { SettingsSectionInput, SettingsTab } from '../SettingsView/sections';
 
 import { AgentFilterRail } from './AgentFilterRail';
@@ -61,10 +64,10 @@ import {
   SECTION_WORKSPACES,
 } from './ProjectGroups';
 import { useProjectPeekController } from './ProjectPeek';
-import quickStyles from './quickWorkbench.module.css';
 import rowsStyles from './rows.module.css';
 import { SearchIcon } from './searchSupport';
 import { useSessionPeekController } from './SessionPeek';
+import { SidebarBots } from './SidebarBots';
 import { SidebarOverlays } from './SidebarOverlays';
 import { SidebarThreads } from './SidebarThreads';
 import type { Meta } from './types';
@@ -120,16 +123,51 @@ interface SidebarProps {
    * 由 App 经主区的会话面板状态给出；没给时整块不动（独立渲染侧栏）。
    */
   onOpenInFocus?: (sessionKey: string | null) => void;
-  /** 侧栏顶部一级工作台入口（任务 & Agents 直达） */
+  /** 侧栏顶部一级工作台数据（Bots 直达列表与新建回调） */
   quickNav?: {
-    openPage: 'tasks' | 'assets' | 'fleet' | null;
+    openPage: 'tasks' | 'assets' | 'fleet' | 'bots' | `plugin:${string}` | null;
     tasksNeedsYou: number;
     tasksRunning: number;
     agentsNeedsYou: number;
     agentsRunning: number;
+    botsInboxCount?: number;
+    botsList?: SidebarBotItem[];
+    activeBotId?: string | null;
     onOpenTasks: () => void;
     onOpenFleet: () => void;
+    onOpenBots?: () => void;
+    onOpenBotChat?: (botId: string) => void;
+    onCreateBot?: () => void;
   };
+  /** 底栏左侧自定义入口（个人中心） */
+  footerLeading?: React.ReactNode;
+  /** 底栏右侧扩展工具（多端二维码入口等，紧邻设置图标左侧） */
+  footerTrailing?: React.ReactNode;
+}
+
+const UPDATE_BADGE_STATUSES = new Set(['available', 'downloading', 'installing', 'downloaded']);
+
+function useSidebarUpdateBadge(): boolean {
+  const [hasUpdate, setHasUpdate] = useState(false);
+  useEffect(() => {
+    if (!hasTransport() || typeof api.updates?.get !== 'function') return undefined;
+    let alive = true;
+    const apply = (s: unknown) => {
+      if (!alive || !s || typeof s !== 'object') return;
+      const status = (s as { status?: string }).status;
+      setHasUpdate(Boolean(status && UPDATE_BADGE_STATUSES.has(status)));
+    };
+    void api.updates
+      .get()
+      .then(apply)
+      .catch(() => undefined);
+    const unsub = typeof api.on === 'function' ? api.on('updates.changed', apply) : () => undefined;
+    return () => {
+      alive = false;
+      unsub();
+    };
+  }, []);
+  return hasUpdate;
 }
 
 /** 侧栏：全部 / 按端 + 端点徽标；点击按后端路由到主对话或 CLI 标签 */
@@ -155,9 +193,12 @@ const SidebarImpl: React.FC<SidebarProps> = ({
   onOpenOnSide,
   onOpenInFocus,
   quickNav,
+  footerLeading,
+  footerTrailing,
 }) => {
   // Sidebar 是 React.memo，props 稳定时不随根组件重渲染：自己订阅语言，切换后文案才会刷新
   useLocale();
+  const hasUpdateBadge = useSidebarUpdateBadge();
   const { actions } = useAiChatActions();
   // 旧接口（测试里 mock 的 useAiChat）没有 unreadConvos：只读内存里的手动未读
   const legacyState = useAiChat().state;
@@ -256,7 +297,7 @@ const SidebarImpl: React.FC<SidebarProps> = ({
   const projects = useProjects();
   // 创建 / 编辑项目的弹窗：'new' = 新建
   const [projectDialog, setProjectDialog] = useState<Project | 'new' | null>(null);
-  const menuRef = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLSpanElement>(null);
   const newBtnRef = useRef<HTMLButtonElement>(null);
   const newPopRef = useRef<HTMLDivElement | null>(null);
 
@@ -652,10 +693,7 @@ const SidebarImpl: React.FC<SidebarProps> = ({
     searchIndex,
     results,
     shown,
-    activeIdx,
-    setActiveIdx,
     closeSearch,
-    onSearchKey,
     canSearchMore,
   } = useSidebarSearch({
     isDev,
@@ -666,10 +704,11 @@ const SidebarImpl: React.FC<SidebarProps> = ({
     tabsKey,
     historyItems,
     openSessionKeys,
-    open,
-    openHistory,
   });
 
+  const searchLabel = quickNav?.onOpenBotChat
+    ? t('ui.bots.sidebar-search')
+    : t('ui.cli-monitor.search-conversations');
   const newLabel = t('ui.cli-monitor.new-conversation');
 
   const newBtn = (
@@ -700,7 +739,6 @@ const SidebarImpl: React.FC<SidebarProps> = ({
     />
   );
   // 「项目」标题右侧：整理「…」+ 新建项目（「+」），悬停标题时才显示；不分组时（「对话」）只有整理。
-  // 新对话在顶行（不放进任何项目）
   const listOpen = !collapsedWorkspaces.includes(SECTION_WORKSPACES);
   const organize = <OrganizeMenu grouped={groupByWorkspace} onChange={setGroupByWorkspace} />;
   const listActions = wsGroups.grouped ? (
@@ -769,10 +807,14 @@ const SidebarImpl: React.FC<SidebarProps> = ({
     <aside
       className={`${styles.sidebar} ${collapsedOnly ? styles.collapsed : ''}`}
       data-testid="chat-sidebar"
+      data-nomi-part="sidebar"
       // 有胶囊才给会话列表让出顶部那一行（桌面端胶囊在顶栏里，这里就不让了）
       data-pill={pill ? '' : undefined}
       data-panel={collapsed || panelHidden ? undefined : 'open'} // 展开：与右边对话卡片拼成一张（App.css）
     >
+      <PluginSlotHost slot="sidebar.railItem" />
+      <PluginSlotHost slot="sidebar.panel" />
+
       {/* 顶部胶囊：展开时与会话栏同宽、跟着拖动；收起时悬浮在左上角固定位置 */}
       {pill && (
         <div
@@ -793,66 +835,18 @@ const SidebarImpl: React.FC<SidebarProps> = ({
           aria-hidden={panelP.closing || undefined}
         >
           <ConversationCleanupNotice />
-          {/* 顶行：新对话在左，搜索在右；导入在项目行上（导进那个项目） */}
           <div className={styles.top}>
-            {newBtn}
             <button
               type="button"
-              className={styles.headBtn}
+              className={styles.searchTrigger}
               onClick={() => setSearchOpen(true)}
-              aria-label={t('ui.cli-monitor.search-conversations')}
+              aria-label={searchLabel}
               data-testid="sidebar-search-toggle"
             >
               <SearchIcon />
+              <span>{searchLabel}</span>
             </button>
           </div>
-
-          {quickNav && (
-            <div className={quickStyles.quickWorkbench} data-testid="sidebar-quick-workbench">
-              <button
-                type="button"
-                className={quickStyles.quickCard}
-                aria-current={quickNav.openPage === 'tasks' ? 'page' : undefined}
-                onClick={() => {
-                  if (quickNav.openPage === 'tasks') onLeavePage?.();
-                  else quickNav.onOpenTasks();
-                }}
-                data-testid="sidebar-quick-tasks"
-              >
-                <span className={quickStyles.quickCardIcon} aria-hidden="true">
-                  <SIDEBAR_ICONS.tasks size={14} />
-                </span>
-                <span className={quickStyles.quickCardLabel}>
-                  {t('ui.providers-schedule.tasks')}
-                </span>
-                {quickNav.tasksNeedsYou > 0 ? (
-                  <span className={quickStyles.quickBadgeAlert}>{quickNav.tasksNeedsYou}</span>
-                ) : quickNav.tasksRunning > 0 ? (
-                  <span className={quickStyles.quickBadgeCount}>{quickNav.tasksRunning}</span>
-                ) : null}
-              </button>
-              <button
-                type="button"
-                className={quickStyles.quickCard}
-                aria-current={quickNav.openPage === 'fleet' ? 'page' : undefined}
-                onClick={() => {
-                  if (quickNav.openPage === 'fleet') onLeavePage?.();
-                  else quickNav.onOpenFleet();
-                }}
-                data-testid="sidebar-quick-fleet"
-              >
-                <span className={quickStyles.quickCardIcon} aria-hidden="true">
-                  <SIDEBAR_ICONS.agents size={14} />
-                </span>
-                <span className={quickStyles.quickCardLabel}>{t('ui.cli-monitor.fleet')}</span>
-                {quickNav.agentsNeedsYou > 0 ? (
-                  <span className={quickStyles.quickBadgeAlert}>{quickNav.agentsNeedsYou}</span>
-                ) : quickNav.agentsRunning > 0 ? (
-                  <span className={quickStyles.quickBadgeCount}>{quickNav.agentsRunning}</span>
-                ) : null}
-              </button>
-            </div>
-          )}
 
           {/* CLI 模式：agent 竖排 rail 固定在会话列表左侧（不做 52px 那条独立左侧边） */}
           <div className={styles.listBody}>
@@ -889,15 +883,6 @@ const SidebarImpl: React.FC<SidebarProps> = ({
                   onStart={handleNewClick}
                 />
               )}
-              {/* CLI 模式视图为空时不再写说明文字：这一列就是切换器，空着更安静；助手模式保留原来的空态 */}
-              {!isDev &&
-                visible.length === 0 &&
-                !(histVisible && histItems.length > 0) &&
-                !histScanning && (
-                  <div className={styles.empty} data-testid="conversation-list-empty">
-                    {t('ui.chat-settings.no-past-conversations')}
-                  </div>
-                )}
               <SidebarThreads
                 grouped={wsGroups.grouped}
                 wsGroups={wsGroups}
@@ -918,6 +903,17 @@ const SidebarImpl: React.FC<SidebarProps> = ({
                 activeId={rowActiveId}
                 rows={rowProps}
                 headerActions={listActions}
+                newChatAction={newBtn}
+                botsSection={
+                  quickNav?.onCreateBot && (
+                    <SidebarBots
+                      items={quickNav.botsList ?? []}
+                      activeId={quickNav.openPage === 'bots' ? quickNav.activeBotId : undefined}
+                      onOpenChat={quickNav.onOpenBotChat}
+                      onCreate={quickNav.onCreateBot}
+                    />
+                  )
+                }
                 isDev={isDev}
                 bins={bins}
                 onProjectPeek={handleProjectPeek}
@@ -953,18 +949,31 @@ const SidebarImpl: React.FC<SidebarProps> = ({
               />
             </nav>
           </div>
-          {onOpenSettings && (
+          {(footerLeading || footerTrailing || onOpenSettings) && (
             <div className={styles.footer} data-testid="sidebar-footer">
-              <button
-                type="button"
-                className={styles.settingsBtn}
-                onClick={() => onOpenSettings('general')}
-                aria-current={settingsActive ? 'page' : undefined}
-                data-testid="sidebar-settings"
-              >
-                <Icon icon={SIDEBAR_ICONS.settings} size={16} />
-                <span>{t('ui.foundation.settings')}</span>
-              </button>
+              <div className={styles.footerLeft}>{footerLeading}</div>
+              <div className={styles.footerRight}>
+                {footerTrailing}
+                {onOpenSettings && (
+                  <button
+                    type="button"
+                    className={styles.settingsIconBtn}
+                    onClick={() => onOpenSettings('general')}
+                    aria-label={t('ui.foundation.settings')}
+                    aria-current={settingsActive ? 'page' : undefined}
+                    data-testid="sidebar-settings"
+                  >
+                    <Icon icon={SIDEBAR_ICONS.settings} size={18} />
+                    {hasUpdateBadge && (
+                      <span
+                        className={styles.settingsUpdateDot}
+                        data-testid="sidebar-settings-update-dot"
+                        aria-hidden="true"
+                      />
+                    )}
+                  </button>
+                )}
+              </div>
             </div>
           )}
         </div>
@@ -1009,13 +1018,10 @@ const SidebarImpl: React.FC<SidebarProps> = ({
         query={query}
         setQuery={setQuery}
         inputRef={inputRef}
-        onSearchKey={onSearchKey}
         closeSearch={closeSearch}
         searching={searching}
         shown={shown}
         results={results}
-        activeIdx={activeIdx}
-        setActiveIdx={setActiveIdx}
         searchIndex={searchIndex}
         canSearchMore={canSearchMore}
         openingKey={openingKey}
@@ -1026,6 +1032,8 @@ const SidebarImpl: React.FC<SidebarProps> = ({
         onNew={handleNewClick}
         onOpenTask={onOpenTask}
         onOpenAsset={onOpenAsset}
+        bots={quickNav?.botsList}
+        onOpenBot={quickNav?.onOpenBotChat}
         histMenuP={histMenuP}
         setHistMenu={setHistMenu}
         deleteHistory={(h) => void deleteHistory(h)}

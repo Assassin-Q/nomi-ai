@@ -226,7 +226,18 @@ func TestClaudeOfficialSubprocessFailuresNeverFabricateDelivery(t *testing.T) {
 			if mode == "unsupported" || mode == "partial-exit" || mode == "result-error" {
 				wantReceipts = 1
 			}
-			if len(doc.State.Receipts) != wantReceipts || len(doc.State.History) != 2 || len(doc.State.Completed) != 0 {
+			wantHistory := 2
+			if mode == "partial-exit" {
+				wantHistory = 3
+				if len(doc.State.History) != wantHistory {
+					t.Fatal("interrupted stream must retain its partial reply")
+				}
+				reply := doc.State.History[2]
+				if !reply.Stopped || reply.Role != "assistant" || reply.Text != "incomplete partial text" || reply.TurnID != "t_failed" {
+					t.Fatalf("invalid interrupted reply: %+v", reply)
+				}
+			}
+			if len(doc.State.Receipts) != wantReceipts || len(doc.State.History) != wantHistory || len(doc.State.Completed) != 0 {
 				t.Fatalf("fabricated completion or delivery: %+v", doc.State)
 			}
 			if mode != "startup-error" {

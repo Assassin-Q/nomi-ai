@@ -81,7 +81,10 @@ export const NomiConversation: React.FC<
 > = (props) => {
   const managed = useManagedRuntime();
   // 网关在重连 / 换供应商时，等待态显示原因
-  const live = useLiveWithGatewayRetry(useAiChatSelector(selectNomiLive, sameLive));
+  const live = useLiveWithGatewayRetry(
+    useAiChatSelector(selectNomiLive, sameLive),
+    managed?.isCliBackend && managed.view?.phase === 'running' ? managed.view.status : undefined,
+  );
   const modelSwitchTip = useNomiModelSwitchTip(props.messages);
   const backend = props.backend ?? (managed?.isCliBackend ? managed.view?.backend : 'nomi');
   return (
@@ -166,7 +169,7 @@ export const CliBody: React.FC<{
 
 /**
  * Nomi 主对话还没有消息：欢迎屏（图标 + 标题 + 小标题）。
- * 示例问题卡片与模型引导都在输入框一侧，由 App 层渲染。
+ * 缺模型时的引导卡在输入框一侧，由 App 层渲染（见 WelcomeActions）。
  */
 /** 空会话的欢迎屏（非焦点面板没有消息时也用它） */
 export const NomiWelcome: React.FC = () => (

@@ -1,0 +1,211 @@
+.avatar {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  user-select: none;
+  border-radius: var(--cd-radius-md);
+  transform-style: preserve-3d;
+  transition:
+    transform var(--cd-duration-fast) var(--cd-ease-out),
+    box-shadow var(--cd-duration-fast) var(--cd-ease-out);
+}
+
+.avatar:not([data-frameless]) {
+  box-shadow: var(--cd-shadow-sm);
+}
+
+.avatarInteractive:not([data-frameless]):hover {
+  box-shadow: var(--cd-shadow-md);
+}
+
+.floatAnim {
+  animation: avatarFloat 4.2s ease-in-out infinite;
+}
+
+.runningAnim {
+  animation: avatarBounce 1.3s ease-in-out infinite;
+}
+
+.sheen {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.34) 0%,
+    rgba(255, 255, 255, 0.06) 42%,
+    transparent 65%
+  );
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.38);
+  pointer-events: none;
+}
+
+.sizeXs {
+  width: 24px;
+  height: 24px;
+  border-radius: var(--cd-radius-xs);
+}
+
+.sizeSm {
+  width: 30px;
+  height: 30px;
+  border-radius: var(--cd-radius-sm);
+}
+
+.sizeMd {
+  width: 38px;
+  height: 38px;
+  border-radius: var(--cd-radius-md);
+}
+
+.sizeLg {
+  width: 48px;
+  height: 48px;
+  border-radius: var(--cd-radius-lg);
+}
+
+.sizeXl {
+  width: 56px;
+  height: 56px;
+  border-radius: var(--cd-radius-lg);
+}
+
+.svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  border-radius: inherit;
+}
+
+.img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+  border-radius: inherit;
+}
+
+.starTwinkle {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: starTwinkle 3.2s ease-in-out infinite;
+}
+
+.clay,
+.pet {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background-repeat: no-repeat;
+}
+.clay {
+  background-image: url('./art/clay.webp');
+  background-size: 500% 800%;
+}
+.pet {
+  background-image: url('./art/pets.png');
+  background-size: 600% 900%;
+  image-rendering: pixelated;
+}
+.pet[data-state='disabled'] {
+  background-position-x: 100%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pet:not([data-state='disabled']) {
+    animation: petIdle 4.8s steps(1) infinite;
+  }
+  .avatar:hover .pet:not([data-state='disabled']),
+  button:is(:hover, :focus-visible) > .avatar .pet:not([data-state='disabled']),
+  .avatar .pet[data-state='running'] {
+    animation: petActive 0.48s steps(1) infinite;
+  }
+}
+@keyframes petIdle {
+  0%,
+  45%,
+  94% {
+    background-position-x: 0%;
+  }
+  42% {
+    background-position-x: 20%;
+  }
+  86% {
+    background-position-x: 40%;
+  }
+}
+@keyframes petActive {
+  0%,
+  100% {
+    background-position-x: 60%;
+  }
+  50% {
+    background-position-x: 80%;
+  }
+}
+
+.badge {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 10px;
+  height: 10px;
+  border-radius: var(--cd-radius-full);
+  border: 2px solid var(--cd-color-surface);
+}
+
+.badgePending {
+  background: var(--cd-color-warning);
+}
+
+.badgeRunning {
+  background: var(--cd-color-success);
+  box-shadow: 0 0 0 2px var(--cd-color-success-soft);
+}
+
+.badgeDisabled {
+  background: var(--cd-color-neutral);
+}
+
+@keyframes avatarFloat {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-2px);
+  }
+}
+
+@keyframes avatarBounce {
+  0%,
+  100% {
+    transform: translateY(0px) scale(1);
+  }
+  50% {
+    transform: translateY(-2.5px) scale(1.04);
+  }
+}
+
+@keyframes starTwinkle {
+  0%,
+  100% {
+    transform: scale(1) rotate(0deg);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.16) rotate(12deg);
+    opacity: 0.82;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .avatar,
+  .floatAnim,
+  .runningAnim,
+  .starTwinkle {
+    animation: none;
+    transition: none;
+  }
+}

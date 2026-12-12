@@ -13,7 +13,7 @@
 }
 .wsGroup {
   /* 组与组之间留一段空白，靠留白分组，不画线 */
-  margin-bottom: var(--cd-space-4);
+  margin-bottom: var(--cd-space-2);
 }
 .wsEmpty {
   padding: var(--cd-space-1) var(--cd-space-3);
@@ -135,7 +135,37 @@
   color: var(--cd-color-text);
 }
 .wsRecent {
-  margin-top: var(--cd-space-2);
+  margin-top: var(--cd-space-3);
+}
+.wsStudioBadge {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: var(--cd-control-h-2xs);
+  padding: 0 var(--cd-space-1-5);
+  margin-right: var(--cd-space-1);
+  border: 0;
+  border-radius: var(--cd-radius-full);
+  background: transparent;
+  color: var(--cd-color-text-muted);
+  font: inherit;
+  font-size: var(--cd-font-size-xs);
+  cursor: pointer;
+}
+.wsStudioBadge:hover {
+  background: var(--cd-color-hover);
+  color: var(--cd-color-text);
+}
+.wsStudioBadge:focus-visible {
+  outline: 2px solid var(--cd-color-accent-strong);
+  outline-offset: -2px;
+}
+.wsStudioDot {
+  width: 5px;
+  height: 5px;
+  border-radius: var(--cd-radius-full);
+  background: var(--cd-color-accent-strong);
 }
 @media (prefers-reduced-motion: no-preference) {
   .wsNew {

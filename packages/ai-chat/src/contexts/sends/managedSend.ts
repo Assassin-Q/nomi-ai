@@ -7,9 +7,18 @@ import { useCallback, type Dispatch, type MutableRefObject } from 'react';
 
 import { api, hasTransport } from '../../services/api';
 import { isCompaction } from '../../services/compaction';
+import {
+  resolveActiveCustomAgentTurn,
+  type CustomAgentModelOverride,
+} from '../../services/customAgents';
 import type { HarnessTraceEvent } from '../../services/harnessClient';
 import { createManagedMessageId } from '../../services/managedMainChat';
 import { maybeStartManagedSmartTitle } from '../../services/nomiSmartTitle';
+import {
+  hasEnabledPromptHooks,
+  isPromptHookBlockedError,
+  runPromptHooks,
+} from '../../services/promptHooks';
 import { stopReplySpeech } from '../../services/replySpeech';
 import type { ImageAttachment } from '../../services/screenClient';
 import type { ChatMessage } from '../../types/chat';
@@ -56,6 +65,52 @@ export interface SendsOptions {
   steering: MutableRefObject<SteerLedger>;
 }
 
+export type ManagedTurnExtras = {
+  text: string;
+  systemExtra?: string;
+  customAgentId?: string;
+  customAgentVars?: Record<string, string>;
+  modelOverride?: CustomAgentModelOverride;
+};
+
+/** Build stripped user text + customAgentId/vars & modified prompt-hook delta for managed API turns. */
+export async function prepareManagedTurnExtras(
+  content: string,
+  backend?: string | null,
+): Promise<ManagedTurnExtras> {
+  // Custom agents / prompt hooks apply to the managed Nomi API runtime only.
+  if (backend && backend !== 'api') {
+    return { text: content };
+  }
+  const resolved = resolveActiveCustomAgentTurn(content);
+  let hookedExtra: string | undefined;
+  if (hasTransport() && (await hasEnabledPromptHooks())) {
+    try {
+      const persona = (await api.persona.systemPrompt()) ?? '';
+      const hooked = await runPromptHooks(persona);
+      // Go managed_agent already injects the active persona; forward hook output only when modified.
+      if (hooked !== persona && hooked.trim()) {
+        hookedExtra = hooked;
+      }
+    } catch (err) {
+      if (isPromptHookBlockedError(err)) {
+        throw err;
+      }
+      hookedExtra = undefined;
+    }
+  }
+  return {
+    text: resolved.message,
+    ...(hookedExtra ? { systemExtra: hookedExtra } : {}),
+    ...(resolved.agent
+      ? {
+          customAgentId: resolved.agent.id,
+          customAgentVars: { message: resolved.message },
+        }
+      : {}),
+  };
+}
+
 export interface ManagedSendParams {
   client: IPCClient;
   turn: ConversationTurn & { convoId: string };
@@ -63,6 +118,10 @@ export interface ManagedSendParams {
   content: string;
   images?: ImageAttachment[];
   encodedImages?: string[];
+  systemExtra?: string;
+  customAgentId?: string;
+  customAgentVars?: Record<string, string>;
+  modelOverride?: CustomAgentModelOverride;
   baseMessagesOverride?: ChatMessage[];
   /** 显式重试同一轮（复用原来的用户条目，不新增、不改写） */
   retry?: { messageId: string; turnId: string };
@@ -77,6 +136,7 @@ export interface ManagedSendParams {
  * 使用客户端预生成的幂等 messageId 登记 inflight 并在收到权威投影后整体替换；
  * 若在首帧权威投影前失败，则从权威存储对齐回滚未落盘的乐观消息。
  */
+
 export async function runManagedSend({
   client,
   turn,
@@ -84,6 +144,10 @@ export async function runManagedSend({
   content,
   images,
   encodedImages,
+  systemExtra,
+  customAgentId,
+  customAgentVars,
+  modelOverride,
   baseMessagesOverride,
   retry,
   stateRef,
@@ -162,6 +226,9 @@ export async function runManagedSend({
   try {
     await client.sendManagedConversation(turn.convoId, content, onUpdate, signal, {
       messageId,
+      ...(systemExtra?.trim() ? { systemExtra } : {}),
+      ...(customAgentId ? { customAgentId, customAgentVars } : {}),
+      ...(modelOverride ? { modelOverride } : {}),
       ...(encodedImages?.length ? { images: encodedImages } : {}),
       ...(retry ? { retry } : {}),
       onWindowMeta: (meta) => {
@@ -328,7 +395,13 @@ export function buildManagedHandoffSnapshot(
       draftIdx = i;
       break;
     }
-    if (m.role === 'assistant' && !m.stopped && !m.error && m.durationMs === undefined) {
+    if (
+      m.role === 'assistant' &&
+      !m.stopped &&
+      !m.error &&
+      !m.interrupted &&
+      m.durationMs === undefined
+    ) {
       draftIdx = i;
       break;
     }
@@ -392,10 +465,14 @@ export async function runManagedStreamSend({
   if (override) throw new Error(t('ui.chat-settings.managed-unsupported'));
   if (!client.sendManagedConversation) throw new Error(t('ui.chat-settings.managed-ingress'));
 
+  let runtimeBackend: string | undefined;
+  let hasRuntimeBackend = false;
   let encodedImages: string[] | undefined;
   if (images?.length) {
     if (!hasTransport()) throw new Error(t('ui.chat-settings.managed-unsupported'));
     const runtime = await api.conversations.runtimeState({ id: turn.convoId });
+    runtimeBackend = runtime.backend;
+    hasRuntimeBackend = true;
     if (!runtime.capabilities.attachments) {
       throw new Error(
         t('ui.chat-settings.managed-attachments-unsupported', runtime.backend || 'runtime'),
@@ -429,13 +506,41 @@ export async function runManagedStreamSend({
   });
   markOwned();
   dispatch({ type: 'SET_STREAMING', payload: true, convoId: turn.convoId });
+  let sendContent = content;
+  let systemExtra: string | undefined;
+  let customAgentId: string | undefined;
+  let customAgentVars: Record<string, string> | undefined;
+  let modelOverride: CustomAgentModelOverride | undefined;
+  if (hasTransport()) {
+    try {
+      if (!hasRuntimeBackend) {
+        const runtime = await api.conversations.runtimeState({ id: turn.convoId });
+        runtimeBackend = runtime.backend;
+      }
+      const prepared = await prepareManagedTurnExtras(content, runtimeBackend);
+      sendContent = prepared.text;
+      systemExtra = prepared.systemExtra;
+      customAgentId = prepared.customAgentId;
+      customAgentVars = prepared.customAgentVars;
+      modelOverride = prepared.modelOverride;
+    } catch (err) {
+      if (isPromptHookBlockedError(err)) {
+        throw err;
+      }
+      // Fall back to the original content when non-blocking runtime/state prep fails.
+    }
+  }
   await runManagedSend({
     client,
     turn,
     reqId,
-    content,
+    content: sendContent,
     images,
     encodedImages,
+    systemExtra,
+    customAgentId,
+    customAgentVars,
+    modelOverride,
     stateRef,
     dispatch,
     inflight,

@@ -7,12 +7,12 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"sync"
 
 	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/cliplugins/builtin"
 	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/cliplugins/claude"
 	sh "github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/cliplugins/shared"
 	cr "github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/core/chat/conversationruntime"
+	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/core/chat/mainchat/runtimecache"
 	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/core/coding/cli"
 )
 
@@ -127,13 +127,12 @@ type Config struct {
 	ExtraMcp                   []ComputerMcpConfig
 }
 type Factory struct {
-	mu        sync.Mutex
-	resolve   func(string) (Config, error)
-	instances map[string]map[string]*Runtime
+	resolve func(string) (Config, error)
+	*runtimecache.Cache[Runtime]
 }
 
 func New(resolve func(string) (Config, error)) *Factory {
-	return &Factory{resolve: resolve, instances: map[string]map[string]*Runtime{}}
+	return &Factory{resolve: resolve, Cache: runtimecache.New((*Runtime).close)}
 }
 
 // DefaultConfig performs metadata-only discovery. Login is intentionally unverified;
@@ -194,6 +193,9 @@ func (f *Factory) Target(id string) (cr.Target, error) {
 	if cfg.LaunchSig != "" {
 		fingerprint += ":" + cfg.LaunchSig
 	}
+	if cfg.Source != "thirdParty" && cfg.Effort != "" {
+		fingerprint += ":effort=" + cfg.Effort
+	}
 	source := cfg.Source
 	if source == "" {
 		source = "official-default-login-unverified"
@@ -218,27 +220,8 @@ func (f *Factory) Target(id string) (cr.Target, error) {
 		env.Model = "cli-default"
 	}
 	key := identity.Key(env)
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	if f.instances[id] == nil {
-		f.instances[id] = map[string]*Runtime{}
-	}
-	r := f.instances[id][key]
-	if r == nil {
-		r = &Runtime{config: cfg}
-		f.instances[id][key] = r
-	}
+	r, _ := f.Get(id, key, cfg.OnRelease, func() *Runtime {
+		return &Runtime{config: cfg}
+	})
 	return cr.Target{Runtime: r, Identity: identity, Env: env, Effort: cfg.Effort}, nil
-}
-func (f *Factory) Release(id string) {
-	f.mu.Lock()
-	runtimes := f.instances[id]
-	delete(f.instances, id)
-	f.mu.Unlock()
-	for _, r := range runtimes {
-		r.close()
-		if r.config.OnRelease != nil {
-			r.config.OnRelease()
-		}
-	}
 }

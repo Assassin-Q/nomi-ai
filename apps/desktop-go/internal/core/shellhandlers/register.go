@@ -5,18 +5,25 @@ import (
 	"context"
 	"log"
 	"path/filepath"
+	"sync"
 	"time"
 
 	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/contract"
 	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/contract/gen"
 	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/core/app/onboarding"
+	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/core/app/plugins"
 	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/core/app/settings"
 	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/core/app/startup"
 	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/core/app/theme"
+	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/core/app/workbench"
 	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/core/chat/convstore"
 	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/core/chat/mainchat"
+	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/core/coding/extagents"
 	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/core/i18n"
+	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/core/intelligence/customagents"
+	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/core/intelligence/hooks"
 	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/core/services"
+	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/core/workspace/studio"
 )
 
 type Deps struct {
@@ -29,15 +36,25 @@ type Deps struct {
 	LiveWindows func() int
 	// ThemeDialogs：主题包导入 / 导出的系统对话框
 	ThemeDialogs ThemeDialogs
+	// PickDir：插件开发目录挂载的系统目录选择框
+	PickDir func(title string) (string, error)
+	// DeferPluginSync：由宿主 bootstrap 统一追加领域 consumer 后单次触发 SyncConsumers（A1）。
+	DeferPluginSync bool
 }
 
 type Bundle struct {
-	Theme      *theme.Service
-	Startup    *startup.Service
-	Onboarding *onboarding.Service
-	Locale     *i18n.Service
-	Config     *services.ConfigService
-	Settings   *settings.Store
+	Theme        *theme.Service
+	Plugins      *plugins.Service
+	Studio       *studio.Service
+	Workbench    *workbench.Service
+	CustomAgents *customagents.Service
+	ExtAgents    *extagents.Service
+	Hooks        *hooks.Service
+	Startup      *startup.Service
+	Onboarding   *onboarding.Service
+	Locale       *i18n.Service
+	Config       *services.ConfigService
+	Settings     *settings.Store
 	// OnLocaleChange：界面语言变化后回调（= i18n.onChange，人设据此重算）
 	OnLocaleChange []func()
 	// OnStartupChange：启动偏好变化后回调（= startup.onChange，宿主据此显隐桌面角色）
@@ -52,6 +69,41 @@ type Bundle struct {
 	RuntimeListeners *RuntimeListeners
 	// ConvListeners：convstore 写入后的订阅表（供非托管 Nomi 会话同步到手机控制面）。
 	ConvListeners *ConversationListeners
+	extAgentsMu   sync.Mutex
+	extAgentSubs map[uint64]func([]extagents.ExternalAgentDriver)
+	extAgentSeq  uint64
+}
+
+// SubscribeExtAgentsChange thread-safely subscribes to external agent driver changes.
+func (b *Bundle) SubscribeExtAgentsChange(fn func([]extagents.ExternalAgentDriver)) func() {
+	if b == nil || fn == nil {
+		return func() {}
+	}
+	b.extAgentsMu.Lock()
+	if b.extAgentSubs == nil {
+		b.extAgentSubs = make(map[uint64]func([]extagents.ExternalAgentDriver))
+	}
+	b.extAgentSeq++
+	id := b.extAgentSeq
+	b.extAgentSubs[id] = fn
+	b.extAgentsMu.Unlock()
+	return func() {
+		b.extAgentsMu.Lock()
+		delete(b.extAgentSubs, id)
+		b.extAgentsMu.Unlock()
+	}
+}
+
+func (b *Bundle) notifyExtAgentsChange(list []extagents.ExternalAgentDriver) {
+	b.extAgentsMu.Lock()
+	subs := make([]func([]extagents.ExternalAgentDriver), 0, len(b.extAgentSubs))
+	for _, fn := range b.extAgentSubs {
+		subs = append(subs, fn)
+	}
+	b.extAgentsMu.Unlock()
+	for _, fn := range subs {
+		fn(list)
+	}
 }
 
 func Install(d Deps) *Bundle {
@@ -103,9 +155,12 @@ func Install(d Deps) *Bundle {
 	if _, err := b.Conversations.Assets().CollectOrphans(time.Now(), 7*24*time.Hour); err != nil {
 		log.Printf("[conversation-assets] orphan cleanup pending: %v", err)
 	}
+	b.CustomAgents = customagents.New(d.UserData, func(list []customagents.CustomAgent) {
+		r.Emit("customAgents.changed", list)
+	})
 	b.RuntimeListeners = &RuntimeListeners{}
 	b.ConvListeners = &ConversationListeners{}
-	b.ConversationRuntime = InstallConversationRuntimeWith(r, b.Conversations, b.RuntimeListeners)
+	b.ConversationRuntime = InstallConversationRuntimeFull(r, b.Conversations, b.RuntimeListeners, b.CustomAgents)
 	b.ConversationWrites = InstallConversationsWith(r, b.Conversations, b.ConvListeners, b.ConversationRuntime)
 	installConversationExport(r, d.ThemeDialogs)
 	installConversationAttachments(r, b.Conversations, d.ThemeDialogs)
@@ -122,6 +177,47 @@ func Install(d Deps) *Bundle {
 	})
 
 	installCustomThemes(r, b.Theme, d.ThemeDialogs)
+	b.Workbench = workbench.New(d.UserData, func(s workbench.State) {
+		if b.Plugins != nil {
+			b.Plugins.SetSafeMode(s.SafeMode)
+		}
+		r.Emit("workbench.changed", s)
+	})
+	b.Plugins = plugins.New(filepath.Join(d.UserData, "plugins"), func(list []plugins.InstalledPlugin) {
+		r.Emit("plugins.changed", list)
+	})
+	b.Plugins.SetSafeMode(b.Workbench.Get().SafeMode)
+	b.Studio = studio.New(studio.Options{
+		UserData: d.UserData,
+		OnDocChanged: func(ev studio.DocChangedEvent) {
+			r.Emit("studio.docChanged", ev)
+		},
+		OnSummaryChanged: func(sum studio.StudioSummary) {
+			r.Emit("studio.summaryChanged", sum)
+		},
+		OnHandoff: func(ev studio.HandoffEvent) {
+			r.Emit("studio.handoffRequested", ev)
+		},
+	})
+	installWorkbench(r, b.Workbench, d.ThemeDialogs)
+	installPlugins(r, b.Plugins, b.Workbench, b.Theme, d.ThemeDialogs, d.PickDir)
+	installStudio(r, b.Studio)
+	studio.RegisterBridgeMethods(b.Plugins.Bridge(), b.Studio, b.Plugins, d.ThemeDialogs.SaveFile)
+
+	b.ExtAgents = extagents.New(d.UserData, func(list []extagents.ExternalAgentDriver) {
+		b.notifyExtAgentsChange(list)
+		r.Emit("extAgents.changed", list)
+	})
+	b.Hooks = hooks.New(d.UserData, func(list []hooks.HookRule) {
+		r.Emit("hooks.changed", list)
+	})
+	registerShellPluginConsumers(b)
+	if !d.DeferPluginSync {
+		b.Plugins.SyncConsumers()
+	}
+	installCustomAgents(r, b.CustomAgents)
+	installExtAgents(r, b.ExtAgents)
+	installHooks(r, b.Hooks)
 
 	contract.CallTyped(r, gen.ProcStartupGet, func(context.Context, contract.Caller, gen.StartupGetInputT) (gen.StartupGetOutputT, error) {
 		return contract.Transcode[gen.StartupGetOutputT](b.Startup.Get())

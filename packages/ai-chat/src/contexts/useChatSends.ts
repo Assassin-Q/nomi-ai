@@ -8,6 +8,7 @@ import { useCallback } from 'react';
 import { api, hasTransport } from '../services/api';
 import { importChatImages } from '../services/chatImages';
 import { clearTurnPin } from '../services/delegateClient';
+import { fireTurnFinishedHook } from '../services/hooks';
 import {
   hasPendingManagedDefault,
   waitPendingManagedDefault,
@@ -214,6 +215,11 @@ export function useChatSends(options: SendsOptions) {
         if (inflight.current.get(key)?.reqId === reqId) inflight.current.delete(key);
         dispatch({ type: 'SET_STREAMING', payload: false, convoId: turn.convoId });
         dispatch({ type: 'SET_LOADING', payload: false, convoId: turn.convoId, outcome });
+        void fireTurnFinishedHook({
+          outcome,
+          conversationId: turn.convoId ?? '',
+          managed: managed ? '1' : '0',
+        });
       }
     },
     [stateRef, dispatch, activeStream, inflight, maybeIngest, notifyToolStart, steering],

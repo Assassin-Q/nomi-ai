@@ -59,6 +59,7 @@ type turn struct {
 	ctxWindow              *int64
 	costUsd                *float64
 	lastRetryError         string
+	retrying               bool
 }
 
 func cloneTraceEntry(tr *cr.TraceEntry) *cr.TraceEntry {
@@ -249,6 +250,19 @@ func (r *Runtime) NativeSessionMeta() (sessionID, configDir string) {
 		w.mu.Unlock()
 	}
 	return sessionID, configDir
+}
+
+func (r *Runtime) RequiresWarmProcess() bool {
+	r.mu.Lock()
+	w := r.worker
+	keep := !r.closed
+	r.mu.Unlock()
+	if !keep || w == nil {
+		return false
+	}
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.completed && w.failure == "" && !w.stopped
 }
 
 func (r *Runtime) Capabilities() cr.Capabilities {

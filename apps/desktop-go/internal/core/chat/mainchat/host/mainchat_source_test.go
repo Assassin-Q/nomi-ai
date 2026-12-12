@@ -276,6 +276,49 @@ func TestManagedSourceTriStateSwitchAndPrivacy(t *testing.T) {
 	}
 }
 
+func TestCodexReplacementKeepsGatewayBinding(t *testing.T) {
+	gw, model := newTestGatewayForSource(t)
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, change := range []string{"effort", "permission"} {
+		t.Run(change, func(t *testing.T) {
+			cache := newManagedLaunchCache(gw)
+			dir := t.TempDir()
+			pref := mainchat.RuntimeConfig{Source: "thirdParty", Model: model, Effort: "medium", PermissionMode: "ask"}
+			released := 0
+			deps := Deps{Gateway: gw, ContextMcp: func(string, string, string, bool) *McpServerSpec {
+				return &McpServerSpec{Name: "test", OnRelease: func() { released++ }}
+			}}
+			factory := codexrt.New(func(id string) (codexrt.Config, error) {
+				return codexConfigAt(dir, codexrt.Config{Executable: exe, ConfigDir: dir}, pref, id, deps, cache)
+			})
+			defer factory.Release(change)
+			first, err := factory.Target(change)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if change == "effort" {
+				pref.Effort = "high"
+			} else {
+				pref.PermissionMode = "auto"
+			}
+			next, err := factory.Target(change)
+			if err != nil || first.Runtime == next.Runtime {
+				t.Fatalf("expected a new runtime, err=%v", err)
+			}
+			if !gw.Tabs().Has("codex", cache.tabID(change)) || released != 0 {
+				t.Fatalf("replacement lost shared resources: bound=%v, MCP releases=%d", gw.Tabs().Has("codex", cache.tabID(change)), released)
+			}
+			factory.Release(change)
+			if gw.Tabs().Has("codex", cache.tabID(change)) || released != 1 {
+				t.Fatal("final release did not clean up gateway and MCP exactly once")
+			}
+		})
+	}
+}
+
 func TestManagedThirdPartyCacheReuseAndRelease(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("POSIX shell executable LookPath fixture")

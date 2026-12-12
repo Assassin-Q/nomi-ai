@@ -5,6 +5,7 @@ import type { ChatMessage } from '../types/chat';
 import { normalizePlanEntries } from '../utils/toolTrace';
 
 import { DISPLAY_MAX_BYTES, DISPLAY_PAGE_LIMIT } from './conversationStore/types';
+import { toWireModelOverride, type CustomAgentModelOverride } from './customAgents';
 import { stripInlineTextForPathAttachments } from './fileAttachments';
 import type { HarnessTraceEvent } from './harnessClient';
 
@@ -14,6 +15,14 @@ export type ManagedSendOptions = {
   images?: string[];
   messageId?: string;
   turnId?: string;
+  /** System prompt extras for managed API turns (persona hooks + custom agents). */
+  systemExtra?: string;
+  /** Optional custom agent ID resolved and rendered by the Go runtime. */
+  customAgentId?: string;
+  /** Variable bindings expanded into customAgent system prompt. */
+  customAgentVars?: Record<string, string>;
+  /** Per-turn custom-agent model routing; does not persist a session model switch. */
+  modelOverride?: CustomAgentModelOverride;
   retry?: { messageId: string; turnId: string };
   onWindowMeta?: (meta: { hasEarlier: boolean }) => void;
 };
@@ -152,6 +161,18 @@ function buildDraftTrace(state: ManagedRuntimeState): HarnessTraceEvent[] | unde
           text,
           ...(tr.at ? { at: tr.at } : {}),
           ...(tr.endedAt ? { endedAt: tr.endedAt } : {}),
+          ...(tr.textAt !== undefined ? { textAt: tr.textAt } : {}),
+        });
+      }
+      continue;
+    }
+    if (tr.kind === 'interject') {
+      const text = tr.summary || tr.detail;
+      if (text) {
+        out.push({
+          type: 'interject',
+          text,
+          ...(tr.at ? { at: tr.at } : {}),
           ...(tr.textAt !== undefined ? { textAt: tr.textAt } : {}),
         });
       }
@@ -454,6 +475,7 @@ export async function sendManagedConversation(
     const isCliBackend = Boolean(initial.backend && initial.backend !== 'api');
     const wireText =
       !options?.retry && isCliBackend ? stripInlineTextForPathAttachments(text) : text;
+    const wireModelOverride = toWireModelOverride(options?.modelOverride);
     token = await Promise.race([
       api.conversations.runtimeSend({
         id,
@@ -461,6 +483,10 @@ export async function sendManagedConversation(
         turnId,
         text: wireText,
         expectedGeneration: initial.generation,
+        ...(options?.systemExtra?.trim() ? { systemExtra: options.systemExtra } : {}),
+        ...(options?.customAgentId?.trim() ? { customAgentId: options.customAgentId } : {}),
+        ...(options?.customAgentVars ? { customAgentVars: options.customAgentVars } : {}),
+        ...(wireModelOverride ? { modelOverride: wireModelOverride } : {}),
         ...(options?.images?.length ? { images: options.images } : {}),
         ...(options?.retry ? { retry: true } : {}),
       }),

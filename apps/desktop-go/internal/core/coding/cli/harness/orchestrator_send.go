@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/cliplugins/builtin"
-	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/cliplugins/shared"
 	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/clisdk"
 	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/clisdk/rpc"
 	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/core/coding/cli"
@@ -319,7 +318,7 @@ func (o *Orchestrator) runTurn(tab *util.Obj, backend, toCli string, abort *util
 	case "claude":
 		f = o.runClaude(tab, toCli, abort.Signal, normalized, userMessageID)
 	case "dsh":
-		f = o.runDsh(tab, toCli, abort.Signal)
+		f = o.runDshTurn(tab, toCli, abort.Signal, normalized)
 	case "grok":
 		f = o.runGrokTurn(tab, toCli, abort.Signal, normalized)
 	default:
@@ -407,9 +406,11 @@ func (o *Orchestrator) turnOk(id string, tab, current *util.Obj, backend, runCwd
 	}
 	trace := clisdk.BuildTrace(events)
 	use := clisdk.MergeUsage(events)
+	turnModel := modelOf(events, use)
+	o.normalizeTurnUsage(backend, turnModel, use)
 	durationMs := nowMs() - startedAt
 	msg := util.NewObj("id", newMsgID(), "role", "assistant", "content", result.Get("text"), "timestamp", nowMs(), "durationMs", durationMs)
-	withModel(msg, modelOf(events, use))
+	withModel(msg, turnModel)
 	noteResponseModel(msg, id, startedAt)
 	if use != nil {
 		msg.Set("usage", use)
@@ -429,7 +430,7 @@ func (o *Orchestrator) turnOk(id string, tab, current *util.Obj, backend, runCwd
 		outcome = "cli-exit"
 	}
 	delete(o.turnExits, id)
-	m, _ := modelOf(events, use).(string)
+	m, _ := turnModel.(string)
 	qRec := o.prepareQualityLocked(id, quality, startedAt, outcome, "", use, m)
 	hasTask := o.taskSends[id] != nil
 	fin := o.prepareFinishLocked(current, true, str(result, "text"), nil, sbxStatus)
@@ -695,6 +696,48 @@ func (o *Orchestrator) prepareQualityLocked(id string, base *util.Obj, startedAt
 		rec.Set("burst", true)
 	}
 	return rec
+}
+
+func (o *Orchestrator) normalizeTurnUsage(backend string, turnModel any, use *util.Obj) {
+	if use == nil {
+		return
+	}
+	model, _ := turnModel.(string)
+	if model == "" {
+		model, _ = use.Get("model").(string)
+	}
+	model = strings.TrimSpace(model)
+	numOr0 := func(k string) float64 {
+		if p := numP(use.Get(k)); p != nil {
+			return *p
+		}
+		return 0
+	}
+	inTok := numOr0("inputTokens")
+	outTok := numOr0("outputTokens")
+	crTok := numOr0("cacheReadTokens")
+	cwTok := numOr0("cacheWriteTokens")
+	if inTok == 0 && outTok == 0 && crTok == 0 && cwTok == 0 {
+		return
+	}
+	effIn := inTok
+	if backend == "codex" && crTok > 0 {
+		if effIn > crTok {
+			effIn -= crTok
+		} else {
+			effIn = 0
+		}
+	}
+	if o.d.CostOfTokens != nil && model != "" {
+		if c, ok := o.d.CostOfTokens(model, effIn, outTok, crTok, cwTok); ok {
+			use.Set("costUsd", c)
+			return
+		}
+	}
+	if model != "" && (strings.HasPrefix(model, "provider/") || strings.HasPrefix(model, "proxy/") ||
+		(backend == "claude" && !strings.HasPrefix(usage.NormalizeModel(model), "claude-"))) {
+		use.Delete("costUsd")
+	}
 }
 
 func (o *Orchestrator) emitQuality(rec *util.Obj) {
@@ -1027,107 +1070,4 @@ func exitedCause(e error) bool {
 		e = errors.Unwrap(e)
 	}
 	return false
-}
-
-// armHeuristicTitleLocked = armHeuristicTitle：首条启发式标题；仅默认生成名时改写并挂起 pending（须持 o.mu）。
-// RepairTabTitles：启动时修一遍已有标签的标题。以前从本机历史打开的会话可能拿 Nomi 注入的沙箱说明 /
-// 带入的前文当了标题；还叫默认名（「Claude Code 11」）但已经说过话的标签也补上。都按第一句提问起标题
-// （与 armHeuristicTitle 一样截 30 字）；取不到时，坏标题退回默认名，默认名保持不动。空标签不动
-func (o *Orchestrator) RepairTabTitles() {
-	sbxStatus := o.SandboxStatus()
-	o.mu.Lock()
-	var needDisk []string
-	for _, k := range o.tabs.Keys() {
-		tab := o.tabLocked(k)
-		if k == MainTabID || tab == nil || str(tab, "backend") == "nomi" {
-			continue
-		}
-		title := str(tab, "title")
-		head := clisdk.JSTrimStart(title)
-		leaked := strings.HasPrefix(head, clisdk.SandboxNoteStart) || strings.HasPrefix(head, "[Nomi]")
-		if !leaked && !isGeneratedTabTitle(title, str(tab, "backend")) {
-			continue
-		}
-		if o.messages[k] == nil {
-			needDisk = append(needDisk, k)
-		}
-	}
-	o.mu.Unlock()
-
-	diskMsgs := map[string][]*util.Obj{}
-	for _, k := range needDisk {
-		diskMsgs[k] = o.readMessagesFile(k)
-	}
-
-	o.mu.Lock()
-	n := 0
-	for _, k := range o.tabs.Keys() {
-		tab := o.tabLocked(k)
-		if k == MainTabID || tab == nil {
-			continue
-		}
-		backend := str(tab, "backend")
-		if backend == "nomi" {
-			continue
-		}
-		title := str(tab, "title")
-		head := clisdk.JSTrimStart(title)
-		leaked := strings.HasPrefix(head, clisdk.SandboxNoteStart) || strings.HasPrefix(head, "[Nomi]")
-		if !leaked && !isGeneratedTabTitle(title, backend) {
-			continue
-		}
-		msgs := o.messages[k]
-		if msgs == nil {
-			msgs = diskMsgs[k]
-		}
-		var next *string
-		for _, m := range msgs {
-			if m.Get("role") == "user" {
-				if c, _ := m.Get("content").(string); c != "" {
-					next = shared.CleanTitle(c, 30)
-				}
-				break
-			}
-		}
-		switch {
-		case next != nil && *next != title:
-			tab.Set("title", *next)
-		case next == nil && leaked:
-			tab.Set("title", backendTitle(backend))
-		default:
-			continue
-		}
-		n++
-	}
-	var eff *changedEffect
-	if n > 0 {
-		ce := o.prepareChangedLocked(sbxStatus)
-		eff = &ce
-	}
-	o.mu.Unlock()
-	if eff != nil {
-		o.flushChanged(*eff)
-	}
-}
-
-func (o *Orchestrator) armHeuristicTitleLocked(tab *util.Obj, prompt string) {
-	backend := str(tab, "backend")
-	if backend == "nomi" {
-		return
-	}
-	id := str(tab, "id")
-	title := str(tab, "title")
-	if !isGeneratedTabTitle(title, backend) {
-		if _, ok := o.autoTitlePending[id]; !ok {
-			return
-		}
-	}
-	cleaned := shared.CleanTitle(prompt, 30)
-	if cleaned == nil {
-		return
-	}
-	if isGeneratedTabTitle(title, backend) {
-		o.autoTitlePending[id] = struct{}{}
-		tab.Set("title", *cleaned)
-	}
 }

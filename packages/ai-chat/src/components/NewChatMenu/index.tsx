@@ -12,19 +12,31 @@ import {
   IconLeaf as Leaf,
   IconScale as Scale,
 } from '@tabler/icons-react';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 
 import type { NewChatMenuPrefs } from '../../hooks/useNewChatMenuPrefs';
 import { api, hasTransport } from '../../services/api';
 import { notifyConversationsChanged } from '../../services/conversationStore';
 import {
+  getCustomAgents,
+  setActiveChatCustomAgent,
+  subscribeCustomAgents,
+  type CustomAgent,
+} from '../../services/customAgents';
+import {
   formatRunnerSummary,
   presetDisplayLabel,
   type RunnerPreset,
 } from '../../services/delegateClient';
+import {
+  getExternalAgentDrivers,
+  subscribeExternalAgentDrivers,
+  type ExternalAgentDriver,
+} from '../../services/extAgents';
 import type { GatewayState } from '../../services/gatewayClient';
 import type { ConversationBackend } from '../../types/chat';
-import { ENDPOINT_NAME } from '../../utils/endpointBadge';
+import { isExtAgentBackend } from '../../types/chat';
+import { endpointDisplayName, endpointKeyOf } from '../../utils/endpointBadge';
 import { confirmDialog } from '../ConfirmDialog';
 import { EndpointIcon } from '../EndpointIcon';
 import { ProjectPicker } from '../ProjectPicker';
@@ -90,6 +102,13 @@ export const NewChatMenu: React.FC<NewChatMenuProps> = ({
   const [customizing, setCustomizing] = useState(false);
 
   const missing = (b: ConversationBackend) => isBackendMissing(b, bins, strictBins);
+  const customAgents = useSyncExternalStore(subscribeCustomAgents, getCustomAgents).filter(
+    (a) => a.enabled,
+  );
+  const extAgents = useSyncExternalStore(
+    subscribeExternalAgentDrivers,
+    getExternalAgentDrivers,
+  ).filter((d: ExternalAgentDriver) => d.enabled);
 
   const resolved = useMemo(() => {
     if (!customization) {
@@ -207,18 +226,20 @@ export const NewChatMenu: React.FC<NewChatMenuProps> = ({
               const selIdx = resolved.selectedClis.indexOf(cli);
               const canUp = checked && selIdx > 0;
               const canDown = checked && selIdx >= 0 && selIdx < resolved.selectedClis.length - 1;
+              const epKey = endpointKeyOf(cli);
+              const epLabel = endpointDisplayName(cli);
               return (
                 <div key={cli} className={styles.customizeRow}>
                   <label className={styles.customizeCheckLabel}>
                     <input
                       type="checkbox"
                       checked={checked}
-                      aria-label={t('ui.cli-monitor.new-chat-toggle-backend', ENDPOINT_NAME[cli])}
+                      aria-label={t('ui.cli-monitor.new-chat-toggle-backend', epLabel)}
                       data-testid={`new-chat-toggle-${cli}`}
                       onChange={() => toggleCli(cli)}
                     />
-                    <EndpointIcon backend={cli} size={15} decorative />
-                    <span>{ENDPOINT_NAME[cli]}</span>
+                    <EndpointIcon backend={epKey} size={15} decorative />
+                    <span>{epLabel}</span>
                     {missing(cli) && (
                       <span className={styles.hint}>{t('ui.mascot-theme.not-installed')}</span>
                     )}
@@ -228,7 +249,7 @@ export const NewChatMenu: React.FC<NewChatMenuProps> = ({
                       type="button"
                       className={styles.orderBtn}
                       disabled={!canUp}
-                      aria-label={t('ui.models.move-up', ENDPOINT_NAME[cli])}
+                      aria-label={t('ui.models.move-up', epLabel)}
                       data-testid={`new-chat-move-up-${cli}`}
                       onClick={() => moveCli(cli, -1)}
                     >
@@ -238,7 +259,7 @@ export const NewChatMenu: React.FC<NewChatMenuProps> = ({
                       type="button"
                       className={styles.orderBtn}
                       disabled={!canDown}
-                      aria-label={t('ui.models.move-down', ENDPOINT_NAME[cli])}
+                      aria-label={t('ui.models.move-down', epLabel)}
                       data-testid={`new-chat-move-down-${cli}`}
                       onClick={() => moveCli(cli, 1)}
                     >
@@ -294,6 +315,54 @@ export const NewChatMenu: React.FC<NewChatMenuProps> = ({
               <div className={styles.divider} role="separator" />
             </>
           )}
+          {customAgents.length > 0 && (
+            <>
+              <div className={styles.groupLabel} data-testid="new-chat-custom-agents">
+                {t('ui.models.new-chat-custom-agents')}
+              </div>
+              {customAgents.map((agent: CustomAgent) => (
+                <button
+                  key={agent.id}
+                  type="button"
+                  role="menuitem"
+                  className={styles.item}
+                  data-testid={`new-chat-custom-agent-${agent.id}`}
+                  onClick={() => {
+                    setActiveChatCustomAgent(agent.id);
+                    onPick('nomi');
+                  }}
+                >
+                  <span className={styles.name}>{agent.name}</span>
+                  <span className={styles.hint}>{agent.triggerPrefix ?? ''}</span>
+                </button>
+              ))}
+              <div className={styles.divider} role="separator" />
+            </>
+          )}
+          {extAgents.length > 0 && (
+            <>
+              <div className={styles.groupLabel} data-testid="new-chat-ext-agents">
+                {t('ui.models.new-chat-ext-agents')}
+              </div>
+              {extAgents.map((driver: ExternalAgentDriver) => (
+                <button
+                  key={driver.id}
+                  type="button"
+                  role="menuitem"
+                  className={styles.item}
+                  data-testid={`new-chat-ext-agent-${driver.id}`}
+                  onClick={() => {
+                    setActiveChatCustomAgent(null);
+                    onPick(`ext.${driver.id}` as ConversationBackend);
+                  }}
+                >
+                  <span className={styles.name}>{driver.name}</span>
+                  <span className={styles.hint}>{driver.protocol}</span>
+                </button>
+              ))}
+              <div className={styles.divider} role="separator" />
+            </>
+          )}
           {resolved.visible.map((b) => (
             <button
               key={b}
@@ -302,11 +371,14 @@ export const NewChatMenu: React.FC<NewChatMenuProps> = ({
               className={styles.item}
               disabled={missing(b)}
               data-testid={itemTestId(b)}
-              onClick={() => onPick(b)}
+              onClick={() => {
+                setActiveChatCustomAgent(null);
+                onPick(b);
+              }}
             >
               <span className={styles.name}>
-                <EndpointIcon backend={b} size={16} decorative />
-                {ENDPOINT_NAME[b]}
+                <EndpointIcon backend={isExtAgentBackend(b) ? 'nomi' : b} size={16} decorative />
+                {endpointDisplayName(b)}
               </span>
               <span className={styles.hint}>
                 {missing(b)

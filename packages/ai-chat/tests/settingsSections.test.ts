@@ -8,9 +8,10 @@ import {
 } from '../src/components/SettingsView/sections';
 
 describe('设置分区：合并后的菜单', () => {
-  it('12 个分区；Nomi 自己的设置单独一个分区，紧跟通用；模型与 Agents合并为 ai；插件市场与实验性功能独立分区', () => {
+  it('13 个分区；工作台定制与 Nomi 紧跟通用；模型与 Agents 合并为 ai；插件市场与实验性功能独立分区', () => {
     expect(SETTINGS_SECTIONS.map((s) => s.id)).toEqual([
       'general',
+      'studio',
       'nomi',
       'ai',
       'usage',
@@ -27,6 +28,7 @@ describe('设置分区：合并后的菜单', () => {
     expect(SETTINGS_SECTIONS.some((s) => (s.id as string) === 'shortcuts')).toBe(false);
     expect(SETTINGS_SECTIONS.map((s) => s.label)).toEqual([
       'ui.chat-settings.general',
+      'ui.chat-settings.workbench-studio',
       'ui.chat-settings.nomi-section',
       'ui.chat-settings.models-and-coding',
       'ui.chat-settings.usage-and-analytics',

@@ -603,8 +603,15 @@ func TestCodexOfficialSubprocessStartupAndTurnFailuresNeverFabricate(t *testing.
 			}
 			awaitCodex(t, c, phase)
 			doc, err := store.ReadManaged("c")
-			if err != nil || len(doc.State.Completed) != 0 || len(doc.State.History) != 2 {
+			if err != nil || len(doc.State.Completed) != 0 || len(doc.State.Receipts) != 0 {
 				t.Fatalf("fabricated completion: %+v %v", doc.State, err)
+			}
+			if mode == "failed" {
+				if len(doc.State.History) != 3 || doc.State.History[2].Role != "assistant" || !doc.State.History[2].Stopped || doc.State.History[2].Text != "partial before failure" {
+					t.Fatalf("expected stopped partial assistant entry on failed turn: %+v", doc.State.History)
+				}
+			} else if len(doc.State.History) != 2 {
+				t.Fatalf("unexpected history on startup/init failure: %+v", doc.State.History)
 			}
 			if x.dir == "" {
 				t.Fatal("fixture dir")

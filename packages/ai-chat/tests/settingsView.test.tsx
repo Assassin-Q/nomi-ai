@@ -398,13 +398,14 @@ describe('SettingsView 合并后的标签页分区', () => {
     expect(within(q).getByRole('tablist')).toBeTruthy();
   }, 20_000);
 
-  it('菜单有 12 个分区：Nomi 紧跟通用，模型与 Agents合并为 ai，插件市场紧跟扩展，实验性功能在隐私之后，关于在最后', () => {
+  it('菜单有 13 个分区：工作台定制与 Nomi 紧跟通用，模型与 Agents 合并为 ai，插件市场紧跟扩展，实验性功能在隐私之后，关于在最后', () => {
     const r = render(<Harness onClose={() => undefined} />);
     const ids = r
       .getAllByTestId(/^settings-nav-/)
       .map((e) => e.getAttribute('data-testid')!.replace('settings-nav-', ''));
     expect(ids).toEqual([
       'general',
+      'studio',
       'nomi',
       'ai',
       'usage',

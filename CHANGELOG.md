@@ -5,6 +5,38 @@ All notable changes to Nomi. Generated from [changesets](.changeset/) by
 
 ## Unreleased
 
+### Fixes
+
+- **chat:** Preserve active CLI sessions and gateway credentials when a switch fails, isolate MCP access by backend, and keep sessions that cannot safely resume alive during idle cleanup. Apply reasoning effort changes and show Claude and Codex retries and turn errors. (`@nomi-ai/desktop-go` patch, `@nomi-ai/ai-chat` patch)
+
+### Maintenance
+
+- **release:** empty changeset after archiving 2.6.0
+
+### Other
+
+- **chat,desktop-go:** keep the session list equal to what is on disk across restarts — the kernel drops index rows that a deletion fence already covers (and heals the index at startup, while the writer lock now waits instead of failing), and a state snapshot taken while writes were still landing can no longer replace the view index, so a just-created conversation is no longer lost and a just-deleted one no longer comes back. Permanent delete also waits for the kernel to confirm: when the write does not land (retries exhausted, rejected, or the window has no kernel) the row is put back in the list instead of disappearing until the next restart. Store delete/fence/heal steps are now logged, so a failed delete is visible in `userData/logs`. (`@nomi-ai/ai-chat` patch, `@nomi-ai/desktop-go` patch)
+- **chat:** retrying an interrupted turn now resumes from the last completed step instead of replaying the whole turn. When a turn dies mid-flight (gateway disconnect, dropped stream) the retry used to rewind the conversation back to the user message and send that text again — every completed tool call was thrown away and re-run, the context doubled, and the workspace was left unrolled-back. The retry button now reuses the same user entry (`runtimeSend` with `retry: true`, an entry point that already existed but was not wired to the button): completed steps and tool results stay in the conversation, and the kernel keeps the interrupted half-written reply out of the request history, so the model picks up where it stopped. Editing the message before resending still rewinds as before. (`@nomi-ai/ai-chat` patch, `@nomi-ai/desktop-go` patch)
+- **desktop-go:** the conversation store now tidies itself up at startup (`convstore.GC`) — it reaps empty shells that were never used (no messages, no CLI tab, not the current or most recent conversation, older than 24 hours), previews and per-conversation lock files that no longer belong to anything, and nothing else: conversations with messages, deletion fences, CLI tab mirrors and detached records are never touched, and historical orphan message files are left exactly as they are. Losing an index row is no longer silent either — rows without a usable id, duplicate rows (the one with more messages wins) and message files that have no index row and no fence are all logged, while `TestNewConversationStaysAcrossRestartsAndWrites` pins the invariant that a conversation without an explicit permanent delete keeps both its row and its content across restarts, GC and index healing. (`@nomi-ai/desktop-go` patch)
+- Fix Codex follow-ups sent during a running turn so they appear as user-side messages in live and saved conversations. (`@nomi-ai/ai-chat` patch)
+
+## 2.6.0 — 2026-12-12
+
+### Features
+
+- **bots:** Choose a CLI or built-in model in one shared picker for Bot creation and workflow generation, and personalize Bots with animated CLI pixel pets and multi-angle 3D portraits on transparent backgrounds. (`@nomi-ai/contract` patch, `@nomi-ai/i18n` patch)
+- **bots:** Choose a model and track elapsed time while workflow generation is protected from accidental dismissal. Preview and edit workflows, browse templates by scenario and jump from failed runs to the relevant settings. (`@nomi-ai/i18n` patch, `@nomi-ai/ui` patch, `@nomi-ai/contract` patch)
+- **bots:** Create a Bot from a preset or a short description, review automation settings before enabling, and edit starter messages or retry failed messages without losing the draft. (`@nomi-ai/i18n` patch)
+- **bots:** Give each Bot multiple workflows, conversational history and intent-based task suggestions. Preview a workflow example without starting a run or requesting approval. Show the generated response during review and after approval instead of internal receipts. (`@nomi-ai/contract` patch, `@nomi-ai/i18n` patch)
+- **bots:** Reuse local GitHub CLI sign-in and linked accounts for GitHub workflows. Create missing connectors directly from workflow previews, browse accessible repositories, choose what to poll, and select workflows with Ctrl/Cmd+Enter without sending the draft. Use Ctrl/Cmd+Shift+Enter to run. (`@nomi-ai/i18n` patch, `@nomi-ai/contract` patch)
+- **chat:** move the CLI-mode toggle into the sidebar user menu, show the computer name at the bottom, and remove the empty-chat prompt cards (`@nomi-ai/i18n` patch, `@nomi-ai/contract` patch)
+
+### Fixes
+
+- **bots,chat:** Restrict parallel connector steps to automatic reads, stop external writes when the journal is unavailable, and recover approved steps after a restart. Show editable action parameters in both chat and the approval inbox. Retain the original custom agent prompt and model when retrying an interrupted turn. (`@nomi-ai/i18n` patch)
+- **chat:** Preserve active CLI sessions and gateway credentials when a switch fails, isolate MCP access by backend, and keep sessions that cannot safely resume alive during idle cleanup. Apply reasoning effort changes and show Claude and Codex retries and turn errors. (`@nomi-ai/desktop-go` patch, `@nomi-ai/ai-chat` patch)
+- **workbench:** harden 2.6 plugin permissions, studio bridge scopes, bot governance, and workbench UI architecture (`@nomi-ai/contract` patch, `@nomi-ai/i18n` patch, `@nomi-ai/ai-sdk-client` patch, `@nomi-ai/plugin-sdk` patch)
+
 ### Maintenance
 
 - **release:** empty changeset after archiving 2.5.22
@@ -14,6 +46,13 @@ All notable changes to Nomi. Generated from [changesets](.changeset/) by
 - **chat,desktop-go:** keep the session list equal to what is on disk across restarts — the kernel drops index rows that a deletion fence already covers (and heals the index at startup, while the writer lock now waits instead of failing), and a state snapshot taken while writes were still landing can no longer replace the view index, so a just-created conversation is no longer lost and a just-deleted one no longer comes back. Permanent delete also waits for the kernel to confirm: when the write does not land (retries exhausted, rejected, or the window has no kernel) the row is put back in the list instead of disappearing until the next restart. Store delete/fence/heal steps are now logged, so a failed delete is visible in `userData/logs`. (`@nomi-ai/ai-chat` patch, `@nomi-ai/desktop-go` patch)
 - **chat:** retrying an interrupted turn now resumes from the last completed step instead of replaying the whole turn. When a turn dies mid-flight (gateway disconnect, dropped stream) the retry used to rewind the conversation back to the user message and send that text again — every completed tool call was thrown away and re-run, the context doubled, and the workspace was left unrolled-back. The retry button now reuses the same user entry (`runtimeSend` with `retry: true`, an entry point that already existed but was not wired to the button): completed steps and tool results stay in the conversation, and the kernel keeps the interrupted half-written reply out of the request history, so the model picks up where it stopped. Editing the message before resending still rewinds as before. (`@nomi-ai/ai-chat` patch, `@nomi-ai/desktop-go` patch)
 - **desktop-go:** the conversation store now tidies itself up at startup (`convstore.GC`) — it reaps empty shells that were never used (no messages, no CLI tab, not the current or most recent conversation, older than 24 hours), previews and per-conversation lock files that no longer belong to anything, and nothing else: conversations with messages, deletion fences, CLI tab mirrors and detached records are never touched, and historical orphan message files are left exactly as they are. Losing an index row is no longer silent either — rows without a usable id, duplicate rows (the one with more messages wins) and message files that have no index row and no fence are all logged, while `TestNewConversationStaysAcrossRestartsAndWrites` pins the invariant that a conversation without an explicit permanent delete keeps both its row and its content across restarts, GC and index healing. (`@nomi-ai/desktop-go` patch)
+- Apply custom-agent per-turn model overrides (without runtimeSwitch), auto-fire remaining lifecycle hooks, execute WASM hooks via wazero, and host the remaining sandboxed UI slot surfaces. (`@nomi-ai/contract` patch)
+- Fix Codex follow-ups sent during a running turn so they appear as user-side messages in live and saved conversations. (`@nomi-ai/ai-chat` patch)
+- Keep conversation sections together, open Bot creation in the main area from a separate sidebar section, and show only enabled Bots in the sidebar and search. Confirming a generated workflow creates and enables it in one step. The workflow dialog has a single close action. (`@nomi-ai/i18n` patch)
+- Prevent duplicate Bot deliveries on retry, resume interrupted runs after stale leases expire, and preserve schedule cursors when admission fails. Keep the previous plugin version and Studio revision available after a failed write. (`@nomi-ai/contract` patch)
+- Resolve custom-agent fallbackChainId as provider/model for per-turn fallback retry, auto-fire file:changed via inotify on project roots, and mount UI slots inside their matching controls. (`@nomi-ai/contract` patch)
+- Wire 2.6.0 plugin contributions: apply exported workbench themes, backgrounds, and layout-only presets on enable; require a hex sha256 and block private addresses after DNS resolution for marketplace installs; expose plugin skills, MCP servers, and character packs to the services that use them; connect custom agents and prompt lifecycle hooks into the non-managed chat path. (`@nomi-ai/plugin-sdk` patch)
+- Wire managed-conversation custom agents and prompt hooks via runtimeSend systemExtra, register enabled external agent drivers into mainchat as ext.<id> (exec/HTTP/ACP/stream-json), and fire turn:finished hooks after chat turns. (`@nomi-ai/contract` patch, `@nomi-ai/i18n` patch)
 
 ## 2.5.22 — 2026-12-10
 
@@ -40,6 +79,13 @@ All notable changes to Nomi. Generated from [changesets](.changeset/) by
 ### Maintenance
 
 - **release:** empty changeset after archiving 2.5.20
+
+### Other
+
+- Apply custom-agent per-turn model overrides (without runtimeSwitch), auto-fire remaining lifecycle hooks, execute WASM hooks via wazero, and host the remaining sandboxed UI slot surfaces. (`@nomi-ai/contract` patch)
+- Resolve custom-agent fallbackChainId as provider/model for per-turn fallback retry, auto-fire file:changed via inotify on project roots, and mount UI slots inside their matching controls. (`@nomi-ai/contract` patch)
+- Wire 2.6.0 plugin contributions: apply exported workbench themes, backgrounds, and layout-only presets on enable; require a hex sha256 and block private addresses after DNS resolution for marketplace installs; expose plugin skills, MCP servers, and character packs to the services that use them; connect custom agents and prompt lifecycle hooks into the non-managed chat path. (`@nomi-ai/plugin-sdk` patch)
+- Wire managed-conversation custom agents and prompt hooks via runtimeSend systemExtra, register enabled external agent drivers into mainchat as ext.<id> (exec/HTTP/ACP/stream-json), and fire turn:finished hooks after chat turns. (`@nomi-ai/contract` patch, `@nomi-ai/i18n` patch)
 
 ## 2.5.20 — 2026-12-09
 

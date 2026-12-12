@@ -2,7 +2,7 @@
 # 列：状态(IMPL=已注册处理器 / STUB=procs.Install 补的 UNAVAILABLE 桩)  kind  过程名。
 # 规则：STUB 集合只减不增（shrink-only）；新增契约过程必须在 Go 端实现，禁止新增桩。
 # 更新：go test ./internal/procs/ -run TestCapabilityMatrix -update
-# 合计 595：已实现 595，桩 0。
+# 合计 704：已实现 704，桩 0。
 
 [agents] 已实现 3 / 桩 0
 IMPL	mutation	agents.scan
@@ -54,6 +54,47 @@ IMPL	query	ai.userQuestion.pending
 [appIcon] 已实现 2 / 桩 0
 IMPL	query	appIcon.get
 IMPL	mutation	appIcon.set
+
+[blackboards] 已实现 11 / 桩 0
+IMPL	mutation	blackboards.create
+IMPL	mutation	blackboards.delete
+IMPL	mutation	blackboards.deleteEntry
+IMPL	query	blackboards.get
+IMPL	query	blackboards.list
+IMPL	query	blackboards.listEntries
+IMPL	query	blackboards.listLeases
+IMPL	query	blackboards.listRevisions
+IMPL	mutation	blackboards.putEntry
+IMPL	mutation	blackboards.releaseLease
+IMPL	mutation	blackboards.update
+
+[bots] 已实现 26 / 桩 0
+IMPL	mutation	bots.cancelRun
+IMPL	mutation	bots.chat
+IMPL	mutation	bots.create
+IMPL	mutation	bots.delete
+IMPL	mutation	bots.deleteLedger
+IMPL	query	bots.dialogue
+IMPL	mutation	bots.dismissDlq
+IMPL	mutation	bots.example
+IMPL	mutation	bots.generateFromPrompt
+IMPL	query	bots.get
+IMPL	query	bots.getRunDetail
+IMPL	mutation	bots.instantiateTemplate
+IMPL	query	bots.list
+IMPL	query	bots.listDlq
+IMPL	query	bots.listInbox
+IMPL	query	bots.listLedger
+IMPL	query	bots.listRuns
+IMPL	query	bots.listTemplates
+IMPL	mutation	bots.replayDlq
+IMPL	mutation	bots.replayFromStep
+IMPL	mutation	bots.resolveInbox
+IMPL	mutation	bots.setEnabled
+IMPL	mutation	bots.triggerManual
+IMPL	mutation	bots.update
+IMPL	mutation	bots.upsertLedger
+IMPL	query	bots.validateDag
 
 [browserWindow] 已实现 7 / 桩 0
 IMPL	mutation	browserWindow.close
@@ -135,13 +176,24 @@ IMPL	query	computer.state
 IMPL	mutation	computer.stop
 IMPL	mutation	computer.updateSettings
 
-[connections] 已实现 6 / 桩 0
+[connections] 已实现 7 / 桩 0
 IMPL	mutation	connections.addGithub
 IMPL	mutation	connections.check
 IMPL	query	connections.detect
+IMPL	query	connections.githubRepos
 IMPL	query	connections.list
 IMPL	mutation	connections.rebind
 IMPL	mutation	connections.remove
+
+[connectors] 已实现 8 / 桩 0
+IMPL	mutation	connectors.create
+IMPL	mutation	connectors.delete
+IMPL	query	connectors.list
+IMPL	mutation	connectors.rotateWebhookSecret
+IMPL	mutation	connectors.setTunnelBaseUrl
+IMPL	mutation	connectors.test
+IMPL	mutation	connectors.update
+IMPL	query	connectors.webhookStatus
 
 [conversations] 已实现 37 / 桩 0
 IMPL	mutation	conversations.append
@@ -181,6 +233,13 @@ IMPL	mutation	conversations.runtimeUpdateMeta
 IMPL	mutation	conversations.setPointers
 IMPL	query	conversations.state
 IMPL	mutation	conversations.upsertMessage
+
+[customAgents] 已实现 5 / 桩 0
+IMPL	mutation	customAgents.delete
+IMPL	query	customAgents.list
+IMPL	query	customAgents.renderPrompt
+IMPL	mutation	customAgents.save
+IMPL	query	customAgents.templates
 
 [delegate] 已实现 6 / 桩 0
 IMPL	mutation	delegate.clearPin
@@ -253,6 +312,12 @@ IMPL	mutation	ext.skillSave
 IMPL	mutation	ext.skillToggle
 IMPL	query	ext.skillsContext
 IMPL	query	ext.skillsList
+
+[extAgents] 已实现 4 / 桩 0
+IMPL	mutation	extAgents.delete
+IMPL	query	extAgents.list
+IMPL	mutation	extAgents.probe
+IMPL	mutation	extAgents.save
 
 [fleet] 已实现 7 / 桩 0
 IMPL	mutation	fleet.archive
@@ -377,6 +442,13 @@ IMPL	query	history.index
 IMPL	query	history.list
 IMPL	mutation	history.open
 
+[hooks] 已实现 5 / 桩 0
+IMPL	mutation	hooks.delete
+IMPL	mutation	hooks.dispatch
+IMPL	query	hooks.events
+IMPL	query	hooks.list
+IMPL	mutation	hooks.save
+
 [hub] 已实现 1 / 桩 0
 IMPL	mutation	hub.export
 
@@ -499,6 +571,27 @@ IMPL	mutation	onboarding.setProfile
 IMPL	query	persona.get
 IMPL	query	persona.systemPrompt
 
+[plugins] 已实现 19 / 桩 0
+IMPL	mutation	plugins.bridgeCall
+IMPL	mutation	plugins.deleteMarketplaceSource
+IMPL	mutation	plugins.exportBundle
+IMPL	mutation	plugins.grant
+IMPL	mutation	plugins.installData
+IMPL	mutation	plugins.installFile
+IMPL	mutation	plugins.installFromMarketplace
+IMPL	query	plugins.list
+IMPL	query	plugins.marketplaceCatalog
+IMPL	query	plugins.marketplaceSources
+IMPL	mutation	plugins.mountClose
+IMPL	mutation	plugins.mountDev
+IMPL	mutation	plugins.mountOpen
+IMPL	mutation	plugins.reload
+IMPL	mutation	plugins.saveLoopbackMarketplaceSource
+IMPL	mutation	plugins.saveMarketplaceSource
+IMPL	mutation	plugins.setEnabled
+IMPL	mutation	plugins.setSettings
+IMPL	mutation	plugins.uninstall
+
 [project] 已实现 12 / 桩 0
 IMPL	mutation	project.create
 IMPL	query	project.list
@@ -561,6 +654,28 @@ IMPL	mutation	sideTerminal.write
 [startup] 已实现 2 / 桩 0
 IMPL	query	startup.get
 IMPL	mutation	startup.set
+
+[studio] 已实现 20 / 桩 0
+IMPL	mutation	studio.acceptRevision
+IMPL	mutation	studio.addComment
+IMPL	mutation	studio.arrangeLayout
+IMPL	mutation	studio.createDoc
+IMPL	mutation	studio.deleteDoc
+IMPL	query	studio.getDoc
+IMPL	query	studio.getItems
+IMPL	query	studio.getOutline
+IMPL	query	studio.getRevisionDiff
+IMPL	mutation	studio.handoff
+IMPL	query	studio.listDocs
+IMPL	query	studio.listRevisions
+IMPL	mutation	studio.patchItems
+IMPL	mutation	studio.replyComment
+IMPL	mutation	studio.resolveComment
+IMPL	mutation	studio.restoreRevision
+IMPL	query	studio.summary
+IMPL	mutation	studio.updatePages
+IMPL	mutation	studio.upsertEdges
+IMPL	mutation	studio.upsertItems
 
 [swarm] 已实现 16 / 桩 0
 IMPL	mutation	swarm.ackNotification
@@ -696,6 +811,18 @@ IMPL	query	window.platform
 IMPL	mutation	window.quit
 IMPL	mutation	window.setAlwaysOnTop
 IMPL	mutation	window.setPosition
+
+[workbench] 已实现 10 / 桩 0
+IMPL	mutation	workbench.deleteCssSnippet
+IMPL	mutation	workbench.deleteLayoutPreset
+IMPL	query	workbench.get
+IMPL	mutation	workbench.pickMedia
+IMPL	mutation	workbench.reset
+IMPL	mutation	workbench.saveCssSnippet
+IMPL	mutation	workbench.saveLayoutPreset
+IMPL	mutation	workbench.setBackground
+IMPL	mutation	workbench.setLayout
+IMPL	mutation	workbench.setSafeMode
 
 [workspace] 已实现 2 / 桩 0
 IMPL	mutation	workspace.checkpointRestore

@@ -75,8 +75,9 @@ func (a *bootstrapApp) initFoundation() {
 	a.router = contract.NewRouter()
 
 	a.bundle = shellhandlers.Install(shellhandlers.Deps{
-		UserData: a.userData,
-		Router:   a.router,
+		UserData:        a.userData,
+		Router:          a.router,
+		DeferPluginSync: true,
 		OpenChat: func() {
 			if a.sh != nil {
 				a.sh.Show(shell.Chat)
@@ -120,6 +121,9 @@ func (a *bootstrapApp) initFoundation() {
 				}
 				return d.SaveFile(title, defaultName, []shell.FileFilter{{Name: filterName, Extensions: exts}})
 			},
+		},
+		PickDir: func(title string) (string, error) {
+			return hostPorts{sh: &a.sh}.PickDir(title, "", "")
 		},
 	})
 	a.isl = island.New(filepath.Join(a.userData, "island.json"), mascothandlers.Platform())

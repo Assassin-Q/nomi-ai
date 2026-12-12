@@ -1,0 +1,279 @@
+import { Button, Icon, Input, Textarea, t, useLocale } from '@nomi-ai/ui';
+import { IconSparkles } from '@tabler/icons-react';
+import {
+  Background,
+  BackgroundVariant,
+  Controls,
+  MiniMap,
+  ReactFlow,
+  ReactFlowProvider,
+  type NodeTypes,
+} from '@xyflow/react';
+import '@xyflow/react/dist/style.css';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+
+import { BotFlowNode } from './BotFlowNode';
+import styles from './DagEditor.module.css';
+import { DagToolbar } from './DagToolbar';
+import { NodeInspector } from './NodeInspector';
+import { NodePalette } from './NodePalette';
+import type {
+  Blackboard,
+  BotRunDetail,
+  BotSpec,
+  ConnectorConfig,
+  PlaybookDAG,
+  ValidationIssue,
+} from './types';
+import { useDagFlowHandlers } from './useDagFlowHandlers';
+import { autoLayoutDag, playbookToYaml, yamlToPlaybook } from './yamlCodec';
+
+const nodeTypes: NodeTypes = { botNode: BotFlowNode };
+const EMPTY_ISSUES: ValidationIssue[] = [];
+
+export interface DagEditorProps {
+  botId?: string;
+  dag: PlaybookDAG;
+  connectors?: ConnectorConfig[];
+  boards?: Blackboard[];
+  bots?: BotSpec[];
+  onChange: (next: PlaybookDAG) => void;
+  validationIssues?: ValidationIssue[];
+  runDetail?: BotRunDetail | null;
+  onSave?: () => void;
+  onTestRun?: () => void;
+  onGenerateFromPrompt?: (prompt: string) => Promise<void> | void;
+  onReplayFromStep?: (nodeId: string) => void;
+  onOpenHITL?: () => void;
+  onExitXRay?: () => void;
+}
+
+const DagCanvasInner: React.FC<DagEditorProps> = ({
+  botId = '',
+  dag,
+  connectors,
+  boards,
+  bots,
+  onChange,
+  validationIssues = EMPTY_ISSUES,
+  runDetail = null,
+  onSave,
+  onTestRun,
+  onGenerateFromPrompt,
+  onReplayFromStep,
+  onOpenHITL,
+  onExitXRay,
+}) => {
+  useLocale();
+  const [viewMode, setViewMode] = useState<'canvas' | 'yaml'>('canvas');
+  const [paletteOpen, setPaletteOpen] = useState(true);
+  const [yamlDraft, setYamlDraft] = useState<string>(() => playbookToYaml(dag));
+  const [yamlError, setYamlError] = useState<string>('');
+  const [showIssues, setShowIssues] = useState(false);
+  const [nlPrompt, setNlPrompt] = useState('');
+
+  const dagRef = useRef(dag);
+  dagRef.current = dag;
+  const dagSig = useMemo(() => JSON.stringify(dag), [dag]);
+
+  const {
+    selectedNodeId,
+    setSelectedNodeId,
+    setDragPos,
+    flowNodes,
+    flowEdges,
+    handleNodesChange,
+    handleEdgesChange,
+    handleConnect,
+    insertNodeAt,
+    handleDrop,
+  } = useDagFlowHandlers(dag, onChange, runDetail, validationIssues, onReplayFromStep, onOpenHITL);
+
+  useEffect(() => {
+    setSelectedNodeId(null);
+    setDragPos({});
+    setShowIssues(false);
+  }, [botId, setSelectedNodeId, setDragPos]);
+
+  useEffect(() => {
+    setYamlDraft(playbookToYaml(dagRef.current));
+    setYamlError('');
+  }, [botId, dagSig]);
+
+  useEffect(() => {
+    if (!selectedNodeId) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setSelectedNodeId(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [selectedNodeId, setSelectedNodeId]);
+
+  const selectedNode = useMemo(
+    () => dag.nodes.find((n) => n.id === selectedNodeId) ?? null,
+    [dag.nodes, selectedNodeId],
+  );
+  const selectedCheckpoint = useMemo(
+    () =>
+      selectedNode ? runDetail?.checkpoints.find((c) => c.nodeId === selectedNode.id) : undefined,
+    [runDetail, selectedNode],
+  );
+  const errorIssues = useMemo(
+    () => validationIssues.filter((i) => i.severity === 'error'),
+    [validationIssues],
+  );
+
+  const applyYamlDraft = () => {
+    try {
+      const parsed = yamlToPlaybook(yamlDraft);
+      setYamlError('');
+      onChange(parsed);
+      setViewMode('canvas');
+    } catch (err) {
+      setYamlError(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const switchMode = () => {
+    if (viewMode === 'canvas') {
+      setYamlDraft(playbookToYaml(dag));
+      setYamlError('');
+      setViewMode('yaml');
+    } else {
+      applyYamlDraft();
+    }
+  };
+
+  const triggerGenerate = () => {
+    const trimmed = nlPrompt.trim();
+    if (!trimmed || !onGenerateFromPrompt) return;
+    void onGenerateFromPrompt(trimmed);
+  };
+
+  return (
+    <div className={styles.root}>
+      <DagToolbar
+        viewMode={viewMode}
+        paletteOpen={paletteOpen}
+        errorIssues={errorIssues}
+        runDetail={runDetail}
+        showIssues={showIssues}
+        onTogglePalette={() => setPaletteOpen((v) => !v)}
+        onToggleIssues={() => setShowIssues((v) => !v)}
+        onAutoLayout={() => onChange(autoLayoutDag(dag))}
+        onSwitchMode={switchMode}
+        onSave={onSave}
+        onTestRun={onTestRun}
+        onExitXRay={onExitXRay}
+        onFocusNode={(nodeId) => setSelectedNodeId(nodeId)}
+      />
+
+      {viewMode === 'yaml' ? (
+        <div className={styles.yamlWrap}>
+          {yamlError && <div className={styles.issueBanner}>{yamlError}</div>}
+          <Textarea
+            aria-label={t('ui.bots.yaml-source')}
+            className={styles.yamlArea}
+            value={yamlDraft}
+            onChange={(e) => setYamlDraft(e.target.value)}
+          />
+          <div>
+            <Button size="sm" variant="primary" onClick={applyYamlDraft}>
+              {t('ui.bots.apply-yaml')}
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <div className={styles.workspace}>
+          {paletteOpen && <NodePalette onInsertNode={(type) => insertNodeAt(type)} />}
+
+          <div
+            className={styles.canvasWrap}
+            onDragOver={(e) => {
+              e.preventDefault();
+              e.dataTransfer.dropEffect = 'move';
+            }}
+            onDrop={handleDrop}
+          >
+            <ReactFlow
+              nodes={flowNodes}
+              edges={flowEdges}
+              nodeTypes={nodeTypes}
+              onNodesChange={handleNodesChange}
+              onEdgesChange={handleEdgesChange}
+              onConnect={handleConnect}
+              onNodeClick={(_, n) => setSelectedNodeId(n.id)}
+              onPaneClick={() => setSelectedNodeId(null)}
+              fitView
+            >
+              <Background variant={BackgroundVariant.Dots} gap={18} size={1.2} />
+              <Controls position="bottom-left" />
+              <MiniMap position="bottom-right" pannable zoomable />
+            </ReactFlow>
+
+            {onGenerateFromPrompt && (
+              <div className={styles.nlFloatingDock}>
+                <Icon icon={IconSparkles} size={15} />
+                <Input
+                  size="sm"
+                  type="text"
+                  aria-label={t('ui.bots.nl-prompt-placeholder')}
+                  className={styles.nlInput}
+                  placeholder={t('ui.bots.nl-prompt-placeholder')}
+                  value={nlPrompt}
+                  onChange={(e) => setNlPrompt(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+                      e.preventDefault();
+                      triggerGenerate();
+                    }
+                  }}
+                />
+                <Button
+                  size="sm"
+                  variant="primary"
+                  disabled={!nlPrompt.trim()}
+                  onClick={triggerGenerate}
+                >
+                  {t('ui.bots.nl-generate')}
+                </Button>
+              </div>
+            )}
+          </div>
+
+          {selectedNode && (
+            <NodeInspector
+              node={selectedNode}
+              allNodes={dag.nodes}
+              checkpoint={selectedCheckpoint}
+              connectors={connectors}
+              boards={boards}
+              bots={bots}
+              onClose={() => setSelectedNodeId(null)}
+              onChangeNode={(updated) =>
+                onChange({
+                  ...dag,
+                  nodes: dag.nodes.map((n) => (n.id === updated.id ? updated : n)),
+                })
+              }
+              onDeleteNode={(id) => {
+                onChange({
+                  ...dag,
+                  nodes: dag.nodes.filter((n) => n.id !== id),
+                  edges: dag.edges.filter((e) => e.source !== id && e.target !== id),
+                });
+                setSelectedNodeId(null);
+              }}
+            />
+          )}
+        </div>
+      )}
+    </div>
+  );
+};
+
+export const DagEditor: React.FC<DagEditorProps> = (props) => (
+  <ReactFlowProvider>
+    <DagCanvasInner {...props} />
+  </ReactFlowProvider>
+);

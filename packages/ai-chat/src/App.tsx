@@ -2,7 +2,14 @@ import type { ClientAIClient } from '@nomi-ai/ai-sdk-client';
 import * as AISdkReact from '@nomi-ai/ai-sdk-client/react';
 import { Icon, t, usePresence } from '@nomi-ai/ui';
 import { IconSmartHome as House } from '@tabler/icons-react';
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useSyncExternalStore,
+} from 'react';
 
 import { ActiveChatColumn } from './app/ActiveChatColumn';
 import { AppOverlays, useToast } from './app/AppOverlays';
@@ -30,9 +37,13 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { FileMenuProvider } from './components/FileContextMenu';
 import { prefetchPanels } from './components/lazyPanels';
 import { MobileAppButton } from './components/MobileAppButton';
-import { ModeSwitch } from './components/ModeSwitch';
 import { onboardingClient } from './components/Onboarding/client';
 import { OnboardingHost } from './components/Onboarding/host';
+import {
+  PluginBottomPanelHost,
+  PluginSlotHost,
+  PluginStatusBarHost,
+} from './components/PluginSlots';
 import { PREVIEW_CHAT_OPEN } from './components/PreviewChat/dismiss';
 import { usePreviewChatWindow } from './components/PreviewChat/usePreviewChatWindow';
 import { ProviderLinkHost } from './components/ProviderLink';
@@ -55,6 +66,7 @@ import { SplitTitleBarPanes } from './components/SessionPane/SplitTitleBar';
 import { ComposerChangesPill, useChangesUi } from './components/SessionWorkspace';
 import { SettingsModal } from './components/SettingsView/SettingsModal';
 import { Sidebar } from './components/Sidebar';
+import { SIDEBAR_ICONS } from './components/Sidebar/icons';
 import {
   SideSplitHandle,
   SideTabStrip,
@@ -72,6 +84,7 @@ import { AppTitleBar, hasAppTitleBar } from './components/TitleBar';
 import { TitlebarPanelsProvider } from './components/TitleBar/panels';
 import { SessionTools, TitleBarTitle } from './components/TitleBar/SessionTitle';
 import { UserMenu } from './components/UserMenu';
+import { WorkbenchRuntime } from './components/WorkbenchRuntime';
 import { AiChatContextProvider } from './contexts/AiChatContext';
 import type { AiChatState } from './contexts/AiChatContext';
 import {
@@ -104,12 +117,14 @@ import { useRestoreNomiOnMain } from './hooks/useRestoreNomiOnMain';
 import { useRestoreOnReopen } from './hooks/useRestoreOnReopen';
 import { useSemanticAura } from './hooks/useSemanticAura';
 import { useSessionComposerDrafts } from './hooks/useSessionComposerDrafts';
+import { useStudioHostBridge } from './hooks/useStudioHostBridge';
 import { useWorkspaceLayoutMotion } from './hooks/useTabMotion';
 import { useMigrateCliTranscriptView } from './hooks/useTranscriptView';
 import { useWindowEvent } from './hooks/useWindowEvent';
 import { watchCliPresence } from './services/cliPresence';
 import { notifyConversationsChanged, type ConversationStore } from './services/conversationStore';
 import { watchNomiModel } from './services/nomiModel';
+import { activeWorkbenchPreset, getWorkbenchState, subscribeWorkbench } from './services/workbench';
 import { CHAT_COL_RATIO_COVERED, CHAT_COL_RATIO_MAX } from './utils/chatColumnWidth';
 import { fromHarnessMessage, nomiConvMessages, settledNomiMessages } from './utils/convAdapters';
 import { aggregateSessionChanges } from './utils/sessionChanges';
@@ -246,6 +261,10 @@ const AiChatContent: React.FC = () => {
   maximizeSideRef.current = () => side.setExpanded(true);
   useSideWorkspaceKeys(side);
   const selectionActions = useSelectionActions(side);
+  useStudioHostBridge({
+    selectionActions,
+    openPluginStudio: pane?.openPluginStudio,
+  });
   // 选区菜单「问助手」往输入框里填引用：铺满时先切到主会话标签
   useWindowEvent(PREVIEW_CHAT_OPEN, () => {
     if (side.maximized) activatePane?.(MAIN_SIDE_TAB);
@@ -361,7 +380,7 @@ const AiChatContent: React.FC = () => {
   const chatEmpty =
     slash.cards.length === 0 &&
     (tabs.isCliTab ? cliConvMessages.length === 0 : nomiMessages.length === 0);
-  /** 空会话的 Nomi 主对话：示例问题卡片与输入框缺省文案只在它成立时出现（agent 标签不参与） */
+  /** 空会话的 Nomi 主对话：缺模型引导卡与输入框缺省文案只在它成立时出现（agent 标签不参与） */
   const nomiEmpty = chatEmpty && !tabs.isCliTab;
   const commands = useAppCommands({
     actions,
@@ -470,11 +489,13 @@ const AiChatContent: React.FC = () => {
     () => openSettingsPanel('experimental'),
     [openSettingsPanel],
   );
+  const wbState = useSyncExternalStore(subscribeWorkbench, getWorkbenchState);
+  const sidebarHiddenByPreset = !wbState.safeMode && activeWorkbenchPreset(wbState).hideSidebar;
+  const sidebarUnavailable = panels.sidebarCollapsed || sidebarHiddenByPreset;
 
   /**
-   * 顶栏左侧工具组：小房子（会话栏开合）→ 用户菜单 → 手机客户端 → 模式切换 → 负载监控。
-   * 桌面端坐在顶栏上（有顶栏时不留胶囊底，靠顶栏自己的留白对齐红绿灯）；浏览器调试没有顶栏，
-   * 退回侧栏顶部那一行，保证这几个入口不会消失。
+   * 顶栏左侧工具组：小房子（会话栏开合）→（侧栏收起或被布局预设隐藏时自动回退个人中心/手机端/设置）→ 模式切换 → 负载监控。
+   * 侧栏正常可见时，个人中心、手机端与设置放在侧栏底部，全局始终只有唯一一份实例。
    */
   const sidebarLead = (
     <>
@@ -493,14 +514,51 @@ const AiChatContent: React.FC = () => {
       >
         <Icon icon={House} size={16} />
       </button>
-      <UserMenu nav={mainPages.topNav} onOpenUsage={(tab) => panels.openSettings('usage', tab)} />
-      <MobileAppButton
-        active={panels.settings === 'experimental'}
-        onOpenSettings={openExperimentalSettings}
-      />
-      <ModeSwitch />
+      {sidebarUnavailable && (
+        <>
+          <UserMenu
+            nav={mainPages.topNav}
+            placement="bottom"
+            hoverOpen
+            onOpenUsage={(tab) => panels.openSettings('usage', tab)}
+          />
+          <MobileAppButton
+            placement="bottom"
+            active={panels.settings === 'experimental'}
+            onOpenSettings={openExperimentalSettings}
+          />
+          <button
+            type="button"
+            className="app-titlebar-btn"
+            aria-label={t('ui.foundation.settings')}
+            aria-pressed={!!panels.settings}
+            data-testid="titlebar-settings"
+            onClick={() => panels.openSettings('general')}
+          >
+            <Icon icon={SIDEBAR_ICONS.settings} size={16} />
+          </button>
+        </>
+      )}
       {mainPages.fleetIndicator}
     </>
+  );
+
+  const sidebarFooterLeading = sidebarUnavailable ? undefined : (
+    <UserMenu
+      nav={mainPages.topNav}
+      variant="footer"
+      placement="top"
+      hoverOpen
+      onOpenUsage={(tab) => panels.openSettings('usage', tab)}
+    />
+  );
+
+  const sidebarFooterTrailing = sidebarUnavailable ? undefined : (
+    <MobileAppButton
+      placement="top"
+      active={panels.settings === 'experimental'}
+      onOpenSettings={openExperimentalSettings}
+    />
   );
   const sideMaximized = side.maximized;
   const restoreSide = side.restore;
@@ -608,7 +666,8 @@ const AiChatContent: React.FC = () => {
         {/* 文件右键菜单（文件列表 / 顶栏共用）：全应用只挂一次浮层 */}
         <FileMenuProvider>
           <SelectionToolbar />
-          <div className="ai-chat-app">
+          <div className="ai-chat-app" data-nomi-part="workbench">
+            <WorkbenchRuntime />
             <ChatBackgroundLayer />
             <AppTitleBar
               sidebarCollapsed={panels.sidebarCollapsed}
@@ -619,8 +678,8 @@ const AiChatContent: React.FC = () => {
               /* 侧边铺满 / 对话被文档覆盖时没有「主会话列」可对齐，会话标题改为整条顶栏居中 */
               centerTitle={sideMax || centerCovered}
               lead={titleBar ? sidebarLead : undefined}
-              /* layoutKey 带上模式：切 Agents / CLI 时顶栏重挂一次（main 新增的模式语义） */
-              layoutKey={`${openPage}:${sideMax}:${sideSplit}:${centerCovered}:${details?.visible}:${paneLayout.split}:${hasAgents}:${uiMode}`}
+              /* layoutKey 带上模式：切 Agents / CLI 或布局预设隐藏侧栏时顶栏重挂测量一次 */
+              layoutKey={`${openPage}:${sideMax}:${sideSplit}:${centerCovered}:${details?.visible}:${paneLayout.split}:${hasAgents}:${uiMode}:${sidebarHiddenByPreset}`}
               onToggleSidebar={panels.toggleSidebar}
               title={
                 <TitleBarTitle
@@ -656,6 +715,8 @@ const AiChatContent: React.FC = () => {
                       placement="titlebar"
                       onOpenAbout={() => panels.openSettings('about')}
                     />
+                    <PluginSlotHost slot="titlebar.action" />
+                    <PluginSlotHost slot="titlebar.tool" />
                     {!mainHidden && titleBarSessionTools(sideMax || splitTitleBar, splitTitleBar)}
                   </>
                 ) : undefined
@@ -664,6 +725,8 @@ const AiChatContent: React.FC = () => {
             <Sidebar
               collapsed={panels.sidebarCollapsed}
               pill={titleBar ? undefined : sidebarLead}
+              footerLeading={sidebarFooterLeading}
+              footerTrailing={sidebarFooterTrailing}
               onToggle={panels.toggleSidebar}
               onNewChat={handleNewChat}
               onForkRequest={commands.onForkRequest}
@@ -682,13 +745,24 @@ const AiChatContent: React.FC = () => {
             />
 
             {/* 对话区（对话 / 中栏 / 任务 / 素材库 / 右栏）是白色圆角卡片；会话面板展开时是它左边的灰色半张 */}
-            <div className="workspace-card" data-testid="workspace-card" data-aura={auraPhase}>
+            <div
+              className="workspace-card"
+              data-testid="workspace-card"
+              data-nomi-part="workspace-card"
+              data-aura={auraPhase}
+            >
               {/* 会话内容保活：整页（任务 / 素材库 / 看板）切换时草稿、滚动与订阅保留。 */}
               <div className="chat-keepalive">
+                <PluginSlotHost slot="workbench.widget" />
+                <PluginSlotHost slot="workbench.canvas" />
+                <PluginSlotHost slot="workbench.overlay" />
+                <PluginSlotHost slot="mascot.bridge" />
+                <PluginSlotHost slot="keybindings" />
                 {/* 主内容：无查看区时对话全宽；有本会话 Diff 或右栏文件预览时 chat-column | 中栏 横排全高 */}
                 <div
                   ref={mainContentRef}
                   className={`main-content${centerRendered ? ' main-content--with-changes' : ''}${sideMax ? ' main-content--side-max' : ''}${sideSplit ? ' main-content--side-split' : ''}`}
+                  data-nomi-part="main-content"
                   data-with-changes={centerOpen ? 'true' : undefined}
                   data-chat-covered={centerCovered ? 'true' : undefined}
                   data-side-max={sideMax ? 'true' : undefined}
@@ -719,6 +793,7 @@ const AiChatContent: React.FC = () => {
                   <div
                     className={`session-panes${paneLayout.split ? ' session-panes--split' : ''}`}
                     data-testid="session-panes"
+                    data-nomi-part="panes"
                     data-split={paneLayout.split ? 'true' : undefined}
                     data-with-changes={paneLayout.withSidePane ? 'true' : undefined}
                     data-preview-chat-min={
@@ -894,8 +969,11 @@ const AiChatContent: React.FC = () => {
                     </div>
                   ) : null}
                 </div>
-                {/* 整页（素材库 / 任务 / Agent 看板）：替换对话区（对话区只隐藏不卸载），侧栏保持 */}
+                {/* 整页（素材库 / 任务 / Agent 看板 / 插件 page）：替换对话区（对话区只隐藏不卸载），侧栏保持 */}
                 {mainPages.pages}
+                {/* §4.2 bottom surfaces: only render chrome when plugins contribute */}
+                <PluginBottomPanelHost />
+                <PluginStatusBarHost />
               </div>
             </div>
 

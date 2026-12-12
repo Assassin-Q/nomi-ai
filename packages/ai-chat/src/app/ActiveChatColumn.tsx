@@ -16,6 +16,7 @@ import { ManagedRuntimeDock } from '../components/ManagedRuntimeDock';
 import { MessageInput } from '../components/MessageInput';
 import { SendBlockedHint } from '../components/MessageInput/SendBlockedHint';
 import { PendingDock } from '../components/PendingDock';
+import { PluginSlotHost } from '../components/PluginSlots';
 import { SessionDetailsDock } from '../components/SessionDetails';
 import { ChatColumn } from '../components/SessionPane/ChatColumn';
 import { SwarmBoardDrawer, type PeerChoice } from '../components/Swarm/SwarmBoardDrawer';
@@ -256,6 +257,7 @@ export const ActiveChatColumn: React.FC<ActiveChatColumnProps> = ({
           onClose={() => setBoardOpen(false)}
           availablePeers={peerChoices}
           notifications={notifications}
+          containerRef={chatColumnRef}
           onToast={setToast}
         />
       )}
@@ -277,6 +279,11 @@ export const ActiveChatColumn: React.FC<ActiveChatColumnProps> = ({
         </main>
 
         <footer className="input-container" ref={composerRef}>
+          <PluginSlotHost slot="composer.pill" />
+          <PluginSlotHost slot="composer.action" />
+          <PluginSlotHost slot="composer.extension" />
+          <PluginSlotHost slot="composer.mentionProvider" />
+          <PluginSlotHost slot="slash.command" />
           {/* 正在操作桌面（Nomi / agents）：紧急停止 */}
           <ComputerActivityBar />
           {/* Nomi 桌面工具的授权卡片：对话窗口开着时确认请求只发到这里（整个窗口一份，归当前会话那一列） */}
@@ -344,7 +351,7 @@ export const ActiveChatColumn: React.FC<ActiveChatColumnProps> = ({
             onExtClick={panels.openExt}
             onLocalClick={panels.openLocal}
           />
-          {/* 空会话主对话、输入框下方：缺模型时常驻「添加 / 选择模型」引导卡，否则是示例问题卡片；
+          {/* 空会话主对话、输入框下方：缺模型时常驻「添加 / 选择模型」引导卡；
                     Agents 标签未选模型或未配置账号时在对应位置展示引导卡 */}
           {nomiEmpty && <WelcomeActions onOpenModels={panels.openProviders} />}
           {cliEmpty && cliActive && (

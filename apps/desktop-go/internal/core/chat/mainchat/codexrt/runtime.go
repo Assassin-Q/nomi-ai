@@ -3,6 +3,7 @@ package codexrt
 import (
 	"context"
 	"os"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -34,6 +35,7 @@ type turn struct {
 	events                 chan cr.Event
 	echoed, acked, success bool
 	started, terminal      bool
+	reconnecting           bool
 	text                   string
 	approvals              map[string]*util.Obj
 	unsupported            bool
@@ -543,7 +545,12 @@ func (r *Runtime) Start(ctx context.Context, q cr.RuntimeRequest, accept func(cr
 					case pendingApprovals > 0:
 						failure = "native turn ended with unresolved approval"
 					case status != "" && status != "completed":
-						failure = "native turn ended with status: " + status
+						failure, _ = res.Get("error").(string)
+						if strings.TrimSpace(failure) == "" {
+							failure = "native turn ended with status: " + status
+						}
+						// Process-wide stderr can contain unrelated startup warnings.
+						stderr = ""
 					}
 				}
 				e := event(t, cr.EventFailed)
@@ -619,6 +626,8 @@ func event(t *turn, k cr.EventKind) cr.Event {
 	return cr.Event{Token: t.request.Token, NativeSessionID: t.request.NativeSessionID, Kind: k}
 }
 
+var ansiCSIRE = regexp.MustCompile("\x1b\\[[0-9;?]*[ -/]*[@-~]")
+
 func formatFailureDetail(failure string, err error, stderr string, fallback string) string {
 	var parts []string
 	add := func(s string) {
@@ -640,7 +649,7 @@ func formatFailureDetail(failure string, err error, stderr string, fallback stri
 			add(msg)
 		}
 	}
-	if trimmed := strings.TrimSpace(stderr); trimmed != "" && trimmed != "[truncated]" {
+	if trimmed := strings.TrimSpace(ansiCSIRE.ReplaceAllString(stderr, "")); trimmed != "" && trimmed != "[truncated]" {
 		compact := strings.Join(strings.Fields(trimmed), " ")
 		runes := []rune(compact)
 		if len(runes) > 400 {

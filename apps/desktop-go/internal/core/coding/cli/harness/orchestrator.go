@@ -72,6 +72,7 @@ type Deps struct {
 	ClaudeInterruptGraceMs    *float64
 	PrewarmClaude             bool
 	GrokAcp                   bool
+	DshAcp                    bool
 	CodexAppServer            bool
 	Complete                  CompleteFn
 	// ClaudeConfigDir observes the actual configuration root reported by an official CLI launch.
@@ -100,6 +101,8 @@ type Deps struct {
 	// BeforeTurnSnapshot / CloseTabCleanup：非侵入工作区检查点（shadowgit，失败不影响正常发送）
 	BeforeTurnSnapshot func(tabID, turnID, cwd string)
 	CloseTabCleanup    func(tabID string)
+	// CostOfTokens：按权威定价表计算每轮 CLI 费用；未设置或未命中时按 CLI 自身规则回落。
+	CostOfTokens func(model string, in, out, cacheRead, cacheWrite float64) (float64, bool)
 }
 
 const (
@@ -218,6 +221,8 @@ type Orchestrator struct {
 
 	tabs     *util.Obj // id → HarnessTabMeta（Map 插入序）
 	messages map[string][]*util.Obj
+	// lastReplyCache：缓存每个标签最后一条助手回复（随消息落盘和 tab 关闭失效），避免看板刷新反复重读磁盘触发 LRU 抖动
+	lastReplyCache map[string]cachedLastReply
 	// msgLRU：messages 里各标签最近一次被读的先后（最近的在末尾）；msgEvictArmed：已排了一次回收
 	msgLRU          []string
 	msgEvictArmed   bool
@@ -378,7 +383,7 @@ func nowMs() float64 { return float64(time.Now().UnixMilli()) }
 // New = new HarnessOrchestrator(d)。
 func New(d Deps) *Orchestrator {
 	o := &Orchestrator{
-		d: d, tabs: util.NewObj(), messages: map[string][]*util.Obj{}, children: newOrdMap[clisdk.ChildLike](),
+		d: d, tabs: util.NewObj(), messages: map[string][]*util.Obj{}, lastReplyCache: map[string]cachedLastReply{}, children: newOrdMap[clisdk.ChildLike](),
 		progress: map[string][2]string{}, partial: map[string]*partialTurn{}, turnExits: map[string]bool{},
 		stopRequested: map[string]bool{}, delegatedUnsent: map[string]bool{}, autoTitlePending: map[string]struct{}{}, stopBeforeStart: map[string]bool{},
 		sendAborts: map[string]*util.AbortController{}, takeoverInFlight: map[string]*util.Future[struct{}]{},
@@ -1145,6 +1150,7 @@ func msgsAny(list []*util.Obj) []any {
 }
 
 func (o *Orchestrator) persistMessagesLocked(id string) {
+	delete(o.lastReplyCache, id)
 	if o.msgSaveGen == nil {
 		o.msgSaveGen = map[string]uint64{}
 	}
@@ -1586,72 +1592,4 @@ func (o *Orchestrator) WorkspaceGitCheckoutIn(cwd, p any) *util.Obj {
 }
 func (o *Orchestrator) WorkspaceListIn(cwd any) *util.Obj {
 	return cli.ListWorkspaceTree(o.KnownDir(cwd))
-}
-
-// ───────────────────────── 模块级小函数 ─────────────────────────
-
-func samePath(a, b string) bool {
-	key := func(p string) string {
-		r := realDir(p)
-		if runtime.GOOS == "windows" || runtime.GOOS == "darwin" {
-			return strings.ToLower(r)
-		}
-		return r
-	}
-	return key(a) == key(b)
-}
-
-func validDir(cwd string) string {
-	abs, _ := filepath.Abs(cwd)
-	if st, err := os.Stat(abs); err != nil || !st.IsDir() {
-		throw(i18n.T("electron.common.invalid-working-directory"))
-	}
-	return abs
-}
-
-// sanitizeLongContext = sanitizeLongContext(v)（nil = null）。
-func sanitizeLongContext(v any) any {
-	ob, ok := v.(*util.Obj)
-	if !ok {
-		return nil
-	}
-	m, mok := ob.Get("model").(string)
-	on, ook := ob.Get("on").(bool)
-	if mok && m != "" && ook {
-		out := util.NewObj("model", m, "on", on)
-		if t, tok := ob.Get("tokens").(float64); tok && t > 0 {
-			out.Set("tokens", t)
-		}
-		return out
-	}
-	return nil
-}
-
-// withModel = withModel(model)：非空字符串才给。
-func withModel(dst *util.Obj, model any) {
-	if s, ok := model.(string); ok && util.JSTrim(s) != "" {
-		dst.Set("model", clisdk.Slice0(util.JSTrim(s), 200))
-	}
-}
-
-// reportedModel = reportedModel(events)（"" = undefined）。
-func reportedModel(events []*util.Obj) string {
-	for i := len(events) - 1; i >= 0; i-- {
-		e := events[i]
-		typ := e.Get("type")
-		if typ == "context" || typ == "done" {
-			if m, ok := e.Get("model").(string); ok && m != "" {
-				return m
-			}
-		}
-	}
-	return ""
-}
-
-func isTurnContent(ev *util.Obj) bool {
-	switch ev.Get("type") {
-	case "text-delta", "text", "tool", "thinking", "permission", "agent", "agent-text", "agent-input":
-		return true
-	}
-	return false
 }
