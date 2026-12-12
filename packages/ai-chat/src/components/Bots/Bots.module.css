@@ -315,6 +315,13 @@
     flex: 1 0 100%;
   }
 }
+
+.authRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--cd-space-2);
+}
 .workflowTrack {
   flex: 1;
   height: var(--cd-space-1);

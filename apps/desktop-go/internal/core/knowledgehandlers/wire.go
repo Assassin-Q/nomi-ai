@@ -21,6 +21,7 @@ import (
 	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/core/intelligence/memory"
 	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/core/intelligence/schedule"
 	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/core/intelligence/tasks"
+	gatewaynet "github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/gateway/net"
 )
 
 // asLocalDesktop：真实 DesktopAdapter 自带 say / setLocalOnly；测试用的 Noop 走 localDesktop 兜底
@@ -196,10 +197,11 @@ func Wire(d WireDeps) *Bundle {
 			}
 			return out
 		}})
-	b.Conns = connections.New(connections.Deps{File: ud("connections.json"), Secrets: d.Secrets, Emit: d.Router.Emit})
+	b.Conns = connections.New(connections.Deps{File: ud("connections.json"), Secrets: d.Secrets, Emit: d.Router.Emit, HTTP: connections.HTTPDo(gatewaynet.CreateUpstreamFetch(gatewaynet.FetchOptions{}))})
 	var botSvc *bots.Service
 	connMgr, connErr := connectors.NewManager(connectors.ManagerDeps{
 		DBFile:      ud("bots_connectors.db"),
+		Connections: b.Conns,
 		Secrets:     d.Secrets,
 		WebhookPort: 18731,
 		Emit:        d.Router.Emit,

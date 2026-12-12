@@ -30,6 +30,7 @@ interface BotCreateViewProps {
   initial?: StarterScenario;
   onGenerate: BotsDataController['generateFromPrompt'];
   onOpenConnectors: () => void;
+  onCreateConnector?: BotsDataController['createConnector'];
   onCreateWorkflow: (bot: BotSpec) => Promise<void>;
   connectors: ConnectorConfig[];
   busy: boolean;
@@ -43,6 +44,7 @@ export const BotCreateView: React.FC<BotCreateViewProps> = ({
   initial,
   onGenerate,
   onOpenConnectors,
+  onCreateConnector,
   onCreateWorkflow,
   connectors,
   busy,
@@ -138,6 +140,7 @@ export const BotCreateView: React.FC<BotCreateViewProps> = ({
         </div>
         {workflow && (
           <BotWorkflowDialog
+            onCreateConnector={onCreateConnector}
             initialRuntime={runtime}
             initialPrompt={roleText}
             initialName={name}

@@ -144,6 +144,16 @@
   flex: none;
 }
 
+.quickPicker {
+  max-width: 760px;
+  margin: 0 auto var(--cd-space-1);
+  overflow: hidden;
+  border: 1px solid var(--cd-panel-border);
+  border-radius: var(--cd-radius-md);
+  background: var(--cd-chat-input-bg);
+  box-shadow: var(--cd-shadow-sm);
+}
+
 .statusRow {
   display: inline-flex;
   align-items: center;

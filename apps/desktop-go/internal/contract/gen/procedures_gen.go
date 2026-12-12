@@ -13,7 +13,7 @@ type Procedure struct {
 	Surfaces  []string
 }
 
-// 合计 703：mutation 502 / query 196 / stream 5
+// 合计 704：mutation 502 / query 197 / stream 5
 var Procedures = []Procedure{
 	{Name: "agents.scan", Kind: "mutation", Dangerous: false, Surfaces: []string{"chat", "settings"}},
 	{Name: "agents.setSettings", Kind: "mutation", Dangerous: false, Surfaces: []string{"chat", "settings"}},
@@ -162,6 +162,7 @@ var Procedures = []Procedure{
 	{Name: "connections.addGithub", Kind: "mutation", Dangerous: true, Surfaces: nil},
 	{Name: "connections.check", Kind: "mutation", Dangerous: false, Surfaces: nil},
 	{Name: "connections.detect", Kind: "query", Dangerous: false, Surfaces: nil},
+	{Name: "connections.githubRepos", Kind: "query", Dangerous: false, Surfaces: []string{"chat"}},
 	{Name: "connections.list", Kind: "query", Dangerous: false, Surfaces: nil},
 	{Name: "connections.rebind", Kind: "mutation", Dangerous: true, Surfaces: nil},
 	{Name: "connections.remove", Kind: "mutation", Dangerous: false, Surfaces: nil},
@@ -995,6 +996,7 @@ var ProcComputerUpdateSettings = CallSpec[ComputerUpdateSettingsInputT, Computer
 var ProcConnectionsAddGithub = CallSpec[ConnectionsAddGithubInputT, ConnectionsAddGithubOutputT]{Name: "connections.addGithub"}
 var ProcConnectionsCheck = CallSpec[ConnectionsCheckInputT, ConnectionsCheckOutputT]{Name: "connections.check"}
 var ProcConnectionsDetect = CallSpec[ConnectionsDetectInputT, ConnectionsDetectOutputT]{Name: "connections.detect"}
+var ProcConnectionsGithubRepos = CallSpec[ConnectionsGithubReposInputT, ConnectionsGithubReposOutputT]{Name: "connections.githubRepos"}
 var ProcConnectionsList = CallSpec[ConnectionsListInputT, ConnectionsListOutputT]{Name: "connections.list"}
 var ProcConnectionsRebind = CallSpec[ConnectionsRebindInputT, ConnectionsRebindOutputT]{Name: "connections.rebind"}
 var ProcConnectionsRemove = CallSpec[ConnectionsRemoveInputT, ConnectionsRemoveOutputT]{Name: "connections.remove"}
@@ -1701,6 +1703,7 @@ var SpecNames = map[string]string{
 	"ProcConnectionsAddGithub":                 "connections.addGithub",
 	"ProcConnectionsCheck":                     "connections.check",
 	"ProcConnectionsDetect":                    "connections.detect",
+	"ProcConnectionsGithubRepos":               "connections.githubRepos",
 	"ProcConnectionsList":                      "connections.list",
 	"ProcConnectionsRebind":                    "connections.rebind",
 	"ProcConnectionsRemove":                    "connections.remove",

@@ -84,6 +84,10 @@ export const ConnectorListCard: React.FC<ConnectorListCardProps> = ({
         <div className={styles.connectorGrid}>
           {connectors.map((c) => {
             const PIcon = providerIcon(c.provider);
+            const linked =
+              c.settings?.appConnectionId && typeof c.settings?.appLogin === 'string'
+                ? c.settings.appLogin
+                : '';
             return (
               <div key={c.id} className={styles.card}>
                 <div className={styles.rowBetween}>
@@ -125,22 +129,28 @@ export const ConnectorListCard: React.FC<ConnectorListCardProps> = ({
                       value={editName}
                       onChange={(e) => setEditName(e.target.value)}
                     />
-                    <Input
-                      size="sm"
-                      aria-label={t('ui.bots.connector-secret')}
-                      type="password"
-                      placeholder={t('ui.bots.connector-secret')}
-                      value={editSecret}
-                      onChange={(e) => setEditSecret(e.target.value)}
-                    />
+                    {linked ? (
+                      <span className={styles.muted}>{t('ui.bots.auth-linked', linked)}</span>
+                    ) : (
+                      <Input
+                        size="sm"
+                        aria-label={t('ui.bots.connector-secret')}
+                        type="password"
+                        placeholder={t('ui.bots.connector-secret')}
+                        value={editSecret}
+                        onChange={(e) => setEditSecret(e.target.value)}
+                      />
+                    )}
                   </div>
                 ) : (
                   <div className={styles.row}>
                     <Badge tone={c.status === 'ok' ? 'success' : 'neutral'}>{c.status}</Badge>
                     <Badge tone="neutral">
-                      {c.hasSecret
-                        ? t('ui.chat-settings.mobile-configured')
-                        : t('ui.providers-schedule.not-configured-plain')}
+                      {linked
+                        ? t('ui.bots.auth-linked', linked)
+                        : c.hasSecret
+                          ? t('ui.chat-settings.mobile-configured')
+                          : t('ui.providers-schedule.not-configured-plain')}
                     </Badge>
                   </div>
                 )}

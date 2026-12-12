@@ -79,6 +79,7 @@ export const BotChatPanel: React.FC<BotChatPanelProps> = ({
   const botId = bot.id ?? '';
   const route = useBotDialogue(bot);
   const example = useChatExample(bot, route.selected?.id);
+  const [quickMode, setQuickMode] = useState<'select' | 'run' | null>(null);
   const [thinking, setThinking] = useState(false);
   const orderedRuns = useMemo(
     () =>
@@ -163,7 +164,13 @@ export const BotChatPanel: React.FC<BotChatPanelProps> = ({
 
   const sendText = async (suggestion?: { message: string; workflowId: string }) => {
     const trimmed = (suggestion?.message ?? input).trim();
-    if (!trimmed || sending || busy || !bot.enabled) return;
+    if ((!trimmed && !suggestion) || sending || busy || !bot.enabled) return;
+    const displayText =
+      trimmed ||
+      t(
+        'ui.bots.route-run',
+        route.tasks.find((task) => task.id === suggestion?.workflowId)?.name ?? bot.name,
+      );
     const workflowId = suggestion?.workflowId ?? route.selected?.id;
     if (!suggestion && route.routing && route.mode !== 'chat' && isExampleRequest(trimmed)) {
       setSendFailed(null);
@@ -177,7 +184,7 @@ export const BotChatPanel: React.FC<BotChatPanelProps> = ({
     setSendFailed(null);
     setBufferedAfter(null);
     const localId = `opt_${++optSeqRef.current}`;
-    setOptimistic((prev) => [...prev, { localId, text: trimmed }]);
+    setOptimistic((prev) => [...prev, { localId, text: displayText }]);
     try {
       if (route.routing && !workflowId) {
         const turn = await route.chat(trimmed);
@@ -200,7 +207,7 @@ export const BotChatPanel: React.FC<BotChatPanelProps> = ({
         return;
       }
       setInput('');
-      if (botId) writeBotPreview(botId, trimmed);
+      if (botId) writeBotPreview(botId, displayText);
       setOptimistic((prev) =>
         prev.map((item) => (item.localId === localId ? { ...item, runId: created.id } : item)),
       );
@@ -214,10 +221,38 @@ export const BotChatPanel: React.FC<BotChatPanelProps> = ({
     }
   };
 
+  const selectMode = (mode: string) => {
+    example.close();
+    route.setMode(mode);
+    inputRef.current?.focus();
+  };
+  const runQuick = (id?: string) => {
+    if (!bot.enabled || busy || sending || !route.routing) return;
+    const task = id
+      ? route.tasks.find((w) => w.id === id)
+      : (route.selected ?? (route.tasks.length === 1 ? route.tasks[0] : undefined));
+    if (!task) {
+      setQuickMode('run');
+      return;
+    }
+    setQuickMode(null);
+    inputRef.current?.focus();
+    void sendText({ message: input, workflowId: task.id });
+  };
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+    if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+    if (e.key !== 'Enter') return;
+    if (route.routing && (e.ctrlKey || e.metaKey)) {
       e.preventDefault();
-      void sendText();
+      e.stopPropagation();
+      if (e.repeat || sending || busy || !bot.enabled) return;
+      if (e.shiftKey) runQuick();
+      else setQuickMode('select');
+      return;
+    }
+    if (!e.shiftKey) {
+      e.preventDefault();
+      if (!e.repeat) void sendText();
     }
   };
 
@@ -495,17 +530,26 @@ export const BotChatPanel: React.FC<BotChatPanelProps> = ({
                 aria-label={t('ui.bots.route-label')}
                 value={route.mode}
                 disabled={sending || busy}
-                onChange={(e) => {
-                  example.close();
-                  route.setMode(e.target.value);
-                  inputRef.current?.focus();
-                }}
+                onChange={(e) => selectMode(e.target.value)}
                 options={[
                   { value: 'auto', label: t('ui.bots.route-auto') },
                   { value: 'chat', label: t('ui.bots.route-chat') },
                   ...route.tasks.map((w) => ({ value: w.id, label: w.name })),
                 ]}
               />
+            )}
+            {route.routing && (
+              <Button
+                size="sm"
+                variant="ghost"
+                aria-keyshortcuts="Control+Shift+Enter Meta+Shift+Enter"
+                disabled={sending || busy}
+                onClick={() => runQuick()}
+                data-testid="bot-quick-run"
+              >
+                <Icon icon={IconPlayerPlay} size={14} />
+                {t('ui.bots.quick-run')}
+              </Button>
             )}
             {route.routing && !isEmpty && !example.preview && route.mode !== 'chat' && (
               <Button
@@ -526,10 +570,51 @@ export const BotChatPanel: React.FC<BotChatPanelProps> = ({
             )}
           </div>
         )}
+        {quickMode && bot.enabled && route.routing && (
+          <div
+            className={styles.quickPicker}
+            onKeyDownCapture={(e) => {
+              if (e.nativeEvent.isComposing || e.keyCode === 229 || (e.key === 'Enter' && e.repeat))
+                e.stopPropagation();
+            }}
+            onBlur={(e) => {
+              if (!e.currentTarget.contains(e.relatedTarget)) setQuickMode(null);
+            }}
+          >
+            <Select
+              inline
+              searchable
+              inlineMaxHeight={220}
+              data-testid="quick-workflows"
+              aria-label={t(quickMode === 'select' ? 'ui.bots.route-label' : 'ui.bots.quick-run')}
+              value={quickMode === 'select' ? (route.selected?.id ?? '') : ''}
+              options={route.tasks.map((w) => ({
+                value: w.id,
+                label: quickMode === 'select' ? w.name : t('ui.bots.route-run', w.name),
+              }))}
+              onChange={(e) => {
+                if (sending || busy) return;
+                if (quickMode === 'select') selectMode(e.target.value);
+                else runQuick(e.target.value);
+              }}
+              onOpenChange={(open) => {
+                if (!open) {
+                  setQuickMode(null);
+                  inputRef.current?.focus();
+                }
+              }}
+            />
+          </div>
+        )}
         <div className={styles.composerBox}>
           <textarea
             ref={inputRef}
             readOnly={sending}
+            aria-keyshortcuts={
+              route.routing
+                ? 'Control+Enter Meta+Enter Control+Shift+Enter Meta+Shift+Enter'
+                : undefined
+            }
             className={styles.composerInput}
             aria-label={t('ui.bots.chat-placeholder', bot.name)}
             placeholder={

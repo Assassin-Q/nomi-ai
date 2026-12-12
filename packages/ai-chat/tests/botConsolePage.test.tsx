@@ -35,6 +35,7 @@ const mockApi = vi.hoisted(() => ({
     listLeases: vi.fn(async () => []),
     listRevisions: vi.fn(async () => []),
   },
+  connections: { list: vi.fn(), detect: vi.fn(), addGithub: vi.fn(), githubRepos: vi.fn() },
   connectors: {
     list: vi.fn(async () => []),
     webhookStatus: vi.fn(async () => ({
@@ -53,6 +54,7 @@ vi.mock('../src/services/api', () => ({
     bots: mockApi.bots,
     blackboards: mockApi.blackboards,
     connectors: mockApi.connectors,
+    connections: mockApi.connections,
   },
 }));
 
@@ -338,6 +340,69 @@ describe('BotsPage Console & Panels', () => {
     ];
     return ctrl;
   }
+
+  it('selects a workflow without sending or losing the draft, then runs on a separate Enter', async () => {
+    const ctrl = workflowController();
+    render(
+      <BotsPage
+        active
+        controller={ctrl}
+        routeTarget={{ mode: 'studio', botId: 'bot-1', tab: 'chat', nonce: 1 }}
+      />,
+    );
+    const input = screen.getByTestId('bot-chat-input');
+    fireEvent.change(input, { target: { value: 'draft' } });
+    fireEvent.keyDown(input, { key: 'Enter', ctrlKey: true, isComposing: true });
+    expect(screen.queryByTestId('quick-workflows-search')).toBeNull();
+    fireEvent.keyDown(input, { key: 'Enter', ctrlKey: true });
+    expect(ctrl.triggerManual).not.toHaveBeenCalled();
+    const search = screen.getByTestId('quick-workflows-search');
+    fireEvent.change(search, { target: { value: '周报' } });
+    fireEvent.keyDown(search, { key: 'Enter' });
+    expect(ctrl.triggerManual).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('quick-workflows-search')).toBeNull();
+    expect(document.activeElement).toBe(input);
+    expect((input as HTMLTextAreaElement).value).toBe('draft');
+    expect(
+      screen.getByRole('combobox', { name: /对话模式或任务流|Chat mode/ }).textContent,
+    ).toContain('周报');
+    fireEvent.keyDown(input, { key: 'Enter' });
+    await waitFor(() =>
+      expect(ctrl.triggerManual).toHaveBeenCalledWith(
+        'bot-1',
+        { message: 'draft', text: 'draft' },
+        'reports',
+      ),
+    );
+    expect(mockApi.bots.chat).not.toHaveBeenCalled();
+  });
+  it('reopens the picker on Cmd+Enter and only runs on Cmd+Shift+Enter', async () => {
+    const ctrl = workflowController();
+    render(
+      <BotsPage
+        active
+        controller={ctrl}
+        routeTarget={{ mode: 'studio', botId: 'bot-1', tab: 'chat', nonce: 1 }}
+      />,
+    );
+    fireEvent.click(screen.getByRole('combobox', { name: /对话模式或任务流|Chat mode/ }));
+    fireEvent.click(screen.getByRole('option', { name: '周报' }));
+    const input = screen.getByTestId('bot-chat-input');
+    fireEvent.keyDown(input, { key: 'Enter', metaKey: true });
+    const search = screen.getByTestId('quick-workflows-search');
+    fireEvent.keyDown(search, { key: 'Escape' });
+    expect(ctrl.triggerManual).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('quick-workflows-search')).toBeNull();
+    expect(document.activeElement).toBe(input);
+    fireEvent.keyDown(input, { key: 'Enter', metaKey: true, shiftKey: true });
+    await waitFor(() =>
+      expect(ctrl.triggerManual).toHaveBeenCalledWith(
+        'bot-1',
+        { message: '', text: '' },
+        'reports',
+      ),
+    );
+  });
 
   it('suggests the matching task without running it, then sends the original message to that task', async () => {
     const ctrl = workflowController();
@@ -958,6 +1023,162 @@ describe('BotsPage Console & Panels', () => {
     fireEvent.click(screen.getByRole('button', { name: /Edit & Approve|按修改参数批准/ }));
     expect(onResolve).not.toHaveBeenCalled();
     expect(screen.getByRole('alert')).toBeTruthy();
+  });
+
+  it.each([true, false])(
+    'links the active gh account in workflow preview without a second token (saved: %s)',
+    async (saved) => {
+      const ctrl = createMockController();
+      mockApi.hasTransport.mockReturnValue(true);
+      const account = {
+        id: 'app-id',
+        provider: 'github',
+        status: 'ok',
+        auth: { kind: 'cli-login', host: 'github.com' },
+        account: { login: 'alice', host: 'github.com' },
+      };
+      mockApi.connections.list.mockResolvedValue(saved ? [account] : []);
+      mockApi.connections.detect.mockResolvedValue({
+        gh: {
+          installed: true,
+          accounts: [{ login: 'alice', host: 'github.com', active: true, state: 'success' }],
+        },
+      });
+      mockApi.connections.addGithub.mockResolvedValue(account);
+      mockApi.connections.githubRepos
+        .mockResolvedValueOnce({ names: ['org/other'], hasMore: true })
+        .mockResolvedValueOnce({ names: ['acme/demo'], hasMore: false });
+      ctrl.connectors = [];
+      ctrl.generateFromPrompt = vi.fn(async () => ({
+        bot: ctrl.bots[0]!,
+        validation: { valid: true, issues: [] },
+      }));
+      ctrl.createConnector = vi.fn(async (input) => {
+        const connector = { ...input, id: 'new-gh', hasSecret: false };
+        ctrl.connectors.push(connector);
+        return connector;
+      });
+      render(<BotsPage active controller={ctrl} initialMode="create" />);
+      fireEvent.click(screen.getByTestId('bot-create-workflow'));
+      fireEvent.click(screen.getByRole('button', { name: /GitHub Issues/i }));
+      fireEvent.click(screen.getByTestId('workflow-generate'));
+      fireEvent.click(
+        await screen.findByRole('button', { name: /前往配置连接器|Configure connectors/i }),
+      );
+      expect(
+        (await screen.findByRole('combobox', { name: /授权账号|Authorization/ })).textContent,
+      ).toContain('gh · @alice');
+      expect(screen.queryByPlaceholderText(/Token/i)).toBeNull();
+      expect(mockApi.connections.addGithub).not.toHaveBeenCalled();
+      const more = await screen.findByRole('button', {
+        name: /加载更多仓库|Load more repositories/,
+      });
+      if (saved) {
+        fireEvent.click(more);
+        await waitFor(() =>
+          expect(mockApi.connections.githubRepos).toHaveBeenCalledWith({
+            id: 'app-id',
+            host: 'github.com',
+            login: 'alice',
+            page: 2,
+          }),
+        );
+        fireEvent.click(screen.getByRole('combobox', { name: /owner\/repo/ }));
+        fireEvent.click(await screen.findByRole('option', { name: 'acme/demo' }));
+      } else {
+        fireEvent.click(
+          screen.getByRole('button', { name: /输入其他仓库|Enter another repository/ }),
+        );
+        fireEvent.change(screen.getByPlaceholderText(/owner\/repo/), {
+          target: { value: 'https://github.com/acme/demo.git' },
+        });
+      }
+      fireEvent.click(screen.getByRole('button', { name: /保存连接器|Save Connector/i }));
+      await waitFor(() => expect(ctrl.createConnector).toHaveBeenCalledTimes(1));
+      expect(mockApi.connections.addGithub).toHaveBeenCalledTimes(saved ? 0 : 1);
+      expect(vi.mocked(ctrl.createConnector).mock.calls[0]![0]).toEqual({
+        provider: 'github',
+        name: 'GitHub · acme/demo',
+        enabled: true,
+        settings: {
+          repo: 'acme/demo',
+          watch: 'issues',
+          mode: 'poll',
+          appConnectionId: 'app-id',
+          appHost: 'github.com',
+          appLogin: 'alice',
+        },
+      });
+      await waitFor(() =>
+        expect((screen.getByTestId('workflow-confirm') as HTMLButtonElement).disabled).toBe(false),
+      );
+      fireEvent.click(screen.getByTestId('workflow-confirm'));
+      await waitFor(() =>
+        expect(ctrl.createBot).toHaveBeenCalledWith(
+          expect.objectContaining({
+            triggers: [expect.objectContaining({ config: { connectorId: 'new-gh' } })],
+          }),
+        ),
+      );
+    },
+  );
+
+  it('scopes generated email and webhook actions to explicitly selected connectors', async () => {
+    const ctrl = createMockController();
+    const bot = ctrl.bots[0]!;
+    ctrl.connectors = ['email', 'webhook'].map((provider) => ({
+      provider,
+      id: provider,
+      name: 'Saved ' + provider,
+      hasSecret: true,
+      enabled: true,
+      settings: {},
+    }));
+    ctrl.generateFromPrompt = vi.fn(async () => ({
+      bot: {
+        ...bot,
+        triggers: [{ id: 'm', kind: 'manual', enabled: true }],
+        playbook: {
+          ...bot.playbook,
+          nodes: [
+            ...bot.playbook.nodes,
+            ...['email.read', 'email.send', 'webhook.send'].map((action, i) => ({
+              id: 'step' + i,
+              type: 'connector_action' as const,
+              label: action,
+              position: { x: 1, y: i },
+              config: { action, connectionId: 'guessed' },
+            })),
+          ],
+        },
+      },
+      validation: { valid: true, issues: [] },
+    }));
+    render(<BotsPage active controller={ctrl} initialMode="create" />);
+    fireEvent.click(screen.getByTestId('bot-create-workflow'));
+    fireEvent.click(screen.getByRole('button', { name: /GitHub Issues/i }));
+    fireEvent.click(screen.getByTestId('workflow-generate'));
+    const submit = (await screen.findByTestId('workflow-confirm')) as HTMLButtonElement;
+    for (const [label, name] of [
+      [/发送邮件|Send mail/i, 'Saved email'],
+      [/推送消息|Send messages/i, 'Saved webhook'],
+    ] as const) {
+      expect(submit.disabled).toBe(true);
+      fireEvent.click(screen.getByRole('combobox', { name: label }));
+      fireEvent.click(screen.getByRole('option', { name }));
+    }
+    fireEvent.click(submit);
+    await waitFor(() => expect(ctrl.createBot).toHaveBeenCalledTimes(1));
+    const spec = vi.mocked(ctrl.createBot).mock.calls[0]![0];
+    expect(spec.capabilities.connections).toEqual([
+      { connectionId: 'email', capabilities: ['email.read', 'email.send'], resources: [] },
+      { connectionId: 'webhook', capabilities: ['webhook.send'], resources: [] },
+    ]);
+    expect(spec.playbook.nodes.slice(1).map((n) => n.config?.connectionId)).toEqual([
+      'email',
+      'email',
+      'webhook',
+    ]);
   });
 
   it('syncs tunnelUrl on async load and renders custom Email IMAP/SMTP fields inside create modal', () => {

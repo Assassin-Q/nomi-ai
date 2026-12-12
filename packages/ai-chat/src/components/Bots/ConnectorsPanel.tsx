@@ -120,14 +120,15 @@ export const ConnectorsPanel: React.FC<{
         onError={setErrMsg}
       />
 
-      <ConnectorCreateForm
-        open={createOpen}
-        busy={busy}
-        setBusy={setBusy}
-        onClose={() => setCreateOpen(false)}
-        onCreate={onCreate}
-        onError={setErrMsg}
-      />
+      {createOpen && (
+        <ConnectorCreateForm
+          open={createOpen}
+          busy={busy}
+          setBusy={setBusy}
+          onClose={() => setCreateOpen(false)}
+          onCreate={onCreate}
+        />
+      )}
     </>
   );
 };

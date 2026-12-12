@@ -88,6 +88,7 @@ describe('knowledge 契约', () => {
     for (const [name, d] of Object.entries(knowledgeProcedures)) {
       const surfaces = (d as { surfaces?: unknown }).surfaces;
       if (
+        name === 'connections.githubRepos' ||
         name.startsWith('bots.') ||
         name.startsWith('blackboards.') ||
         name.startsWith('connectors.')

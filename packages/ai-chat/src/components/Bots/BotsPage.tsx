@@ -210,6 +210,7 @@ export const BotsPage: React.FC<{
         />
       ) : pageMode === 'create' ? (
         <BotCreateView
+          onCreateConnector={data.createConnector}
           focusKey={routeTarget?.nonce}
           initial={initial}
           onGenerate={data.generateFromPrompt}

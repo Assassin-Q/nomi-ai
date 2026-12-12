@@ -226,6 +226,7 @@ export const BotWorkspacePanel: React.FC<BotWorkspacePanelProps> = ({
 
       {adding && (
         <BotWorkflowDialog
+          onCreateConnector={data.createConnector}
           attachTo={draftBot.name}
           initialRuntime={{ kind: 'nomi', modelRef: null }}
           initialPrompt=""

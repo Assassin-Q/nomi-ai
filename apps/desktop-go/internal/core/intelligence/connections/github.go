@@ -284,6 +284,10 @@ func withBinDirInPath(env []string, bin string) []string {
 }
 
 func DefaultRunGh(ctx context.Context, args []string) ([]byte, int) {
+	return runGhWithInput(ctx, args, nil)
+}
+
+func runGhWithInput(ctx context.Context, args []string, input io.Reader) ([]byte, int) {
 	ctx, cancel := context.WithTimeout(ctx, ghTimeout)
 	defer cancel()
 	bin := resolveGhBin()
@@ -292,6 +296,7 @@ func DefaultRunGh(ctx context.Context, args []string) ([]byte, int) {
 	cmd.Env = withBinDirInPath(GhEnv(os.Environ()), bin)
 	var out bytes.Buffer
 	cmd.Stdout = &out
+	cmd.Stdin = input
 	err := cmd.Run()
 	if err == nil {
 		return out.Bytes(), 0

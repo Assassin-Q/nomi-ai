@@ -9808,6 +9808,18 @@ type ConnectionsDetectOutput struct {
 	Gh ConnectionsDetectOutputGh `json:"gh"`
 }
 
+type ConnectionsGithubReposInput struct {
+	Id    *string `json:"id,omitempty"`
+	Login string  `json:"login"`
+	Host  string  `json:"host"`
+	Page  int64   `json:"page"`
+}
+
+type ConnectionsGithubReposOutput struct {
+	Names   []string `json:"names"`
+	HasMore bool     `json:"hasMore"`
+}
+
 // ConnectionsListOutputItemAuthKind 枚举：cli-login | keychain
 type ConnectionsListOutputItemAuthKind = string
 
@@ -79483,6 +79495,10 @@ type ConnectionsCheckOutputT = ConnectionsCheckOutput
 // ConnectionsDetectInputT 是 connections.detect 的入参
 type ConnectionsDetectInputT = ConnectionsDetectInput
 type ConnectionsDetectOutputT = ConnectionsDetectOutput
+
+// ConnectionsGithubReposInputT 是 connections.githubRepos 的入参
+type ConnectionsGithubReposInputT = ConnectionsGithubReposInput
+type ConnectionsGithubReposOutputT = ConnectionsGithubReposOutput
 
 // ConnectionsListInputT 是 connections.list 的入参
 type ConnectionsListInputT = any

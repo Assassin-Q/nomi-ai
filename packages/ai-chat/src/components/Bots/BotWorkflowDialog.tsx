@@ -9,10 +9,12 @@ import { BotFailure } from './BotRecovery';
 import { BotRuntimeModelPicker, type BotRuntimeModelValue } from './BotRuntimeModelPicker';
 import styles from './Bots.module.css';
 import { dailyTime, withDailyTime } from './botSchedule';
+import { ConnectorCreateForm, type ConnectorProvider } from './ConnectorCreateForm';
 import { NODE_CATALOG, type BotSpec, type ConnectorConfig } from './DagEditor/types';
 import type { BotsDataController } from './useBotsData';
 
 interface Props {
+  onCreateConnector?: BotsDataController['createConnector'];
   attachTo?: string;
   initialRuntime: BotRuntimeModelValue;
   initialPrompt: string;
@@ -24,6 +26,24 @@ interface Props {
   onGenerate: BotsDataController['generateFromPrompt'];
   onCreate: (bot: BotSpec) => Promise<void>;
   onOpenConnectors: () => void;
+}
+
+const actionNames = new Map([
+  ['github.read', 'ui.bots.access-github-read'],
+  ['github.comment', 'ui.bots.access-github-comment'],
+  ['github.label', 'ui.bots.access-github-label'],
+  ['github.issue.create', 'ui.bots.access-github-issue-create'],
+  ['github.pr.create', 'ui.bots.access-github-pr-create'],
+  ['email.read', 'ui.bots.access-email-read'],
+  ['email.draft.create', 'ui.bots.access-email-draft-create'],
+  ['email.move_label', 'ui.bots.access-email-move-label'],
+  ['email.send', 'ui.bots.access-email-send'],
+  ['email.reply', 'ui.bots.access-email-reply'],
+  ['webhook.send', 'ui.bots.access-webhook-send'],
+]);
+function actionLabel(action: string) {
+  const key = actionNames.get(action);
+  return key ? t(key) : action;
 }
 
 // A generated draft must never reuse an existing ID, account binding or permission grant.
@@ -62,37 +82,74 @@ function reviewDraft(bot: BotSpec, name: string, icon?: string): BotSpec {
 }
 
 function WorkflowConnector({
+  provider,
+  onCreateConnector,
   label,
   choices,
   value,
   onChange,
   onOpenConnectors,
 }: {
+  provider: ConnectorProvider;
+  onCreateConnector?: BotsDataController['createConnector'];
   label: string;
   choices: ConnectorConfig[];
   value: string;
   onChange: (id: string) => void;
   onOpenConnectors: () => void;
 }) {
+  const [adding, setAdding] = useState(false);
+  const [busy, setBusy] = useState(false);
   return (
-    <FormField label={label}>
-      {choices.length > 0 ? (
-        <Select
-          size="sm"
-          aria-label={label}
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          options={[
-            { value: '', label: t('ui.bots.node-select-connector') },
-            ...choices.map((c) => ({ value: c.id, label: c.name })),
-          ]}
+    <>
+      <FormField label={label}>
+        {choices.length > 0 ? (
+          <Select
+            size="sm"
+            aria-label={label}
+            value={value}
+            onChange={(e) =>
+              e.target.value === '__new__' ? setAdding(true) : onChange(e.target.value)
+            }
+            options={[
+              { value: '', label: t('ui.bots.node-select-connector') },
+              ...choices.map((c) => ({
+                value: c.id,
+                label: c.settings?.appLogin
+                  ? c.name + ' · @' + String(c.settings.appLogin)
+                  : c.name,
+              })),
+              ...(onCreateConnector
+                ? [{ value: '__new__', label: t('ui.bots.conn-add-btn') }]
+                : []),
+            ]}
+          />
+        ) : (
+          <Button
+            size="sm"
+            variant="secondary"
+            aria-label={label + ' · ' + t('ui.bots.trigger-go-connectors')}
+            onClick={onCreateConnector ? () => setAdding(true) : onOpenConnectors}
+          >
+            {t('ui.bots.trigger-go-connectors')}
+          </Button>
+        )}
+      </FormField>
+      {adding && onCreateConnector && (
+        <ConnectorCreateForm
+          open
+          fixedProvider={provider}
+          busy={busy}
+          setBusy={setBusy}
+          onClose={() => setAdding(false)}
+          onCreate={async (input) => {
+            const created = await onCreateConnector(input);
+            if (created?.enabled && created.provider === provider) onChange(created.id);
+            return created;
+          }}
         />
-      ) : (
-        <Button size="sm" variant="secondary" onClick={onOpenConnectors}>
-          {t('ui.bots.trigger-go-connectors')}
-        </Button>
       )}
-    </FormField>
+    </>
   );
 }
 
@@ -119,6 +176,7 @@ function WorkflowProgress() {
 }
 
 export function BotWorkflowDialog({
+  onCreateConnector,
   attachTo,
   initialRuntime,
   initialPrompt,
@@ -138,14 +196,21 @@ export function BotWorkflowDialog({
   const blocked = pending || busy;
   const [error, setError] = useState('');
   const [fallback, setFallback] = useState(false);
-  const [github, setGithub] = useState('');
-  const githubRead = draft?.playbook.nodes.some(
-    (n) => n.type === 'connector_action' && n.config?.action === 'github.read',
-  );
+  const [picked, setPicked] = useState<Partial<Record<ConnectorProvider, string>>>({});
   const matchingConnectors = (provider: string) =>
     connectors.filter((c) => c.enabled && c.provider === provider);
-  const choices = matchingConnectors('github');
-  const selected = choices.find((c) => c.id === github);
+  const actions = new Set(
+    draft?.playbook.nodes.filter((n) => n.type === 'connector_action').map((n) => n.config?.action),
+  );
+  const required = (['github', 'email', 'webhook'] as const).flatMap((provider) => {
+    const capabilities = Array.from(actionNames.keys()).filter(
+      (a) => a.startsWith(provider + '.') && actions.has(a),
+    );
+    if (!capabilities.length) return [];
+    const choices = matchingConnectors(provider);
+    const selected = choices.find((c) => c.id === picked[provider]);
+    return [{ provider, choices, selected, capabilities }];
+  });
   const bindings = draft?.triggers.map((tr) => {
     if (!tr.enabled || !EXTERNAL_TRIGGER_KINDS.has(tr.kind)) return null;
     const matches = matchingConnectors(tr.kind);
@@ -159,7 +224,7 @@ export function BotWorkflowDialog({
     !unsupported &&
     !blocked &&
     !!draft?.name.trim() &&
-    (!githubRead || !!selected) &&
+    required.every((r) => !!r.selected) &&
     !bindings?.some((binding) => binding && !binding.selected);
   const generate = async () => {
     if (!prompt.trim() || blocked) return;
@@ -184,7 +249,7 @@ export function BotWorkflowDialog({
           icon,
         ),
       );
-      setGithub('');
+      setPicked({});
     } catch (err) {
       setError(
         runtime.kind === 'cli'
@@ -200,17 +265,24 @@ export function BotWorkflowDialog({
   const save = async () => {
     if (!draft || !canCreate) return;
     const spec = { ...draft, name: draft.name.trim(), enabled: true };
-    if (githubRead && selected) {
+    if (required.length) {
       spec.capabilities = {
-        connections: [{ connectionId: selected.id, capabilities: ['github.read'], resources: [] }],
+        connections: required.map(({ selected, capabilities }) => ({
+          connectionId: selected!.id,
+          capabilities,
+          resources: [],
+        })),
       };
       spec.playbook = {
         ...draft.playbook,
-        nodes: draft.playbook.nodes.map((n) =>
-          n.type === 'connector_action' && n.config?.action === 'github.read'
-            ? { ...n, config: { ...n.config, connectionId: selected.id } }
-            : n,
-        ),
+        nodes: draft.playbook.nodes.map((n) => {
+          if (n.type !== 'connector_action' || typeof n.config?.action !== 'string') return n;
+          const action = n.config.action;
+          const source = required.find((r) => r.capabilities.includes(action));
+          return source?.selected
+            ? { ...n, config: { ...n.config, connectionId: source.selected.id } }
+            : n;
+        }),
       };
     }
     try {
@@ -331,6 +403,8 @@ export function BotWorkflowDialog({
                   <WorkflowConnector
                     key={i}
                     label={t(`ui.bots.trigger-kind-${tr.kind}`)}
+                    provider={tr.kind as ConnectorProvider}
+                    onCreateConnector={onCreateConnector}
                     choices={binding.matches}
                     value={binding.selected?.id ?? ''}
                     onChange={(connectorId) =>
@@ -382,15 +456,26 @@ export function BotWorkflowDialog({
                 </div>
               );
             })}
-            {githubRead && (
+            {required.map(({ provider, capabilities, choices, selected }) => (
               <WorkflowConnector
-                label={t('ui.bots.workflow-github')}
+                key={provider}
+                label={
+                  capabilities.length === 1 && capabilities[0] === 'github.read'
+                    ? t('ui.bots.workflow-github')
+                    : t(
+                        'ui.bots.auth-actions',
+                        t(`ui.bots.connector-provider-${provider}`),
+                        capabilities.map(actionLabel).join(', '),
+                      )
+                }
+                provider={provider}
+                onCreateConnector={onCreateConnector}
                 choices={choices}
                 value={selected?.id ?? ''}
-                onChange={setGithub}
+                onChange={(id) => setPicked((prev) => ({ ...prev, [provider]: id }))}
                 onOpenConnectors={onOpenConnectors}
               />
-            )}
+            ))}
             <ol className={styles.workflowSteps}>
               {draft.playbook.nodes.map((node) => {
                 const entry = NODE_CATALOG.find((c) => c.type === node.type);
@@ -400,7 +485,7 @@ export function BotWorkflowDialog({
                   <li key={node.id}>
                     <strong>{label}</strong>{' '}
                     {node.type === 'connector_action'
-                      ? String(node.config?.action ?? '')
+                      ? actionLabel(String(node.config?.action ?? ''))
                       : node.label !== label
                         ? node.label
                         : null}

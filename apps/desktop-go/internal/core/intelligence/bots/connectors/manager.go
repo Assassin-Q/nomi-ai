@@ -19,10 +19,11 @@ import (
 )
 
 type ManagerDeps struct {
-	DBFile       string
-	Secrets      security.SecretBox
-	WebhookPort  int
-	TunnelBase   string
+	Connections       *connections.Service
+	DBFile            string
+	Secrets           security.SecretBox
+	WebhookPort       int
+	TunnelBase        string
 	HTTPDo            HTTPDo
 	GuardLookup       gatewaynet.LookupAll
 	MCPExecute        func(ctx context.Context, req bots.ConnectorRequest) (bots.ConnectorResponse, error)
@@ -30,8 +31,8 @@ type ManagerDeps struct {
 	OnTrigger         func(bots.TriggerEvent)
 	DeliverTrigger    func(bots.TriggerEvent) error
 	Emit              func(event string, payload any)
-	Now          func() int64
-	PollInterval time.Duration
+	Now               func() int64
+	PollInterval      time.Duration
 }
 
 // Manager coordinates Webhook, GitHub, and Email connectors, credential sealing,
@@ -235,7 +236,7 @@ func (m *Manager) PollOnce(ctx context.Context) {
 			if strSetting(full.Settings, "mode") == "webhook" {
 				continue
 			}
-			_, err := PollGitHubWithDeliver(ctx, m.Store, full, sec, m.d.HTTPDo, m.d.GuardLookup, m.Webhook.Port(), m.deliverTrigger)
+			_, err := PollGitHubWithDeliver(ctx, m.Store, full, sec, m.githubTransport(full), m.d.GuardLookup, m.Webhook.Port(), m.deliverTrigger)
 			m.recordPollStatus(full, err)
 		case ProviderEmail:
 			_, err := PollEmailWithDeliver(ctx, m.Store, full, sec, m.d.GuardLookup, m.deliverTrigger)
@@ -317,6 +318,9 @@ func (m *Manager) Create(in ConnectorCreateInput) (ConnectorConfig, error) {
 	if err := validateConnectorConfig(m.Store, id, in.Provider, in.Settings); err != nil {
 		return ConnectorConfig{}, err
 	}
+	if err := m.validateBinding(in.Provider, in.Settings, in.Secret != ""); err != nil {
+		return ConnectorConfig{}, err
+	}
 	sec := in.Secret
 	whSec := in.WebhookSecret
 	if in.Provider == ProviderWebhook && sec == "" {
@@ -347,7 +351,7 @@ func (m *Manager) Create(in ConnectorCreateInput) (ConnectorConfig, error) {
 }
 
 func (m *Manager) Update(in ConnectorUpdateInput) (ConnectorConfig, error) {
-	existing, _, existingWhSec, err := m.Store.GetWithSecrets(in.ID)
+	existing, existingSec, existingWhSec, err := m.Store.GetWithSecrets(in.ID)
 	if err != nil {
 		return ConnectorConfig{}, err
 	}
@@ -363,6 +367,11 @@ func (m *Manager) Update(in ConnectorUpdateInput) (ConnectorConfig, error) {
 	}
 	if err := validateConnectorConfig(m.Store, existing.ID, existing.Provider, existing.Settings); err != nil {
 		return ConnectorConfig{}, err
+	}
+	if in.Settings != nil || in.Secret != nil || (in.Enabled != nil && *in.Enabled) {
+		if err := m.validateBinding(existing.Provider, existing.Settings, (!in.ClearSecret && existingSec != "") || (in.Secret != nil && *in.Secret != "")); err != nil {
+			return ConnectorConfig{}, err
+		}
 	}
 	whSecPtr := in.WebhookSecret
 	if existing.Provider == ProviderGitHub && strSetting(existing.Settings, "mode") == "webhook" && existingWhSec == "" && whSecPtr == nil {
@@ -449,8 +458,8 @@ func (m *Manager) Test(ctx context.Context, id string) (TestResult, error) {
 	case ProviderGitHub:
 		_, err := ExecuteGitHubActionGuarded(ctx, cfg, sec, bots.ConnectorRequest{
 			Action: "github.read",
-			Params: map[string]any{"endpoint": "issues"},
-		}, m.d.HTTPDo, m.d.GuardLookup, m.Webhook.Port())
+			Params: map[string]any{},
+		}, m.githubTransport(cfg), m.d.GuardLookup, m.Webhook.Port())
 		if err != nil {
 			return TestResult{OK: false, Message: err.Error()}, nil
 		}
@@ -587,7 +596,7 @@ func (m *Manager) ExecuteAction(ctx context.Context, req bots.ConnectorRequest) 
 	case lowerAction == "webhook.send" && cfg.Provider == ProviderWebhook:
 		resp, err = ExecuteWebhookOutboundGuarded(ctx, cfg, sec, req, m.d.HTTPDo, m.d.GuardLookup, m.Webhook.Port())
 	case strings.HasPrefix(lowerAction, "github.") && cfg.Provider == ProviderGitHub:
-		resp, err = ExecuteGitHubActionGuarded(ctx, cfg, sec, req, m.d.HTTPDo, m.d.GuardLookup, m.Webhook.Port())
+		resp, err = ExecuteGitHubActionGuarded(ctx, cfg, sec, req, m.githubTransport(cfg), m.d.GuardLookup, m.Webhook.Port())
 	case strings.HasPrefix(lowerAction, "email.") && cfg.Provider == ProviderEmail:
 		resp, err = ExecuteEmailActionGuarded(ctx, cfg, sec, req, m.d.GuardLookup)
 	default:

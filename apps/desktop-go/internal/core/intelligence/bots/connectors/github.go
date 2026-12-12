@@ -58,6 +58,54 @@ func githubAllowedRepo(cfg ConnectorConfig, repo string) bool {
 	return false
 }
 
+func githubHTTP(httpDo HTTPDo, guardLookup gatewaynet.LookupAll, selfPort int) HTTPDo {
+	if httpDo == nil {
+		if allowInsecureTransportForTest {
+			cli := &http.Client{
+				Timeout:       20 * time.Second,
+				CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+			}
+			httpDo = cli.Do
+		} else {
+			fetch := gatewaynet.CreateUpstreamFetch(gatewaynet.FetchOptions{
+				GetGuard: func() gatewaynet.GuardOpts {
+					return gatewaynet.GuardOpts{LookupAll: guardLookup, SelfPort: selfPort}
+				},
+			})
+			httpDo = HTTPDo(fetch)
+		}
+	}
+	return httpDo
+}
+
+func binding(settings map[string]any) connections.GithubBinding {
+	return connections.GithubBinding{ID: strSetting(settings, "appConnectionId"), Host: strSetting(settings, "appHost"), Login: strSetting(settings, "appLogin")}
+}
+
+func (m *Manager) validateBinding(provider string, settings map[string]any, hasToken bool) error {
+	if _, ok := settings["appConnectionId"]; !ok {
+		return nil
+	}
+	b := binding(settings)
+	if provider != ProviderGitHub || hasToken || m.d.Connections == nil || b.ID == "" || strSetting(settings, "apiBaseUrl") != "" || !connections.IsRepo(strSetting(settings, "repo")) || settings["repos"] != nil {
+		return fmt.Errorf("%w: invalid GitHub account or repository", ErrBadConfig)
+	}
+	return m.d.Connections.ValidateGithubBinding(b)
+}
+
+// Keep the same scope checks, response handling and journal for all auth modes.
+func (m *Manager) githubTransport(cfg ConnectorConfig) HTTPDo {
+	if _, ok := cfg.Settings["appConnectionId"]; !ok {
+		return m.d.HTTPDo
+	}
+	return func(req *http.Request) (*http.Response, error) {
+		if err := m.validateBinding(cfg.Provider, cfg.Settings, req.Header.Get("Authorization") != ""); err != nil {
+			return nil, &connections.ExternalNotAppliedError{Msg: err.Error()}
+		}
+		return m.d.Connections.DoGithubRepo(binding(cfg.Settings), req, connections.HTTPDo(githubHTTP(m.d.HTTPDo, m.d.GuardLookup, m.Webhook.Port())))
+	}
+}
+
 // ExecuteGitHubAction handles github.read / comment / label / issue.create / pr.create
 // while strictly blocking connections.NeverCapabilities.
 func ExecuteGitHubAction(
@@ -90,22 +138,7 @@ func ExecuteGitHubActionGuarded(
 	if err != nil {
 		return bots.ConnectorResponse{}, err
 	}
-	if httpDo == nil {
-		if allowInsecureTransportForTest {
-			cli := &http.Client{
-				Timeout:       20 * time.Second,
-				CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
-			}
-			httpDo = cli.Do
-		} else {
-			fetch := gatewaynet.CreateUpstreamFetch(gatewaynet.FetchOptions{
-				GetGuard: func() gatewaynet.GuardOpts {
-					return gatewaynet.GuardOpts{LookupAll: guardLookup, SelfPort: selfPort}
-				},
-			})
-			httpDo = HTTPDo(fetch)
-		}
-	}
+	httpDo = githubHTTP(httpDo, guardLookup, selfPort)
 
 	repo, _ := req.Params["repo"].(string)
 	if repo == "" {
@@ -133,6 +166,9 @@ func ExecuteGitHubActionGuarded(
 	case "github.read":
 		method = http.MethodGet
 		ep, _ := req.Params["endpoint"].(string)
+		if ep == "" {
+			ep = strSetting(cfg.Settings, "watch")
+		}
 		switch ep {
 		case "", "issues":
 			endpoint = fmt.Sprintf("/repos/%s/issues?per_page=20", repo)

@@ -536,6 +536,17 @@ export const knowledgeProcedures = {
     input: z.object({ host: z.string().optional() }),
     output: ConnectionDetectResult,
   },
+  'connections.githubRepos': {
+    kind: 'query',
+    surfaces: ['chat'],
+    input: z.object({
+      id: z.string().optional(),
+      login: z.string().min(1),
+      host: z.string().min(1),
+      page: z.number().int().min(1).max(1000),
+    }),
+    output: z.object({ names: z.array(z.string()), hasMore: z.boolean() }),
+  },
   /** 添加 GitHub 连接：复用本机 gh 登录，或粘贴令牌 */
   'connections.addGithub': {
     kind: 'mutation',

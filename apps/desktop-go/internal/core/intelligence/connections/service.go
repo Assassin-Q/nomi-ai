@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"os"
@@ -18,9 +19,9 @@ import (
 	"time"
 	"unicode/utf16"
 
-	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/core/i18n"
 	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/core/foundation/security"
 	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/core/foundation/utils"
+	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/core/i18n"
 	u "github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/jsutil"
 )
 
@@ -75,12 +76,13 @@ type Error struct {
 func (e *Error) Error() string { return e.Msg }
 
 type Deps struct {
-	File    string
-	Secrets security.SecretBox
-	Emit    func(event string, payload any)
-	RunGh   RunGh
-	HTTP    HTTPDo
-	Now     func() int64
+	File       string
+	Secrets    security.SecretBox
+	Emit       func(event string, payload any)
+	RunGh      RunGh
+	RunGhInput func(context.Context, []string, io.Reader) ([]byte, int)
+	HTTP       HTTPDo
+	Now        func() int64
 	// T：给用户看的摘要（收件箱、核对卡片）跟界面语言走；缺省 i18n.T
 	T i18n.Translate
 }
@@ -101,6 +103,9 @@ type Service struct {
 func New(d Deps) *Service {
 	if d.RunGh == nil {
 		d.RunGh = DefaultRunGh
+		if d.RunGhInput == nil {
+			d.RunGhInput = runGhWithInput
+		}
 	}
 	if d.HTTP == nil {
 		d.HTTP = http.DefaultClient.Do

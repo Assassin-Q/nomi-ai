@@ -1,10 +1,15 @@
-import { Button, FormField, Input, Modal, Select, t } from '@nomi-ai/ui';
+import { Button, FormField, IconButton, Input, Modal, Select, t } from '@nomi-ai/ui';
+import { IconRefresh } from '@tabler/icons-react';
 import React, { useState } from 'react';
 
 import styles from './Bots.module.css';
 import type { ConnectorConfig } from './DagEditor/types';
+import { GithubRepositoryField } from './GithubRepositoryField';
+import { useConnectorAuth } from './useConnectorAuth';
 
+export type ConnectorProvider = 'webhook' | 'github' | 'email';
 interface ConnectorCreateFormProps {
+  fixedProvider?: ConnectorProvider;
   open: boolean;
   busy: boolean;
   setBusy: (v: boolean) => void;
@@ -16,7 +21,6 @@ interface ConnectorCreateFormProps {
     settings: Record<string, unknown>;
     secret?: string;
   }) => Promise<ConnectorConfig | null> | void;
-  onError: (msg: string) => void;
 }
 
 export const ConnectorCreateForm: React.FC<ConnectorCreateFormProps> = ({
@@ -25,13 +29,19 @@ export const ConnectorCreateForm: React.FC<ConnectorCreateFormProps> = ({
   setBusy,
   onClose,
   onCreate,
-  onError,
+  fixedProvider,
 }) => {
-  const [provider, setProvider] = useState<'webhook' | 'github' | 'email'>('webhook');
+  const [provider, setProvider] = useState<ConnectorProvider>(fixedProvider ?? 'webhook');
+  const auth = useConnectorAuth(open && provider === 'github');
+  const [error, setError] = useState('');
   const [name, setName] = useState('');
   const [secret, setSecret] = useState('');
   const [routeId, setRouteId] = useState('');
-  const [ghRepo, setGhRepo] = useState('');
+  const accountKey = auth.source?.value ?? 'manual';
+  const [repository, setRepository] = useState({ key: '', value: '' });
+  const ghRepo = repository.key === accountKey ? repository.value : '';
+  const setGhRepo = (value: string) => setRepository({ key: accountKey, value });
+  const [watch, setWatch] = useState('issues');
   const [ghMode, setGhMode] = useState<'poll' | 'webhook'>('poll');
   const [emailPreset, setEmailPreset] = useState('gmail');
   const [emailUser, setEmailUser] = useState('');
@@ -41,14 +51,37 @@ export const ConnectorCreateForm: React.FC<ConnectorCreateFormProps> = ({
   const [smtpHost, setSmtpHost] = useState('');
   const [smtpPort, setSmtpPort] = useState('465');
 
+  const host = auth.source?.host ?? 'github.com';
+  const repo = ghRepo
+    .trim()
+    .replace(/^https:\/\/([^/]+)\//i, (prefix, domain: string) =>
+      domain.toLowerCase() === host.toLowerCase() ? '' : prefix,
+    )
+    .replace(/\/$/, '')
+    .replace(/\.git$/i, '');
+  const validRepo =
+    /^[a-zA-Z0-9._-]{1,100}\/[a-zA-Z0-9._-]{1,100}$/.test(repo) &&
+    !repo.split('/').some((part) => part === '.' || part === '..');
+  const autoName =
+    provider === 'github' && validRepo
+      ? 'GitHub · ' + repo
+      : provider === 'email'
+        ? emailUser.trim()
+        : '';
+  const displayName = name.trim() || autoName;
+  const canSave =
+    !!displayName &&
+    !busy &&
+    (provider !== 'github' || (validRepo && !auth.loading && !!auth.value)) &&
+    (provider !== 'email' || (!!emailUser.trim() && !!secret.trim()));
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim() || busy) return;
+    if (!canSave) return;
     let settings: Record<string, unknown>;
     if (provider === 'webhook') {
       settings = { routeId: routeId.trim() || undefined, authMode: 'hmac_sha256' };
     } else if (provider === 'github') {
-      settings = { repo: ghRepo.trim(), mode: ghMode, watch: 'issues' };
+      settings = { repo, mode: ghMode, watch };
     } else {
       settings = {
         preset: emailPreset,
@@ -68,15 +101,17 @@ export const ConnectorCreateForm: React.FC<ConnectorCreateFormProps> = ({
       };
     }
     setBusy(true);
-    onError('');
+    setError('');
     try {
-      await onCreate({
+      if (provider === 'github') Object.assign(settings, await auth.resolve());
+      const saved = await onCreate({
         provider,
-        name: name.trim(),
+        name: displayName,
         enabled: true,
         settings,
-        secret: secret.trim() || undefined,
+        ...(provider === 'github' && !auth.manual ? {} : { secret: secret.trim() || undefined }),
       });
+      if (saved === null) throw new Error(t('ui.bots.auth-save-failed'));
       setName('');
       setSecret('');
       setRouteId('');
@@ -87,47 +122,115 @@ export const ConnectorCreateForm: React.FC<ConnectorCreateFormProps> = ({
       setSmtpHost('');
       onClose();
     } catch (err) {
-      onError(err instanceof Error ? err.message : String(err));
+      setError(err instanceof Error ? err.message : String(err));
     } finally {
       setBusy(false);
     }
   };
 
   return (
-    <Modal open={open} onClose={onClose} title={t('ui.bots.add-connector')}>
+    <Modal
+      open={open}
+      closeDisabled={busy}
+      onClose={onClose}
+      title={
+        fixedProvider
+          ? t(`ui.bots.connector-provider-${fixedProvider}`)
+          : t('ui.bots.add-connector')
+      }
+    >
       <form className={styles.modalStack} onSubmit={(e) => void handleCreate(e)}>
-        <FormField label={t('ui.bots.connector-provider')}>
-          <Select
-            size="sm"
-            aria-label={t('ui.bots.connector-provider')}
-            value={provider}
-            onChange={(e) => setProvider(e.target.value as 'webhook' | 'github' | 'email')}
-            options={[
-              { value: 'webhook', label: t('ui.bots.connector-provider-webhook') },
-              { value: 'github', label: t('ui.bots.connector-provider-github') },
-              { value: 'email', label: t('ui.bots.connector-provider-email') },
-            ]}
-          />
-        </FormField>
-
-        <FormField label={t('ui.bots.connector-name')}>
-          <Input
-            size="sm"
-            placeholder={t('ui.bots.connector-name')}
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-          />
-        </FormField>
-
-        <FormField label={t('ui.bots.connector-secret')}>
-          <Input
-            size="sm"
-            type="password"
-            placeholder={t('ui.bots.connector-secret')}
-            value={secret}
-            onChange={(e) => setSecret(e.target.value)}
-          />
-        </FormField>
+        {!fixedProvider && (
+          <FormField label={t('ui.bots.connector-provider')}>
+            <Select
+              size="sm"
+              aria-label={t('ui.bots.connector-provider')}
+              value={provider}
+              disabled={busy}
+              onChange={(e) => {
+                setProvider(e.target.value as ConnectorProvider);
+                auth.reset();
+                setSecret('');
+                setError('');
+              }}
+              options={[
+                { value: 'webhook', label: t('ui.bots.connector-provider-webhook') },
+                { value: 'github', label: t('ui.bots.connector-provider-github') },
+                { value: 'email', label: t('ui.bots.connector-provider-email') },
+              ]}
+            />
+          </FormField>
+        )}
+        {provider === 'github' && (
+          <FormField
+            label={t('ui.bots.auth-source')}
+            hint={
+              <>
+                {!auth.loading && !auth.source && auth.hint && (
+                  <span role="status">{auth.hint}</span>
+                )}
+                {auth.source && !auth.source.id && <span>{t('ui.bots.auth-link')} </span>}
+                {!!auth.source?.wideScopes?.length && (
+                  <span>
+                    {t(
+                      'ui.providers-schedule.connection-wide-scopes',
+                      auth.source.wideScopes.join(', '),
+                    )}
+                  </span>
+                )}
+              </>
+            }
+          >
+            <div className={styles.authRow}>
+              {auth.loading ? (
+                <span role="status" className={styles.muted}>
+                  {t('ui.bots.auth-detecting')}
+                </span>
+              ) : (
+                <Select
+                  size="sm"
+                  disabled={busy}
+                  aria-label={t('ui.bots.auth-source')}
+                  value={auth.value}
+                  options={auth.options}
+                  onChange={(e) => {
+                    auth.setPicked(e.target.value);
+                    setSecret('');
+                    setError('');
+                  }}
+                />
+              )}
+              <IconButton
+                type="button"
+                size="sm"
+                icon={<IconRefresh size={16} />}
+                label={t('ui.models.detect-again')}
+                disabled={busy || auth.loading}
+                onClick={auth.refresh}
+              />
+            </div>
+          </FormField>
+        )}
+        {(provider !== 'github' || (!auth.loading && auth.manual)) && (
+          <FormField
+            label={t(
+              provider === 'github'
+                ? 'ui.bots.auth-token'
+                : provider === 'email'
+                  ? 'ui.bots.auth-password'
+                  : 'ui.bots.auth-webhook',
+            )}
+          >
+            <Input
+              size="sm"
+              type="password"
+              autoComplete="new-password"
+              placeholder={t('ui.bots.connector-secret')}
+              value={secret}
+              onChange={(e) => setSecret(e.target.value)}
+            />
+          </FormField>
+        )}
 
         {provider === 'webhook' && (
           <FormField label={t('ui.bots.webhook-route-id')}>
@@ -142,14 +245,32 @@ export const ConnectorCreateForm: React.FC<ConnectorCreateFormProps> = ({
 
         {provider === 'github' && (
           <>
-            <FormField label={t('ui.bots.github-repo-placeholder')}>
-              <Input
-                size="sm"
-                placeholder={t('ui.bots.github-repo-placeholder')}
-                value={ghRepo}
-                onChange={(e) => setGhRepo(e.target.value)}
-              />
-            </FormField>
+            <GithubRepositoryField
+              key={accountKey}
+              source={auth.source}
+              value={ghRepo}
+              valid={validRepo}
+              disabled={busy || auth.loading}
+              onChange={setGhRepo}
+            />
+            {ghMode === 'poll' && (
+              <FormField label={t('ui.bots.repo-watch')}>
+                <Select
+                  size="sm"
+                  aria-label={t('ui.bots.repo-watch')}
+                  value={watch}
+                  disabled={busy}
+                  onChange={(e) => setWatch(e.target.value)}
+                  options={[
+                    { value: 'issues', label: 'Issues' },
+                    { value: 'pulls', label: 'Pull Requests' },
+                    { value: 'commits', label: t('ui.bots.repo-commits') },
+                    { value: 'releases', label: t('ui.bots.repo-releases') },
+                    { value: 'workflow_runs', label: 'GitHub Actions' },
+                  ]}
+                />
+              </FormField>
+            )}
             <FormField label={t('ui.bots.github-mode')}>
               <Select
                 size="sm"
@@ -236,11 +357,25 @@ export const ConnectorCreateForm: React.FC<ConnectorCreateFormProps> = ({
           </>
         )}
 
+        <FormField label={t('ui.bots.connector-name')}>
+          <Input
+            size="sm"
+            placeholder={autoName || t('ui.bots.connector-name')}
+            aria-label={t('ui.bots.connector-name')}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
+        </FormField>
+        {error && (
+          <div role="alert" className={styles.errorBanner}>
+            {error}
+          </div>
+        )}
         <div className={styles.modalActions}>
-          <Button size="sm" variant="secondary" onClick={onClose}>
+          <Button size="sm" variant="secondary" type="button" disabled={busy} onClick={onClose}>
             {t('ui.foundation.cancel')}
           </Button>
-          <Button type="submit" size="sm" variant="primary" disabled={busy || !name.trim()}>
+          <Button type="submit" size="sm" variant="primary" disabled={!canSave}>
             {t('ui.bots.create-connector')}
           </Button>
         </div>
