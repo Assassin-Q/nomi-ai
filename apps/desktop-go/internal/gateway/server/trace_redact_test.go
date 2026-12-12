@@ -18,12 +18,14 @@ func TestIsSecretFieldAndZeroAlloc(t *testing.T) {
 	if IsSecretField("content") || IsSecretField("密钥") || IsSecretField("authorization\u00e9") {
 		t.Fatal("unexpected secret field match")
 	}
-	if allocs := testing.AllocsPerRun(100, func() {
-		_ = IsSecretField("Authorization")
-		_ = IsSecretField("messages")
-		_ = IsSecretField("非ASCII字段")
-	}); allocs != 0 {
-		t.Fatalf("IsSecretField allocated %v times, want 0", allocs)
+	if !raceDetectorEnabled {
+		if allocs := testing.AllocsPerRun(100, func() {
+			_ = IsSecretField("Authorization")
+			_ = IsSecretField("messages")
+			_ = IsSecretField("非ASCII字段")
+		}); allocs != 0 {
+			t.Fatalf("IsSecretField allocated %v times, want 0", allocs)
+		}
 	}
 }
 
@@ -52,21 +54,23 @@ func TestRedactTextParityAndAllocs(t *testing.T) {
 	}
 
 	plain := strings.Repeat("normal assistant output without secrets; ", 64)
-	if allocs := testing.AllocsPerRun(50, func() {
-		if got := RedactText(plain, nil); got != plain {
-			t.Fatalf("unexpected mutation")
+	if !raceDetectorEnabled {
+		if allocs := testing.AllocsPerRun(50, func() {
+			if got := RedactText(plain, nil); got != plain {
+				t.Fatalf("unexpected mutation")
+			}
+		}); allocs != 0 {
+			t.Fatalf("RedactText(plain, nil) allocs = %v, want 0", allocs)
 		}
-	}); allocs != 0 {
-		t.Fatalf("RedactText(plain, nil) allocs = %v, want 0", allocs)
-	}
 
-	cs := compileSecrets(secrets)
-	if allocs := testing.AllocsPerRun(50, func() {
-		if got := redactTextCompiled(plain, cs); got != plain {
-			t.Fatalf("unexpected mutation")
+		cs := compileSecrets(secrets)
+		if allocs := testing.AllocsPerRun(50, func() {
+			if got := redactTextCompiled(plain, cs); got != plain {
+				t.Fatalf("unexpected mutation")
+			}
+		}); allocs != 0 {
+			t.Fatalf("redactTextCompiled(plain, cs) allocs = %v, want 0", allocs)
 		}
-	}); allocs != 0 {
-		t.Fatalf("redactTextCompiled(plain, cs) allocs = %v, want 0", allocs)
 	}
 }
 
