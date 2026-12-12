@@ -1,5 +1,22 @@
 # @nomi-ai/ai-sdk-client
 
+## 0.0.21
+
+### Patch Changes
+
+- fa75d20: fix(workbench): harden 2.6 plugin permissions, studio bridge scopes, bot governance, and workbench UI architecture
+- Updated dependencies [56d2c38]
+- Updated dependencies [50aab60]
+- Updated dependencies [50aab60]
+- Updated dependencies [50aab60]
+- Updated dependencies [fa75d20]
+- Updated dependencies [f5dba84]
+- Updated dependencies [57a1799]
+- Updated dependencies [0bde712]
+- Updated dependencies [4df31a9]
+- Updated dependencies [27a0013]
+  - @nomi-ai/contract@0.7.3
+
 ## 0.0.20
 
 ### Patch Changes

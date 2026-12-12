@@ -1,5 +1,20 @@
 # @nomi-ai/contract
 
+## 0.7.3
+
+### Patch Changes
+
+- 56d2c38: feat(bots): Reuse local GitHub CLI sign-in and linked accounts for GitHub workflows. Create missing connectors directly from workflow previews, browse accessible repositories, choose what to poll, and select workflows with Ctrl/Cmd+Enter without sending the draft. Use Ctrl/Cmd+Shift+Enter to run.
+- 50aab60: feat(bots): Choose a CLI or built-in model in one shared picker for Bot creation and workflow generation, and personalize Bots with animated CLI pixel pets and multi-angle 3D portraits on transparent backgrounds.
+- 50aab60: feat(bots): Give each Bot multiple workflows, conversational history and intent-based task suggestions. Preview a workflow example without starting a run or requesting approval. Show the generated response during review and after approval instead of internal receipts.
+- 50aab60: feat(bots): Choose a model and track elapsed time while workflow generation is protected from accidental dismissal. Preview and edit workflows, browse templates by scenario and jump from failed runs to the relevant settings.
+- fa75d20: fix(workbench): harden 2.6 plugin permissions, studio bridge scopes, bot governance, and workbench UI architecture
+- f5dba84: feat(chat): move the CLI-mode toggle into the sidebar user menu, show the computer name at the bottom, and remove the empty-chat prompt cards
+- 57a1799: Wire managed-conversation custom agents and prompt hooks via runtimeSend systemExtra, register enabled external agent drivers into mainchat as ext.<id> (exec/HTTP/ACP/stream-json), and fire turn:finished hooks after chat turns.
+- 0bde712: Apply custom-agent per-turn model overrides (without runtimeSwitch), auto-fire remaining lifecycle hooks, execute WASM hooks via wazero, and host the remaining sandboxed UI slot surfaces.
+- 4df31a9: Resolve custom-agent fallbackChainId as provider/model for per-turn fallback retry, auto-fire file:changed via inotify on project roots, and mount UI slots inside their matching controls.
+- 27a0013: Prevent duplicate Bot deliveries on retry, resume interrupted runs after stale leases expire, and preserve schedule cursors when admission fails. Keep the previous plugin version and Studio revision available after a failed write.
+
 ## 0.7.2
 
 ### Patch Changes

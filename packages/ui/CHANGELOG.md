@@ -1,5 +1,22 @@
 # @nomi-ai/ui
 
+## 0.3.5
+
+### Patch Changes
+
+- 50aab60: feat(bots): Choose a model and track elapsed time while workflow generation is protected from accidental dismissal. Preview and edit workflows, browse templates by scenario and jump from failed runs to the relevant settings.
+- Updated dependencies [56d2c38]
+- Updated dependencies [50aab60]
+- Updated dependencies [50aab60]
+- Updated dependencies [50aab60]
+- Updated dependencies [50aab60]
+- Updated dependencies [50aab60]
+- Updated dependencies [fa75d20]
+- Updated dependencies [f5dba84]
+- Updated dependencies [57a1799]
+- Updated dependencies [748b93f]
+  - @nomi-ai/i18n@0.5.5
+
 ## 0.3.4
 
 ### Patch Changes
