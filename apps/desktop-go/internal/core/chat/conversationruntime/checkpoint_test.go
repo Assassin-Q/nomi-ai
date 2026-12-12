@@ -34,6 +34,39 @@ func TestCheckpointCannotRetroactivelyAttachAfterDispatch(t *testing.T) {
 	}
 }
 
+func TestLegacyEffortReattachKeepsNativeBindingsIntact(t *testing.T) {
+	for _, driver := range []string{"claude", "codex"} {
+		t.Run(driver, func(t *testing.T) {
+			f := newFakeRuntime("fake")
+			c, err := NewSession("product_conv", nil)
+			expectErrIs(t, err, nil)
+			target := sessionTarget(f, driver)
+			target.Identity.Source = "local"
+			target.Effort = "medium"
+			expectErrIs(t, c.Select(target), nil)
+			sendFake(t, c, "first")
+			f.call(t, 0).complete(t, "answer", Activity{Known: true})
+			cp := c.Checkpoint()
+			restored, err := RestoreCheckpoint(cp)
+			expectErrIs(t, err, nil)
+			target.Identity.LaunchFingerprint += ":effort=medium"
+			changed := target
+			changed.Identity.AccountID += "-other"
+			expectErrIs(t, restored.Reattach(changed), ErrStaleBinding)
+			changed = target
+			changed.Effort = "high"
+			expectErrIs(t, restored.Reattach(changed), ErrStaleBinding)
+			expectErrIs(t, restored.Reattach(target), nil)
+			next := restored.Checkpoint()
+			expectErrIs(t, ValidateCheckpoint(next), nil)
+			if next.Selected.Identity.Key(next.Selected.Env) != target.Identity.Key(target.Env) || !reflect.DeepEqual(next.Bindings, cp.Bindings) {
+				t.Fatal("incorrect migration of selected identity or historical binding")
+			}
+			sendFake(t, restored, "second")
+		})
+	}
+}
+
 func TestCheckpointFaultRollsBackAndFreezesAllMutationPaths(t *testing.T) {
 	f := newFakeRuntime("fake")
 	c := testSession(t, f, nil)

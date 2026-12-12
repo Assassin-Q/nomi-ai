@@ -81,7 +81,10 @@ export const NomiConversation: React.FC<
 > = (props) => {
   const managed = useManagedRuntime();
   // 网关在重连 / 换供应商时，等待态显示原因
-  const live = useLiveWithGatewayRetry(useAiChatSelector(selectNomiLive, sameLive));
+  const live = useLiveWithGatewayRetry(
+    useAiChatSelector(selectNomiLive, sameLive),
+    managed?.isCliBackend && managed.view?.phase === 'running' ? managed.view.status : undefined,
+  );
   const modelSwitchTip = useNomiModelSwitchTip(props.messages);
   const backend = props.backend ?? (managed?.isCliBackend ? managed.view?.backend : 'nomi');
   return (

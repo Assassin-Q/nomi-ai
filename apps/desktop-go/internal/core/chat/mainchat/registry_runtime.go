@@ -24,10 +24,17 @@ func (r *Registry) Register(name string, f Factory) {
 // RegisterOwned releases cached native processes even when another backend is
 // currently selected. The callback runs outside registry/session locks.
 func (r *Registry) RegisterOwned(name string, f Factory, release func(string)) {
+	r.RegisterStaged(name, f, release, nil, nil)
+}
+
+// RegisterStaged lets the host retire old native resources only after a successful switch.
+func (r *Registry) RegisterStaged(name string, f Factory, release func(string), begin func(string) func(bool), keepWarm func(string) bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if !r.closed && f != nil {
 		r.factories[name] = f
+		r.stages[name] = begin
+		r.warmChecks[name] = keepWarm
 		r.releases[name] = release
 	}
 }
@@ -38,6 +45,8 @@ func (r *Registry) Unregister(name string) {
 	rel := r.releases[name]
 	delete(r.factories, name)
 	delete(r.releases, name)
+	delete(r.stages, name)
+	delete(r.warmChecks, name)
 	var convIDs []string
 	if rel != nil {
 		for id := range r.actors {

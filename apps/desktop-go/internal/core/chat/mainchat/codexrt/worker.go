@@ -525,7 +525,27 @@ func (w *worker) parsedLocked(ev *util.Obj) (title string, onTitle func(string),
 	if t.terminal {
 		return "", nil, ""
 	}
+	if t.reconnecting {
+		switch typ {
+		case "text", "text-delta", "thinking", "tool", "agent", "plan":
+			t.reconnecting = false
+			me := event(t, cr.EventMeta)
+			me.Status = &cr.RuntimeStatus{Kind: "clear"}
+			if fd := w.queueLocked(me); fd != "" {
+				return "", nil, fd
+			}
+		}
+	}
 	switch typ {
+	case "status":
+		kind := util.Str(ev.Get("kind"))
+		switch kind {
+		case "reconnect", "retry", "clear", "compact":
+			t.reconnecting = kind == "reconnect" || kind == "retry"
+			me := event(t, cr.EventMeta)
+			me.Status = &cr.RuntimeStatus{Kind: kind, Text: util.Str(ev.Get("text"))}
+			return "", nil, w.queueLocked(me)
+		}
 	case "error":
 		msg := strings.TrimSpace(util.Str(ev.Get("message")))
 		if msg == "" {

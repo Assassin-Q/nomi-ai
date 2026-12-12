@@ -7,12 +7,12 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"sync"
 
 	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/cliplugins/builtin"
 	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/cliplugins/codex"
 	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/clisdk/rpc"
 	cr "github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/core/chat/conversationruntime"
+	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/core/chat/mainchat/runtimecache"
 	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/core/coding/cli"
 )
 
@@ -124,13 +124,12 @@ type Config struct {
 	McpServers                 []McpServerConfig
 }
 type Factory struct {
-	mu        sync.Mutex
-	resolve   func(string) (Config, error)
-	instances map[string]map[string]*Runtime
+	resolve func(string) (Config, error)
+	*runtimecache.Cache[Runtime]
 }
 
 func New(resolve func(string) (Config, error)) *Factory {
-	return &Factory{resolve: resolve, instances: map[string]map[string]*Runtime{}}
+	return &Factory{resolve: resolve, Cache: runtimecache.New((*Runtime).close)}
 }
 
 // DefaultConfig performs metadata-only discovery. Login is intentionally unverified;
@@ -200,31 +199,9 @@ func (f *Factory) runtime(id string) (*Runtime, error) {
 		env.Model = "cli-default"
 	}
 	key := identity.Key(env)
-	f.mu.Lock()
-	if f.instances[id] == nil {
-		f.instances[id] = map[string]*Runtime{}
-	}
-	r := f.instances[id][key]
-	var stale []*Runtime
-	if r == nil {
-		for k, old := range f.instances[id] {
-			if k != key {
-				if old != nil {
-					stale = append(stale, old)
-				}
-				delete(f.instances[id], k)
-			}
-		}
-		r = &Runtime{config: cfg, identity: identity, env: env}
-		f.instances[id][key] = r
-	}
-	f.mu.Unlock()
-	for _, old := range stale {
-		old.close()
-		if old.config.OnRelease != nil {
-			old.config.OnRelease()
-		}
-	}
+	r, _ := f.Get(id, key, cfg.OnRelease, func() *Runtime {
+		return &Runtime{config: cfg, identity: identity, env: env}
+	})
 	return r, nil
 }
 
@@ -237,6 +214,9 @@ func identityFor(cfg Config, bin, dir os.FileInfo) cr.NativeIdentity {
 	}
 	if cfg.LaunchSig != "" {
 		fp += ":" + cfg.LaunchSig
+	}
+	if cfg.Source != "thirdParty" && cfg.Effort != "" {
+		fp += ":effort=" + cfg.Effort
 	}
 	source := cfg.Source
 	if source == "" {
@@ -257,19 +237,6 @@ func identityFor(cfg Config, bin, dir os.FileInfo) cr.NativeIdentity {
 	// Executable replacement is a different compatibility key, never a native-ID overwrite.
 	identity.DriverVersion += fmt.Sprintf(":%d:%d", bin.Size(), bin.ModTime().UnixNano())
 	return identity
-}
-
-func (f *Factory) Release(id string) {
-	f.mu.Lock()
-	runtimes := f.instances[id]
-	delete(f.instances, id)
-	f.mu.Unlock()
-	for _, r := range runtimes {
-		r.close()
-		if r.config.OnRelease != nil {
-			r.config.OnRelease()
-		}
-	}
 }
 
 // officialMissingThread is true ONLY for the exact official JSON-RPC message.

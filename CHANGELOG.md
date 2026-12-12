@@ -7,15 +7,17 @@ All notable changes to Nomi. Generated from [changesets](.changeset/) by
 
 ### Features
 
-- **bots:** Choose a CLI or built-in model in one shared picker for Bot creation and workflow generation, and personalize Bots with animated CLI pixel pets and multi-angle 3D portraits. (`@nomi-ai/ai-chat` patch, `@nomi-ai/contract` patch, `@nomi-ai/desktop-go` patch, `@nomi-ai/i18n` patch)
+- **bots:** Choose a CLI or built-in model in one shared picker for Bot creation and workflow generation, and personalize Bots with animated CLI pixel pets and multi-angle 3D portraits on transparent backgrounds. (`@nomi-ai/ai-chat` patch, `@nomi-ai/contract` patch, `@nomi-ai/desktop-go` patch, `@nomi-ai/i18n` patch)
 - **bots:** Choose a model and track elapsed time while workflow generation is protected from accidental dismissal. Preview and edit workflows, browse templates by scenario and jump from failed runs to the relevant settings. (`@nomi-ai/ai-chat` patch, `@nomi-ai/desktop-go` patch, `@nomi-ai/i18n` patch, `@nomi-ai/ui` patch, `@nomi-ai/contract` patch)
 - **bots:** Create a Bot from a preset or a short description, review automation settings before enabling, and edit starter messages or retry failed messages without losing the draft. (`@nomi-ai/ai-chat` patch, `@nomi-ai/i18n` patch)
 - **bots:** Give each Bot multiple workflows, conversational history and intent-based task suggestions. Preview a workflow example without starting a run or requesting approval. Show the generated response during review and after approval instead of internal receipts. (`@nomi-ai/ai-chat` patch, `@nomi-ai/contract` patch, `@nomi-ai/desktop-go` patch, `@nomi-ai/i18n` patch)
+- **bots:** Reuse local GitHub CLI sign-in and linked accounts for GitHub workflows. Create missing connectors directly from workflow previews, browse accessible repositories, choose what to poll, and select workflows with Ctrl/Cmd+Enter without sending the draft. Use Ctrl/Cmd+Shift+Enter to run. (`@nomi-ai/ai-chat` patch, `@nomi-ai/desktop-go` patch, `@nomi-ai/i18n` patch, `@nomi-ai/contract` patch)
 - **chat:** move the CLI-mode toggle into the sidebar user menu, show the computer name at the bottom, and remove the empty-chat prompt cards (`@nomi-ai/ai-chat` patch, `@nomi-ai/i18n` patch, `@nomi-ai/contract` patch)
 
 ### Fixes
 
 - **bots,chat:** Restrict parallel connector steps to automatic reads, stop external writes when the journal is unavailable, and recover approved steps after a restart. Show editable action parameters in both chat and the approval inbox. Retain the original custom agent prompt and model when retrying an interrupted turn. (`@nomi-ai/ai-chat` patch, `@nomi-ai/desktop-go` patch, `@nomi-ai/i18n` patch)
+- **chat:** Preserve active CLI sessions and gateway credentials when a switch fails, isolate MCP access by backend, and keep sessions that cannot safely resume alive during idle cleanup. Apply reasoning effort changes and show Claude and Codex retries and turn errors. (`@nomi-ai/desktop-go` patch, `@nomi-ai/ai-chat` patch)
 - **workbench:** harden 2.6 plugin permissions, studio bridge scopes, bot governance, and workbench UI architecture (`@nomi-ai/contract` patch, `@nomi-ai/i18n` patch, `@nomi-ai/ai-sdk-client` patch, `@nomi-ai/plugin-sdk` patch)
 
 ### Maintenance

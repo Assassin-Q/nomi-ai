@@ -30,7 +30,7 @@ func TestContextMcpHostInjectionAndBridges(t *testing.T) {
 	memOn, kbOn := true, false
 	var gotCalls []string
 	deps := Deps{
-		ContextMcp: func(convID, label string, readOnly bool) *McpServerSpec {
+		ContextMcp: func(convID, backend, label string, readOnly bool) *McpServerSpec {
 			gotCalls = append(gotCalls, convID+"|"+label+"|"+map[bool]string{true: "ro", false: "rw"}[readOnly])
 			return &McpServerSpec{
 				Name:    "nomi-context",

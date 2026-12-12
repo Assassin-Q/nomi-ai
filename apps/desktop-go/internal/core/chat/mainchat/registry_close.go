@@ -34,8 +34,16 @@ func releaseHooksParallel(id string, hooks []func(string)) {
 }
 
 func (r *Registry) Release(id string) error {
+	return r.release(id, nil, time.Time{})
+}
+
+func (r *Registry) release(id string, expected *actor, cutoff time.Time) error {
 	for {
 		r.mu.Lock()
+		if expected != nil && (r.actors[id] != expected || r.lastActive[id].After(cutoff) || r.closed) {
+			r.mu.Unlock()
+			return cr.ErrBusy
+		}
 		if done := r.releasing[id]; done != nil {
 			r.mu.Unlock()
 			<-done
@@ -115,6 +123,12 @@ func (r *Registry) ReclaimIdle(maxIdle time.Duration) []string {
 		actor *actor
 	}
 	var cands []cand
+	var checks []func(string) bool
+	for _, check := range r.warmChecks {
+		if check != nil {
+			checks = append(checks, check)
+		}
+	}
 	for id, a := range r.actors {
 		if a == nil {
 			continue
@@ -129,14 +143,20 @@ func (r *Registry) ReclaimIdle(maxIdle time.Duration) []string {
 
 	var released []string
 	for _, c := range cands {
-		st := c.actor.session.State()
-		if !isActorIdle(st) {
-			r.touchActive(c.id)
+		if !c.actor.admission.TryLock() {
 			continue
 		}
-		if err := r.Release(c.id); err == nil {
+		idle := isActorIdle(c.actor.session.State())
+		for _, check := range checks {
+			if !idle || check(c.id) {
+				idle = false
+				break
+			}
+		}
+		if idle && r.release(c.id, c.actor, now.Add(-maxIdle)) == nil {
 			released = append(released, c.id)
 		}
+		c.actor.admission.Unlock()
 	}
 	return released
 }

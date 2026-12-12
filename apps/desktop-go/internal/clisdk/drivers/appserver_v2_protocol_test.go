@@ -52,6 +52,14 @@ func TestAppServerV2PermissionsRequestApprovalAndNotifications(t *testing.T) {
 	}
 
 	turnFut := d.Send(TurnInput{Text: "upgrade"})
+	// The fake child batches output while processing turn/start. Wait for its
+	// acknowledgement before sending independent server notifications.
+	d.mu.Lock()
+	started := d.turn.started
+	d.mu.Unlock()
+	if _, err := started.Wait(); err != nil {
+		t.Fatal(err)
+	}
 
 	// 1. Server sends v2 notifications during active turn
 	note := func(method string, params any) {
@@ -96,32 +104,8 @@ func TestAppServerV2PermissionsRequestApprovalAndNotifications(t *testing.T) {
 	}
 
 	// Verify permission approval JSON-RPC response payload
-	var foundPermResp *util.Obj
-	for _, msg := range child.messages() {
-		if msg.Get("method") != nil {
-			continue
-		}
-		switch id := msg.Get("id").(type) {
-		case float64:
-			if id == 77 {
-				foundPermResp = msg
-			}
-		case int:
-			if id == 77 {
-				foundPermResp = msg
-			}
-		case int64:
-			if id == 77 {
-				foundPermResp = msg
-			}
-		}
-		if foundPermResp != nil {
-			break
-		}
-	}
-	if foundPermResp == nil {
-		t.Fatalf("missing response to request id 77: %v", child.snapshotWritten())
-	}
+	// Permission replies are written asynchronously, independently of turn completion.
+	foundPermResp := waitID(t, child, 77)
 	resObj := util.AsObj(foundPermResp.Get("result"))
 	if resObj == nil || resObj.Get("scope") != "turn" || util.AsObj(resObj.Get("permissions")).Get("network") == nil {
 		t.Fatalf("unexpected permissions approval response: %s", util.Stringify(foundPermResp))

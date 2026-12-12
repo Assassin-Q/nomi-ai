@@ -7,11 +7,11 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"sync"
 
 	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/cliplugins/builtin"
 	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/cliplugins/catalog"
 	cr "github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/core/chat/conversationruntime"
+	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/core/chat/mainchat/runtimecache"
 	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/core/coding/cli"
 )
 
@@ -97,16 +97,15 @@ func dshPermissionEnv(mode string) string {
 
 type Factory struct {
 	backendID string
-	mu        sync.Mutex
 	resolve   func(string) (Config, error)
-	instances map[string]map[string]*Runtime
+	*runtimecache.Cache[Runtime]
 }
 
 func New(backendID string, resolve func(string) (Config, error)) *Factory {
 	return &Factory{
 		backendID: backendID,
 		resolve:   resolve,
-		instances: map[string]map[string]*Runtime{},
+		Cache:     runtimecache.New((*Runtime).close),
 	}
 }
 
@@ -237,43 +236,8 @@ func (f *Factory) runtime(id string) (*Runtime, error) {
 		env.Model = "cli-default"
 	}
 	key := identity.Key(env)
-	f.mu.Lock()
-	if f.instances[id] == nil {
-		f.instances[id] = map[string]*Runtime{}
-	}
-	r := f.instances[id][key]
-	var stale []*Runtime
-	if r == nil {
-		for k, old := range f.instances[id] {
-			if k != key {
-				if old != nil {
-					stale = append(stale, old)
-				}
-				delete(f.instances[id], k)
-			}
-		}
-		r = &Runtime{config: cfg, identity: identity, env: env}
-		f.instances[id][key] = r
-	}
-	f.mu.Unlock()
-	for _, old := range stale {
-		old.close()
-		if old.config.OnRelease != nil {
-			old.config.OnRelease()
-		}
-	}
+	r, _ := f.Get(id, key, cfg.OnRelease, func() *Runtime {
+		return &Runtime{config: cfg, identity: identity, env: env}
+	})
 	return r, nil
-}
-
-func (f *Factory) Release(id string) {
-	f.mu.Lock()
-	runtimes := f.instances[id]
-	delete(f.instances, id)
-	f.mu.Unlock()
-	for _, r := range runtimes {
-		r.close()
-		if r.config.OnRelease != nil {
-			r.config.OnRelease()
-		}
-	}
 }

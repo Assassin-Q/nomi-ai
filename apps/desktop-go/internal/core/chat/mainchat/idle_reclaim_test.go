@@ -15,7 +15,7 @@ func TestReclaimIdleSkipsBusyAndReleasesIdleActors(t *testing.T) {
 		t.Skip("managed durability gate")
 	}
 	s := convstore.New(t.TempDir())
-	for _, id := range []string{"c-idle", "c-busy"} {
+	for _, id := range []string{"c-idle", "c-busy", "c-warm"} {
 		if _, err := s.Put(json.RawMessage(`{"id":"`+id+`","backend":"nomi","name":"Chat"}`), nil, nil); err != nil {
 			t.Fatal(err)
 		}
@@ -26,13 +26,17 @@ func TestReclaimIdleSkipsBusyAndReleasesIdleActors(t *testing.T) {
 	t.Cleanup(r.Close)
 
 	var released []string
-	r.RegisterOwned("claude", func(string) (cr.Target, error) {
+	r.RegisterStaged("claude", func(string) (cr.Target, error) {
 		return cr.Target{
 			Runtime:  hangRuntime{},
 			Identity: cr.NativeIdentity{DriverID: "claude", Transport: "fake", DriverVersion: "1", ResumeProtocol: "none", Executable: "claude", Source: "local", ConfigDir: "/tmp/cfg", Cwd: "/tmp/ws", ConfigGen: 1},
 			Env:      cr.CompatibilityKey{PermissionMode: "ask"},
 		}, nil
-	}, func(id string) { released = append(released, id) })
+	}, func(id string) { released = append(released, id) }, nil, func(id string) bool { return id == "c-warm" })
+
+	if err := r.Adopt("c-warm", "claude", true); err != nil {
+		t.Fatal(err)
+	}
 
 	if err := r.Adopt("c-idle", "claude", true); err != nil {
 		t.Fatal(err)
@@ -72,5 +76,11 @@ func TestReclaimIdleSkipsBusyAndReleasesIdleActors(t *testing.T) {
 	}
 	if !busyStillLoaded {
 		t.Fatal("c-busy actor must remain loaded")
+	}
+	if err := r.Release("c-warm"); err != nil {
+		t.Fatal(err)
+	}
+	if len(released) != 2 || released[1] != "c-warm" {
+		t.Fatal("explicit release must also close warm-only owners")
 	}
 }

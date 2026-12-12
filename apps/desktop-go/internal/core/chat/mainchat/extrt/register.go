@@ -189,7 +189,7 @@ func (reg *Registrar) registerACP(backend string, d extagents.ExternalAgentDrive
 			Source:         "local",
 		}, nil
 	})
-	reg.registry.RegisterOwned(backend, factory.Target, factory.Release)
+	reg.registry.RegisterStaged(backend, factory.Target, factory.Release, factory.Begin, factory.KeepWarm)
 	return registeredEntry{fp: fp, release: factory.ReleaseAll}, true
 }
 

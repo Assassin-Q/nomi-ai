@@ -364,8 +364,9 @@ func restoreCheckpoint(in Checkpoint, restart bool) (*Session, error) {
 	return c, nil
 }
 
-// Reattach installs an implementation for the SAME persisted target. It does
-// not recover/start a turn or change its permission, identity or generation.
+// Reattach installs an implementation for the persisted target without
+// starting a turn. Older CLI checkpoints omitted effort from the launch key.
+// Upgrade only the selected target, never relabel an existing native binding.
 func (c *Session) Reattach(target Target) error {
 	if target.Runtime == nil {
 		return ErrBadEdit
@@ -376,7 +377,15 @@ func (c *Session) Reattach(target Target) error {
 		return c.storageErr
 	}
 	if c.target.Identity.Key(c.target.Env) != target.Identity.Key(target.Env) {
-		return ErrStaleBinding
+		prior := c.target.Identity
+		if c.target.Runtime != nil || (prior.DriverID != "claude" && prior.DriverID != "codex") || prior.Source == "thirdParty" || c.target.Effort == "" || c.target.Effort != target.Effort {
+			return ErrStaleBinding
+		}
+		prior.LaunchFingerprint += ":effort=" + c.target.Effort
+		if prior.Key(c.target.Env) != target.Identity.Key(target.Env) {
+			return ErrStaleBinding
+		}
+		c.target.Identity = prior
 	}
 	c.target.Runtime = target.Runtime
 	liveCaps := target.Runtime.Capabilities()

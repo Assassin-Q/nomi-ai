@@ -461,9 +461,7 @@ func (a *bootstrapApp) initDomains() {
 				}
 			}
 		}
-		if contextMcpSrv != nil {
-			contextMcpSrv.Revoke("mainchat:" + id)
-		}
+		revokeMainchatContext(id)
 		a.chatHandlers.AbortConversation(id)
 		if askBroker != nil {
 			askBroker.CancelConversation(id)

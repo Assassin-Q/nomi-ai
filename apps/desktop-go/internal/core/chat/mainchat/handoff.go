@@ -164,15 +164,8 @@ func (r *Registry) HandoffActive(
 	if !snap.Active {
 		return "", false, false, nil
 	}
-	if a.session.NeedsRuntime() {
-		name := a.session.Checkpoint().Selected.Identity.DriverID
-		t, e := r.target(id, name)
-		if e != nil {
-			return "", false, true, e
-		}
-		if e = a.session.Reattach(t); e != nil {
-			return "", false, true, e
-		}
+	if err := r.reattach(id, a); err != nil {
+		return "", false, true, err
 	}
 	taskID, err = create(snap)
 	if err != nil {

@@ -214,7 +214,13 @@ func wireContextMcp(userData string, d *desktop.Service, mem *memory.Service, kb
 				name == "studio_list_docs" || name == "studio_get_outline" || name == "studio_get_items" || name == "studio_list_annotations"
 		},
 		Tools: defs,
-		Wrap: func(ctx context.Context, label, _ string) context.Context {
+		Wrap: func(ctx context.Context, label, scope string) context.Context {
+			// Distinct CLI credentials still belong to the same conversation for tools.
+			if strings.HasPrefix(scope, "mainchat:") {
+				if logical, _, ok := strings.Cut(scope, "\x00"); ok {
+					ctx = tools.WithConversation(ctx, "cli-tab:"+logical)
+				}
+			}
 			return igtools.WithRequester(ctx, label)
 		},
 		Version: hostports.AppVersion,
@@ -316,9 +322,23 @@ func mainchatContextBridgeStatus() (memEnabled, kbEnabled bool) {
 	return memEnabled, kbEnabled
 }
 
-func mainchatContextMcp(reg *mainchat.Registry) func(convID, label string, readOnly bool) *mainchathost.McpServerSpec {
-	return func(convID, label string, readOnly bool) *mainchathost.McpServerSpec {
-		scopeID := "mainchat:" + convID
+func revokeMainchatContext(id string) {
+	if contextMcpSrv == nil {
+		return
+	}
+	scope := "mainchat:" + id
+	contextMcpSrv.RevokeWhere(func(key string) bool {
+		match := key == scope || strings.HasPrefix(key, scope+"\x00")
+		if match {
+			setMainchatContextReadOnly(key, nil)
+		}
+		return match
+	})
+}
+
+func mainchatContextMcp(reg *mainchat.Registry) func(convID, backend, label string, readOnly bool) *mainchathost.McpServerSpec {
+	return func(convID, backend, label string, readOnly bool) *mainchathost.McpServerSpec {
+		scopeID := "mainchat:" + convID + "\x00" + backend
 		launch := contextMcpLaunchWith(scopeID, label, readOnly, true)
 		if launch == nil {
 			return nil
@@ -326,7 +346,7 @@ func mainchatContextMcp(reg *mainchat.Registry) func(convID, label string, readO
 		if reg != nil {
 			setMainchatContextReadOnly(scopeID, func() bool {
 				st, err := reg.State(convID)
-				return err == nil && (st.PermissionMode == "deny" || st.PermissionMode == "plan")
+				return err != nil || st.Backend != backend || st.PermissionMode == "deny" || st.PermissionMode == "plan"
 			})
 		}
 		return &mainchathost.McpServerSpec{

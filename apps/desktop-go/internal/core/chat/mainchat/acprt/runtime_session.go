@@ -60,6 +60,11 @@ func (r *Runtime) initializeWorker(ctx context.Context) (*worker, bool, bool, er
 	if failure != "" {
 		return w, false, false, errors.New("native protocol invalid")
 	}
+	r.mu.Lock()
+	if r.worker == w {
+		r.coldResume = loadSupported || resumeSupported
+	}
+	r.mu.Unlock()
 	return w, loadSupported, resumeSupported, nil
 }
 

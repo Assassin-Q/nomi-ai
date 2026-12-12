@@ -78,6 +78,13 @@ func runFakeCodexImageServer() {
 			tid := "turn-1"
 			send(map[string]any{"jsonrpc": "2.0", "id": mid, "result": map[string]any{"turn": map[string]any{"id": tid}}})
 			send(map[string]any{"jsonrpc": "2.0", "method": "turn/started", "params": map[string]any{"threadId": "th-img-1", "turn": map[string]any{"id": tid}}})
+			if os.Getenv("FAKE_CODEX_RETRY_FAILURE") == "1" {
+				fmt.Fprintln(os.Stderr, "Codex is ignoring 1 unrecognized configuration setting: disable_response_storage")
+				fmt.Println(`{"method":"error","params":{"threadId":"th-img-1","turnId":"turn-1","willRetry":true,"error":{"message":"retrying 503"}}}`)
+				fmt.Println(`{"method":"item/agentMessage/delta","params":{"threadId":"th-img-1","turnId":"turn-1","itemId":"msg","delta":"partial"}}`)
+				fmt.Println(`{"method":"turn/completed","params":{"threadId":"th-img-1","turn":{"id":"turn-1","status":"failed","error":{"message":"503 gateway binding unavailable"}}}}`)
+				continue
+			}
 			send(map[string]any{"jsonrpc": "2.0", "method": "turn/completed", "params": map[string]any{"threadId": "th-img-1", "turn": map[string]any{"id": tid, "status": "completed"}}})
 		default:
 			if hasID && mid != nil {
@@ -385,6 +392,55 @@ func FuzzMissingThread(f *testing.F) {
 			t.Fatalf("%q classified as %v", s, got)
 		}
 	})
+}
+
+func TestCodexRetryAndStructuredTurnFailure(t *testing.T) {
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("GO_WANT_FAKE_CODEX", "1")
+	t.Setenv("FAKE_CODEX_RETRY_FAILURE", "1")
+	dir := t.TempDir()
+	f := New(func(string) (Config, error) {
+		return Config{Executable: exe, Cwd: dir, ConfigDir: dir}, nil
+	})
+	defer f.Release("retry")
+	target, err := f.Target("retry")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	tok := cr.AttemptToken{ConversationID: "retry", AttemptID: "a1", Generation: 1}
+	rec := target.Runtime.Recover(ctx, cr.RecoveryRequest{Token: tok})
+	if rec.Kind != cr.RecoveryNew {
+		t.Fatalf("recover = %+v", rec)
+	}
+	events := make(chan cr.Event, 10)
+	sub := target.Runtime.Start(ctx, cr.RuntimeRequest{
+		Token: tok, NativeSessionID: rec.NativeSessionID, Plan: cr.Plan{ID: "p", Payload: "test"},
+	}, func(e cr.Event) error { events <- e; return nil })
+	if sub.Kind != cr.SubmitAccepted {
+		t.Fatalf("start = %+v", sub)
+	}
+	var statuses []string
+	for {
+		select {
+		case e := <-events:
+			if e.Status != nil {
+				statuses = append(statuses, e.Status.Kind+":"+e.Status.Text)
+			}
+			if e.Kind == cr.EventFailed || e.Kind == cr.EventCompleted {
+				if e.Kind != cr.EventFailed || e.Detail != "503 gateway binding unavailable" || strings.Join(statuses, ",") != "reconnect:retrying 503,clear:" {
+					t.Fatalf("terminal=%s detail=%q statuses=%v", e.Kind, e.Detail, statuses)
+				}
+				return
+			}
+		case <-ctx.Done():
+			t.Fatal("missing terminal event")
+		}
+	}
 }
 
 func TestCapabilitiesAndStartImages(t *testing.T) {

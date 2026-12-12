@@ -35,6 +35,7 @@ type turn struct {
 	events                 chan cr.Event
 	echoed, acked, success bool
 	started, terminal      bool
+	reconnecting           bool
 	text                   string
 	approvals              map[string]*util.Obj
 	unsupported            bool
@@ -544,7 +545,12 @@ func (r *Runtime) Start(ctx context.Context, q cr.RuntimeRequest, accept func(cr
 					case pendingApprovals > 0:
 						failure = "native turn ended with unresolved approval"
 					case status != "" && status != "completed":
-						failure = "native turn ended with status: " + status
+						failure, _ = res.Get("error").(string)
+						if strings.TrimSpace(failure) == "" {
+							failure = "native turn ended with status: " + status
+						}
+						// Process-wide stderr can contain unrelated startup warnings.
+						stderr = ""
 					}
 				}
 				e := event(t, cr.EventFailed)

@@ -23,19 +23,22 @@ var ErrSwitchForbidden = errors.New("runtime switch forbidden for interactive-on
 
 type Factory func(conversationID string) (cr.Target, error)
 type actor struct {
-	session *cr.Session
-	lease   *convstore.ManagedLease
-	ctx     context.Context
-	cancel  context.CancelFunc
+	admission sync.Mutex
+	session   *cr.Session
+	lease     *convstore.ManagedLease
+	ctx       context.Context
+	cancel    context.CancelFunc
 }
 type RuntimeConfig struct {
-	Source         string   `json:"source,omitempty"`
-	Model          string   `json:"model,omitempty"`
-	AccountID      string   `json:"accountId,omitempty"`
-	PermissionMode string   `json:"permissionMode,omitempty"`
-	Effort         string   `json:"effort,omitempty"`
-	LongContext    *bool    `json:"longContext,omitempty"`
-	ContextLimit   *float64 `json:"contextLimit,omitempty"`
+	// Only used to match a known gateway slot after process restart.
+	RestoredConfigDir string   `json:"-"`
+	Source            string   `json:"source,omitempty"`
+	Model             string   `json:"model,omitempty"`
+	AccountID         string   `json:"accountId,omitempty"`
+	PermissionMode    string   `json:"permissionMode,omitempty"`
+	Effort            string   `json:"effort,omitempty"`
+	LongContext       *bool    `json:"longContext,omitempty"`
+	ContextLimit      *float64 `json:"contextLimit,omitempty"`
 }
 
 type NativeTitleLookup func(ctx context.Context, backend, nativeSessionID, configDir string) string
@@ -65,6 +68,8 @@ type Registry struct {
 	closed                 bool
 	notify                 func(string)
 	streamNotify           func(string)
+	warmChecks             map[string]func(string) bool
+	stages                 map[string]func(string) func(bool)
 	releases               map[string]func(string)
 	releasing              map[string]chan struct{}
 	loading                map[string]chan struct{}
@@ -91,6 +96,8 @@ func New(s *convstore.Store, notify func(string)) *Registry {
 		titleGens:    map[string]uint64{},
 		titleLookups: map[string]titleLookupEntry{},
 		notify:       notify,
+		warmChecks:   map[string]func(string) bool{},
+		stages:       map[string]func(string) func(bool){},
 		releases:     map[string]func(string){},
 		releasing:    map[string]chan struct{}{},
 		loading:      map[string]chan struct{}{},
@@ -275,6 +282,9 @@ func (r *Registry) get(id string) (*actor, error) {
 				if model != "" && store != nil {
 					restoreLongContext(&defaultCfg, store, id, model)
 				}
+				if src == "thirdParty" {
+					defaultCfg.RestoredConfigDir = cp.Selected.Identity.ConfigDir
+				}
 				hasDefaultCfg = true
 			}
 		}
@@ -322,7 +332,10 @@ func (r *Registry) get(id string) (*actor, error) {
 			if r.configs[id] == nil {
 				r.configs[id] = map[string]RuntimeConfig{}
 			}
-			if _, exists := r.configs[id][defaultDriver]; !exists {
+			if existing, exists := r.configs[id][defaultDriver]; exists {
+				existing.RestoredConfigDir = defaultCfg.RestoredConfigDir
+				r.configs[id][defaultDriver] = existing
+			} else {
 				r.configs[id][defaultDriver] = defaultCfg
 			}
 		}
@@ -518,15 +531,8 @@ func (r *Registry) Resolve(id, decision string, confirm bool, expected *uint64) 
 	}
 	switch decision {
 	case "new-native":
-		if a.session.NeedsRuntime() {
-			name := a.session.Checkpoint().Selected.Identity.DriverID
-			t, e := r.target(id, name)
-			if e != nil {
-				return e
-			}
-			if e = a.session.Reattach(t); e != nil {
-				return e
-			}
+		if err := r.reattach(id, a); err != nil {
+			return err
 		}
 		err = a.session.ResolveUnprovenResume(expected)
 	case "rollback-switch":
@@ -616,12 +622,39 @@ func applyConfigToTarget(t *cr.Target, cfg RuntimeConfig) {
 	}
 }
 
+func (r *Registry) beginSelection(id, name string) func(bool) {
+	r.mu.Lock()
+	begin, ensure := r.stages[name], r.ensureFactory
+	missing := r.factories[name] == nil
+	r.mu.Unlock()
+	if missing && ensure != nil {
+		ensure(name)
+		r.mu.Lock()
+		begin = r.stages[name]
+		r.mu.Unlock()
+	}
+	if begin != nil {
+		return begin(id)
+	}
+	return func(bool) {}
+}
+
 func (r *Registry) Switch(ctx context.Context, id string, opts SwitchOptions) (cr.SwitchOutcome, error) {
 	if !opts.Confirm {
 		return cr.SwitchOutcome{}, cr.ErrPermission
 	}
 	a, err := r.get(id)
 	if err != nil {
+		return cr.SwitchOutcome{}, err
+	}
+	if ctx == nil || ctx.Err() != nil {
+		return cr.SwitchOutcome{}, cr.ErrBadEdit
+	}
+	if !a.admission.TryLock() {
+		return cr.SwitchOutcome{}, cr.ErrBusy
+	}
+	defer a.admission.Unlock()
+	if err := a.session.CheckSwitch(opts.ExpectedGeneration); err != nil {
 		return cr.SwitchOutcome{}, err
 	}
 	currentBackend := a.session.Checkpoint().Selected.Identity.DriverID
@@ -643,8 +676,10 @@ func (r *Registry) Switch(ctx context.Context, id string, opts SwitchOptions) (c
 	}
 	nextCfg := mergeRuntimeConfig(baseCfg, opts)
 	r.SetConfig(id, opts.Backend, nextCfg)
+	finish := r.beginSelection(id, opts.Backend)
 	t, err := r.target(id, opts.Backend)
 	if err != nil {
+		finish(false)
 		r.SetConfig(id, opts.Backend, prevCfg)
 		return cr.SwitchOutcome{}, err
 	}
@@ -653,21 +688,38 @@ func (r *Registry) Switch(ctx context.Context, id string, opts SwitchOptions) (c
 		t.ConfirmUnsafe = true
 	}
 	outcome, err := a.session.Switch(ctx, t, opts.ExpectedGeneration)
+	finish(err == nil)
 	if err != nil {
 		r.SetConfig(id, opts.Backend, prevCfg)
 	} else {
-		r.cancelTitleLookup(id)
-		r.mu.Lock()
-		delete(r.liveModes, id)
-		r.mu.Unlock()
+		r.afterSelection(id, currentBackend, opts.Backend)
 	}
 	r.changed(id)
 	return outcome, err
 }
 
+func (r *Registry) afterSelection(id, previous, current string) {
+	r.cancelTitleLookup(id)
+	r.mu.Lock()
+	delete(r.liveModes, id)
+	release, keepWarm := r.releases[previous], r.warmChecks[previous]
+	r.mu.Unlock()
+	// Legacy registrations cannot prove cold resume is safe. Keep them until Release.
+	if previous != "" && previous != current && release != nil && keepWarm != nil && !keepWarm(id) {
+		release(id)
+	}
+}
+
 func (r *Registry) Select(id, name string) error {
 	a, err := r.get(id)
 	if err != nil {
+		return err
+	}
+	if !a.admission.TryLock() {
+		return cr.ErrBusy
+	}
+	defer a.admission.Unlock()
+	if err := a.session.CheckSwitch(nil); err != nil {
 		return err
 	}
 	currentBackend := a.session.Checkpoint().Selected.Identity.DriverID
@@ -680,23 +732,16 @@ func (r *Registry) Select(id, name string) error {
 			return fmt.Errorf("%w: %s", ErrSwitchForbidden, i18n.T("electron.common.cli-interactive-only-no-switch-in", builtin.DisplayName(name)))
 		}
 	}
+	finish := r.beginSelection(id, name)
 	t, err := r.target(id, name)
 	if err != nil {
+		finish(false)
 		return err
 	}
 	err = a.session.Select(t)
+	finish(err == nil)
 	if err == nil {
-		r.cancelTitleLookup(id)
-		r.mu.Lock()
-		delete(r.liveModes, id)
-		var prevRel func(string)
-		if currentBackend != "" && currentBackend != name {
-			prevRel = r.releases[currentBackend]
-		}
-		r.mu.Unlock()
-		if prevRel != nil {
-			prevRel(id)
-		}
+		r.afterSelection(id, currentBackend, name)
 	}
 	r.changed(id)
 	return err
@@ -750,6 +795,37 @@ func (r *Registry) State(id string) (cr.SessionState, error) {
 	}
 	return st, nil
 }
+
+// selectedTarget is called under the actor admission lock. A stale launch
+// must not evict the current process or its credentials during validation.
+func (r *Registry) selectedTarget(id string, a *actor) (cr.Target, error) {
+	selected := a.session.Checkpoint().Selected
+	name := selected.Identity.DriverID
+	finish := r.beginSelection(id, name)
+	t, err := r.target(id, name)
+	if err == nil {
+		if a.session.NeedsRuntime() {
+			err = a.session.Reattach(t)
+		} else if selected.Identity.Key(selected.Env) != t.Identity.Key(t.Env) {
+			err = cr.ErrStaleBinding
+		}
+	}
+	finish(err == nil)
+	return t, err
+}
+
+func (r *Registry) reattach(id string, a *actor) error {
+	if !a.session.NeedsRuntime() {
+		return nil
+	}
+	if !a.admission.TryLock() {
+		return cr.ErrBusy
+	}
+	defer a.admission.Unlock()
+	_, err := r.selectedTarget(id, a)
+	return err
+}
+
 func (r *Registry) Send(ctx context.Context, id string, request cr.Request, expected uint64) (cr.AttemptToken, error) {
 	if ctx == nil || ctx.Err() != nil {
 		return cr.AttemptToken{}, cr.ErrBadEdit
@@ -758,19 +834,14 @@ func (r *Registry) Send(ctx context.Context, id string, request cr.Request, expe
 	if err != nil {
 		return cr.AttemptToken{}, err
 	}
+	if !a.admission.TryLock() {
+		return cr.AttemptToken{}, cr.ErrBusy
+	}
+	defer a.admission.Unlock()
 	// A response finishing does not cancel an accepted asynchronous turn.
-	t, e := r.target(id, a.session.Checkpoint().Selected.Identity.DriverID)
+	t, e := r.selectedTarget(id, a)
 	if e != nil {
 		return cr.AttemptToken{}, e
-	}
-	selected := a.session.Checkpoint().Selected
-	if selected.Identity.Key(selected.Env) != t.Identity.Key(t.Env) {
-		return cr.AttemptToken{}, cr.ErrStaleBinding
-	}
-	if a.session.NeedsRuntime() {
-		if e = a.session.Reattach(t); e != nil {
-			return cr.AttemptToken{}, e
-		}
 	}
 
 	r.mu.Lock()
@@ -809,15 +880,8 @@ func (r *Registry) Cancel(ctx context.Context, id string) (cr.CancelResult, erro
 	if err != nil {
 		return cr.CancelResult{}, err
 	}
-	name := a.session.Checkpoint().Selected.Identity.DriverID
-	if a.session.NeedsRuntime() {
-		t, e := r.target(id, name)
-		if e != nil {
-			return cr.CancelResult{}, e
-		}
-		if e = a.session.Reattach(t); e != nil {
-			return cr.CancelResult{}, e
-		}
+	if err := r.reattach(id, a); err != nil {
+		return cr.CancelResult{}, err
 	}
 	result, err := a.session.Cancel(ctx)
 	r.changed(id)
