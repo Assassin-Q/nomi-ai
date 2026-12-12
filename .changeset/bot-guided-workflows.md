@@ -1,6 +1,4 @@
 ---
-'@nomi-ai/ai-chat': patch
-'@nomi-ai/desktop-go': patch
 '@nomi-ai/i18n': patch
 '@nomi-ai/ui': patch
 '@nomi-ai/contract': patch

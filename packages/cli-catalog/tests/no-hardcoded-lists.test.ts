@@ -22,6 +22,7 @@ const ALLOW_MULTILINE = new Set([
   'packages/ai-chat/src/components/UsagePanel/quotaNote.ts', // 额度：每个 CLI 的额度来源不同
   'packages/ai-chat/src/services/usageClient.ts', // 额度：支持订阅额度刷新的 CLI 列表
   'packages/ui/src/brand/endpointGlyphs.ts', // 品牌图标：每个都要画
+  'packages/ai-chat/src/components/Bots/botAvatarPresets.tsx', // 像素宠物图集行序：与精灵图逐行对应，不能随 BUILTIN_CLI_ORDER 变动
 ]);
 
 const lit = new RegExp(`['"](${BUILTIN_CLI_IDS.join('|')})['"]`, 'g');

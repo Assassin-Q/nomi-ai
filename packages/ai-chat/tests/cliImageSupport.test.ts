@@ -46,9 +46,16 @@ describe('agent 附图：看当前模型的能力', () => {
     );
   });
 
-  it('dsh：命令行没有图片输入，与模型无关', () => {
-    const r = imageSupportFor({ backend: 'dsh', modelOverride: null }, null);
-    expect(r.capability).toBe('none');
-    expect(r.reason).toContain('dsh');
+  it('dsh：ACP 协议原生支持收图，随当前模型视觉能力放行或拦截', () => {
+    expect(imageSupportFor({ backend: 'dsh', modelOverride: null }, null).capability).toBe('full');
+    expect(imageSupportFor({ backend: 'dsh', modelOverride: 'see' }, catalog).capability).toBe(
+      'full',
+    );
+    const blocked = imageSupportFor(
+      { backend: 'dsh', modelOverride: null },
+      { ...catalog, backend: 'dsh', defaultModel: m('blind', false) },
+    );
+    expect(blocked.capability).toBe('none');
+    expect(blocked.reason).toContain('BLIND');
   });
 });
