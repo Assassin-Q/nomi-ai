@@ -373,8 +373,13 @@ func AddUsage(a, b Json) Json {
 	if b.Has("inputTokens") {
 		out.Set("inputTokens", b.Get("inputTokens"))
 	}
-	if b.Has("cacheReadTokens") {
-		out.Set("cacheReadTokens", b.Get("cacheReadTokens"))
+	// 共用同一次请求的输入和缓存，避免带入上一条请求的缓存读写。
+	for _, k := range []string{"cacheReadTokens", "cacheWriteTokens"} {
+		if b.Has(k) {
+			out.Set(k, b.Get(k))
+		} else if b.Has("inputTokens") {
+			out.Delete(k)
+		}
 	}
 	if b.Has("outputTokens") {
 		prev, _ := out.Get("outputTokens").(float64)
@@ -503,8 +508,11 @@ func UsageOf(u Json) Json {
 	if hc {
 		out.Set("cacheReadTokens", ca)
 	}
-	cr, hcr := n("cache_creation_input_tokens")
-	if u.Has("input_tokens") || u.Has("cache_read_input_tokens") || hcr {
+	cr, hcr := pick("cache_creation_input_tokens", "cacheWriteTokens")
+	if hcr {
+		out.Set("cacheWriteTokens", cr)
+	}
+	if u.Has("input_tokens") || u.Has("cache_read_input_tokens") || u.Has("cache_creation_input_tokens") {
 		out.Set("contextTokens", in+ca+cr+op)
 	}
 	if out.Len() == 0 {

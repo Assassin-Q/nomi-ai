@@ -141,7 +141,7 @@ func ParseLine(line string) []Ev {
 		}
 		f := func(k string) float64 { v, _ := base.Get(k).(float64); return v }
 		usage := base.Clone()
-		if ct := f("inputTokens") + f("cacheReadTokens") + f("outputTokens"); ct != 0 {
+		if ct := f("inputTokens") + f("cacheReadTokens") + f("cacheWriteTokens") + f("outputTokens"); ct != 0 {
 			usage.Set("contextTokens", ct)
 			return []Ev{O("type", "context", "tokens", ct), O("type", "done", "text", "", "usage", usage)}
 		}
