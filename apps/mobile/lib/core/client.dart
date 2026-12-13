@@ -2172,7 +2172,7 @@ class NomiClient {
       'id': id,
       'action': action,
       if (feedback != null && feedback.isNotEmpty) 'feedback': feedback,
-      if (payload != null) 'payload': payload,
+      'payload': ?payload,
     });
     unawaited(refreshBots());
     return BotInboxItem.fromJson(res['item']);
@@ -2237,7 +2237,7 @@ class NomiClient {
   Future<BotRunSummary?> replayBotDlq({required String id, Map<String, dynamic>? payload}) async {
     final res = await _call('bots.replayDlq', {
       'id': id,
-      if (payload != null) 'payload': payload,
+      'payload': ?payload,
     });
     unawaited(refreshBots());
     return BotRunSummary.fromJson(res['run']);

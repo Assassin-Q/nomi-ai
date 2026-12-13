@@ -1,5 +1,4 @@
 ---
-'@nomi-ai/desktop-go': patch
 '@nomi-ai/i18n': patch
 ---
 
