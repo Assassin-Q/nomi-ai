@@ -294,18 +294,30 @@ type TraceEntry struct {
 	TextAt  *int   `json:"textAt,omitempty"`
 }
 
+// ContextBreakdown stores calibrated token counts only, never the prompt or recalled text.
+type ContextBreakdown struct {
+	System    int64 `json:"system"`
+	ToolDefs  int64 `json:"toolDefs"`
+	Memory    int64 `json:"memory"`
+	User      int64 `json:"user"`
+	Assistant int64 `json:"assistant"`
+	Tools     int64 `json:"tools"`
+	Thinking  int64 `json:"thinking"`
+}
+
 // TurnUsage holds non-authoritative turn token/context/cost metrics attached on completion.
 type TurnUsage struct {
-	InputTokens      *int64   `json:"inputTokens,omitempty"`
-	OutputTokens     *int64   `json:"outputTokens,omitempty"`
-	CacheReadTokens  *int64   `json:"cacheReadTokens,omitempty"`
-	CacheWriteTokens *int64   `json:"cacheWriteTokens,omitempty"`
-	ThoughtTokens    *int64   `json:"thoughtTokens,omitempty"`
-	TotalTokens      *int64   `json:"totalTokens,omitempty"`
-	ContextTokens    *int64   `json:"contextTokens,omitempty"`
-	ContextWindow    *int64   `json:"contextWindow,omitempty"`
-	CostUsd          *float64 `json:"costUsd,omitempty"`
-	DurationMs       *int64   `json:"durationMs,omitempty"`
+	Breakdown        *ContextBreakdown `json:"breakdown,omitempty"`
+	InputTokens      *int64            `json:"inputTokens,omitempty"`
+	OutputTokens     *int64            `json:"outputTokens,omitempty"`
+	CacheReadTokens  *int64            `json:"cacheReadTokens,omitempty"`
+	CacheWriteTokens *int64            `json:"cacheWriteTokens,omitempty"`
+	ThoughtTokens    *int64            `json:"thoughtTokens,omitempty"`
+	TotalTokens      *int64            `json:"totalTokens,omitempty"`
+	ContextTokens    *int64            `json:"contextTokens,omitempty"`
+	ContextWindow    *int64            `json:"contextWindow,omitempty"`
+	CostUsd          *float64          `json:"costUsd,omitempty"`
+	DurationMs       *int64            `json:"durationMs,omitempty"`
 }
 
 func cloneInt64Ptr(p *int64) *int64 {
@@ -328,7 +340,13 @@ func cloneTurnUsage(u *TurnUsage) *TurnUsage {
 	if u == nil {
 		return nil
 	}
+	var breakdown *ContextBreakdown
+	if u.Breakdown != nil {
+		b := *u.Breakdown
+		breakdown = &b
+	}
 	return &TurnUsage{
+		Breakdown:        breakdown,
 		InputTokens:      cloneInt64Ptr(u.InputTokens),
 		OutputTokens:     cloneInt64Ptr(u.OutputTokens),
 		CacheReadTokens:  cloneInt64Ptr(u.CacheReadTokens),

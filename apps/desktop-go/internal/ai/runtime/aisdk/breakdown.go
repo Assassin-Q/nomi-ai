@@ -141,21 +141,20 @@ func memoryTokens(msgs []llm.ChatMessage) float64 {
 
 // contextBreakdown：校准后的分项（加起来 = total）。firstPrompt 为这一轮第一次请求的真实输入；拿不到时整体按比例
 func contextBreakdown(base, growth breakdown, firstPrompt, total float64) *llm.ContextBreakdown {
-	if total <= 0 {
+	// 没有可识别的输入内容时只上报总量，由客户端将无法解释的部分列为未分类。
+	if total <= 0 || (base.sum() == 0 && (firstPrompt > 0 || growth.sum() == 0)) {
 		return nil
 	}
 	var out breakdown
 	var extra float64
 	if firstPrompt > 0 && firstPrompt <= total {
 		out = base.scaled(firstPrompt, &extra)
-		out.System += extra
 		extra = 0
 		g := growth.scaled(total-firstPrompt, &extra)
 		g.Assistant += extra
 		out = out.plus(g)
 	} else {
 		out = base.plus(growth).scaled(total, &extra)
-		out.System += extra
 	}
 	r := func(f float64) float64 { return math.Round(f) }
 	bd := &llm.ContextBreakdown{System: r(out.System), ToolDefs: r(out.ToolDefs), Memory: r(out.Memory),

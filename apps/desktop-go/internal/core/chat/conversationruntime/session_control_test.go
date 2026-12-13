@@ -314,8 +314,11 @@ func TestSessionCancelPersistsPartialDeliveredTextThinkingTraceAndMeta(t *testin
 	ctxEv.Model = "provider/deepseek-v4"
 	ctxEv.ResponseModel = "deepseek-v4-0324"
 	ctxEv.Effort = "high"
-	ctxEv.Usage = &TurnUsage{InputTokens: &inTok, OutputTokens: &outTok}
+	ctxTok := int64(155)
+	ctxEv.Usage = &TurnUsage{InputTokens: &inTok, OutputTokens: &outTok, ContextTokens: &ctxTok,
+		Breakdown: &ContextBreakdown{Memory: 5, User: 115, Assistant: 35}}
 	expectErrIs(t, call.emit(ctxEv), nil)
+	ctxEv.Usage.Breakdown.Memory = 0 // the session must own a copy
 
 	tx := call.event(EventText)
 	tx.Text = "Course 1 has clear room for improvement."
@@ -348,6 +351,9 @@ func TestSessionCancelPersistsPartialDeliveredTextThinkingTraceAndMeta(t *testin
 	}
 	if reply.Usage == nil || reply.Usage.InputTokens == nil || *reply.Usage.InputTokens != 120 || reply.Usage.OutputTokens == nil || *reply.Usage.OutputTokens != 35 {
 		t.Fatalf("reply.Usage = %+v", reply.Usage)
+	}
+	if reply.Usage.Breakdown == nil || reply.Usage.Breakdown.Memory != 5 {
+		t.Fatal("context breakdown lost or aliased on cancel")
 	}
 	if len(reply.Trace) != 2 || reply.Trace[0].Kind != "thinking" || reply.Trace[0].Detail != "step by step" || reply.Trace[1].Tool != "read_file" {
 		t.Fatalf("reply.Trace = %+v", reply.Trace)

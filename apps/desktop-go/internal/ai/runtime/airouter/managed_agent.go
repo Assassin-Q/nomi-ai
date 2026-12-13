@@ -574,6 +574,12 @@ func (m *managedAgent) Start(ctx context.Context, r cr.RuntimeRequest, accept fu
 					if c.Usage.ContextTokens != nil && *c.Usage.ContextTokens >= 0 {
 						v := int64(*c.Usage.ContextTokens)
 						u.ContextTokens = &v
+						if b := c.Usage.Breakdown; b != nil && v > 0 {
+							u.Breakdown = &cr.ContextBreakdown{
+								System: int64(b.System), ToolDefs: int64(b.ToolDefs), Memory: int64(b.Memory),
+								User: int64(b.User), Assistant: int64(b.Assistant), Tools: int64(b.Tools), Thinking: int64(b.Thinking),
+							}
+						}
 						hasMetric = true
 					}
 					if hasMetric {

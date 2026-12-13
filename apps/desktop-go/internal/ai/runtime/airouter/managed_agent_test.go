@@ -211,6 +211,9 @@ func TestManagedAgentTargetDenyModeAndCancel(t *testing.T) {
 	provText := &agentStubProvider{
 		onRun: func(_ context.Context, _ *blm.ChatRequest, emit func(blm.ChatChunk)) error {
 			emit(blm.ChatChunk{Type: "delta", Content: "text-only"})
+			total := 100.0
+			emit(blm.ChatChunk{Type: "usage", Usage: &blm.ChatUsage{ContextTokens: &total,
+				Breakdown: &blm.ContextBreakdown{System: 10, ToolDefs: 20, Memory: 5, User: 30, Assistant: 15, Tools: 18, Thinking: 2}}})
 			return nil
 		},
 	}
@@ -231,6 +234,10 @@ func TestManagedAgentTargetDenyModeAndCancel(t *testing.T) {
 		Plan:            cr.Plan{ID: "p-text", Payload: "hi"},
 	}, func(e cr.Event) error {
 		if e.Kind == cr.EventCompleted {
+			want := cr.ContextBreakdown{System: 10, ToolDefs: 20, Memory: 5, User: 30, Assistant: 15, Tools: 18, Thinking: 2}
+			if e.Usage == nil || e.Usage.Breakdown == nil || *e.Usage.Breakdown != want {
+				t.Errorf("missing context breakdown in completed usage: %+v", e.Usage)
+			}
 			close(completed)
 		}
 		return nil

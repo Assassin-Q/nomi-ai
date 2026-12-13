@@ -2,6 +2,26 @@ package clisdk
 
 import "github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/jsutil"
 
+func isCJK(r rune) bool {
+	return (r >= 0x2e80 && r <= 0x9fff) || (r >= 0xac00 && r <= 0xd7af) || (r >= 0xff00 && r <= 0xffef) || (r >= 0x3040 && r <= 0x30ff)
+}
+
+// EstimateTraceTokens mirrors slash/tokens.ts for CLI transcripts and tool previews.
+func EstimateTraceTokens(text string) float64 {
+	if text == "" {
+		return 0
+	}
+	cjk, other := 0, 0
+	for _, r := range text {
+		if isCJK(r) {
+			cjk++
+		} else {
+			other++
+		}
+	}
+	return float64(cjk + (other+3)/4)
+}
+
 // Trace limits.
 const (
 	MaxTraceEvents        = 300
