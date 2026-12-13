@@ -216,6 +216,26 @@ func (a attachmentAutoUI) Request(req desktop.ConfirmRequest) {
 }
 func (attachmentAutoUI) Cancel(string) {}
 
+func TestContextMCPAttachmentDescriptions(t *testing.T) {
+	e := newFileToolEnv(t)
+	before, after := 0, 0
+	for _, name := range []string{"fs_list", "fs_stat", "fs_search", "fs_read_text"} {
+		d := e.defs[name]
+		size := func() int { return len([]rune(d.Description + u.Stringify(d.Input))) }
+		before += size()
+		describeAttachmentTool(&d)
+		after += size()
+		schema := u.Stringify(d.Input)
+		if !strings.Contains(schema, "attachment:") || strings.Contains(schema, "工作区") || strings.Contains(schema, "已授权") {
+			t.Errorf("%s: expected attachment-only path guidance", name)
+		}
+	}
+	t.Logf("four attachment tool descriptions and schemas: %d -> %d characters", before, after)
+	if after >= before {
+		t.Fatal("attachment-only descriptions did not reduce the prompt")
+	}
+}
+
 func TestContextMCPUsesSameFileToolsForManagedAndLegacyCLIs(t *testing.T) {
 	e := newFileToolEnv(t)
 	a := importFile(t, e, "report.csv", "name,value\nprivate,42")
