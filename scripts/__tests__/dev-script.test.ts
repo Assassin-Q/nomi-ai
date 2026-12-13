@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { repoRoot } from '@nomi-ai/repo-paths';
 import { describe, expect, it } from 'vitest';
 
-import { parseDevArgs, resolveGoBuildConfig } from '../../apps/desktop-go/dev.mjs';
+import { devBuildCommand, parseDevArgs, resolveGoBuildConfig } from '../../apps/desktop-go/dev.mjs';
 
 describe('dev script configuration', () => {
   it('parses dev flags and forwards remaining args', () => {
@@ -20,6 +20,27 @@ describe('dev script configuration', () => {
       prod: true,
       appArgs: ['--skip-deps', '--prod'],
     });
+  });
+
+  it('keeps Windows dev builds non-interactive without disabling the cache or hiding errors', () => {
+    for (const filters of [['@nomi-ai/renderer^...', '@nomi-ai/ai-chat^...'], ['@nomi-ai/ui']]) {
+      const { args, options } = devBuildCommand(filters, 'win32');
+      expect(args.slice(1)).toEqual([
+        'turbo',
+        'run',
+        'build',
+        ...filters.map((pkg) => `--filter=${pkg}`),
+        '--output-logs=errors-only',
+        '--ui=stream',
+      ]);
+      expect(options.stdio).toEqual(['ignore', 'inherit', 'inherit']);
+    }
+  });
+
+  it.each(['darwin', 'linux'])('keeps the default terminal behavior on %s', (platform) => {
+    const { args, options } = devBuildCommand(['@nomi-ai/ui'], platform);
+    expect(args).not.toContain('--ui=stream');
+    expect(options.stdio).toBe('inherit');
   });
 
   it('resolves Go build tags and output names for dev vs prod profiles', () => {

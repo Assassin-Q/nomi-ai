@@ -11,7 +11,8 @@
 // 编译失败时旧进程照常跑，修好再存一次即可。关掉应用（退出）= 结束开发态。
 // 参数原样传给 Go 程序；--skip-deps 跳过第 1 步；--prod（pnpm dev:prod）不使用 nomi_dev 隔离标签，
 // 复用正式版 Nomi 数据目录与钥匙串配置（不可与正式版同时运行）。端口见 dev-ports.json（可用 CD_*_PORT 覆盖）。
-import { spawn, spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
 import { existsSync, mkdirSync, realpathSync, renameSync, watch, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -69,14 +70,21 @@ function isEntrypoint() {
   }
 }
 
-function runSync(cmd, argv, opts = {}) {
-  console.info(`== ${[cmd, ...argv].join(' ')}`);
-  const r = spawnSync(cmd, argv, {
-    stdio: 'inherit',
-    ...opts,
-    env: { ...process.env, ...opts.env },
-  });
-  if (r.status !== 0) process.exit(r.status ?? 1);
+// 两次构建都不需要交互。Windows 上即使指定 stream，pnpm 下的 Turbo 启动器
+// 仍会在 stdin 是 TTY 时接管控制台并转发 Ctrl+C，所以同时断开子进程的输入。
+export function devBuildCommand(filters, platform = process.platform) {
+  const windows = platform === 'win32';
+  const args = [
+    runBin,
+    'turbo',
+    'run',
+    'build',
+    ...filters.map((pkg) => `--filter=${pkg}`),
+    '--output-logs=errors-only',
+    ...(windows ? ['--ui=stream'] : []),
+  ];
+  const options = { cwd: root, stdio: windows ? ['ignore', 'inherit', 'inherit'] : 'inherit' };
+  return { args, options };
 }
 
 async function main() {
@@ -92,19 +100,15 @@ async function main() {
   );
 
   if (!skipDeps) {
-    runSync(
-      process.execPath,
-      [
-        runBin,
-        'turbo',
-        'run',
-        'build',
-        '--filter=@nomi-ai/renderer^...',
-        '--filter=@nomi-ai/ai-chat^...',
-        '--output-logs=errors-only',
-      ],
-      { cwd: root },
-    );
+    const { args, options } = devBuildCommand(['@nomi-ai/renderer^...', '@nomi-ai/ai-chat^...']);
+    console.info(`== ${[process.execPath, ...args].join(' ')}`);
+    const build = spawn(process.execPath, args, options);
+    const waiting = setTimeout(() => {
+      console.info(`== 已等待 30 秒，视图依赖构建进程仍未退出（run-bin PID ${build.pid}）`);
+    }, 30_000);
+    const [code] = await once(build, 'exit').finally(() => clearTimeout(waiting));
+    if (code !== 0) process.exit(code ?? 1);
+    console.info('== 视图依赖构建完成，Turbo 已退出');
   }
 
   // main.go 的 //go:embed all:frontend/dist 要求目录存在；开发态页面走代理，这里只放占位页
@@ -125,6 +129,7 @@ async function main() {
     const configFile = ['vite.config.mts', 'vite.config.ts']
       .map((f) => path.join(pkgDir, f))
       .find(existsSync);
+    console.info(`== 正在启动 ${v.pkg} Vite 服务（${DEV_HOST}:${v.port}）`);
     const server = await createServer({
       configFile,
       root: pkgDir,
@@ -275,11 +280,8 @@ async function main() {
       uiAgain = false;
       console.info('== @nomi-ai/ui 有改动，重新构建');
       await new Promise((resolve) => {
-        const p = spawn(
-          process.execPath,
-          [runBin, 'turbo', 'run', 'build', '--filter=@nomi-ai/ui', '--output-logs=errors-only'],
-          { cwd: root, stdio: 'inherit' },
-        );
+        const { args, options } = devBuildCommand(['@nomi-ai/ui']);
+        const p = spawn(process.execPath, args, options);
         uiChild = p;
         p.on('error', (err) => {
           if (uiChild === p) uiChild = null;
