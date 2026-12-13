@@ -53,11 +53,13 @@ const isSafeExternalUrl = (u?: string): u is string => Boolean(u && /^https:\/\/
 export interface PluginMarketplaceTabProps {
   onPluginChanged?: () => void;
   onConfigureProvider?: (pluginId: string) => void;
+  onOpenWorkbenchPlugins?: () => void;
 }
 
 export const PluginMarketplaceTab: React.FC<PluginMarketplaceTabProps> = ({
   onPluginChanged,
   onConfigureProvider,
+  onOpenWorkbenchPlugins,
 }) => {
   const [state, setState] = useState<PluginCatalogState | null>(null);
   const [err, setErr] = useState('');
@@ -194,6 +196,16 @@ export const PluginMarketplaceTab: React.FC<PluginMarketplaceTabProps> = ({
             />
             {tr('ui.foundation.plugin-refresh')}
           </Button>
+          {onOpenWorkbenchPlugins && (
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={onOpenWorkbenchPlugins}
+              data-testid="plugin-goto-workbench-plugins"
+            >
+              {tr('ui.workbench.goto-workbench-plugins')}
+            </Button>
+          )}
         </div>
       </div>
 

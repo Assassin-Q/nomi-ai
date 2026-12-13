@@ -14,3 +14,30 @@
   font-size: var(--cd-font-size-xs);
   box-shadow: var(--cd-shadow-md);
 }
+
+.hiddenChromePill {
+  position: fixed;
+  top: var(--cd-space-2);
+  right: var(--cd-space-3);
+  z-index: 9998;
+  display: flex;
+  align-items: center;
+  padding: var(--cd-space-0-5);
+  border-radius: var(--cd-radius-full);
+  background: var(--cd-panel-surface);
+  border: 1px solid var(--cd-facet-border);
+  box-shadow: var(--cd-shadow-md);
+  opacity: 0.45;
+  transition: opacity var(--cd-duration-fast) var(--cd-ease-out);
+}
+
+.hiddenChromePill:hover,
+.hiddenChromePill:focus-within {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hiddenChromePill {
+    transition: none;
+  }
+}

@@ -1,6 +1,7 @@
 import React from 'react';
 
 import { MascotHost } from './components/Mascot';
+import { MascotWorkbenchRuntime } from './components/MascotWorkbenchRuntime';
 import { MascotProvider, type MascotConfig } from './contexts/MascotContext';
 
 const MASCOT_CONFIG: MascotConfig = {
@@ -20,6 +21,7 @@ const MASCOT_CONFIG: MascotConfig = {
 
 const App: React.FC = () => (
   <div className="app" style={{ width: '100%', height: '100vh', position: 'relative' }}>
+    <MascotWorkbenchRuntime />
     <MascotProvider config={MASCOT_CONFIG}>
       <MascotHost />
     </MascotProvider>

@@ -9,6 +9,13 @@
   background: var(--cd-color-overlay);
 }
 
+.overlayDocked {
+  justify-content: flex-end;
+  padding: var(--cd-space-2);
+  background: transparent;
+  pointer-events: none;
+}
+
 .dialog {
   position: relative;
   display: flex;
@@ -26,9 +33,30 @@
   overflow: hidden;
 }
 
-.closeBtn {
+.dialogDocked {
+  pointer-events: auto;
+  width: min(560px, 50vw);
+  min-width: 360px;
+}
+
+/* 开启动态背景 / 图片主题时，默认 --cd-modal-bg 为 45% + 3px 模糊，近全屏设置窗会严重透出底层聊天文字；
+   将设置大弹窗提高到 95% 实度 + 40px 深模糊以彻底遮断叠影，侧栏预览态仍保持透明遮罩透出左侧工作台。 */
+:global(html[data-chat-bg]) .overlay:not(.overlayDocked) {
+  background: color-mix(in srgb, #000 76%, var(--cd-color-overlay));
+}
+
+:global(html[data-chat-bg]) .dialog {
+  background: color-mix(in srgb, var(--cd-glass-base) 95%, transparent);
+  backdrop-filter: blur(40px);
+  -webkit-backdrop-filter: blur(40px);
+}
+
+.topActions {
   position: absolute;
   top: var(--cd-space-3);
   right: var(--cd-space-3);
   z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: var(--cd-space-1);
 }

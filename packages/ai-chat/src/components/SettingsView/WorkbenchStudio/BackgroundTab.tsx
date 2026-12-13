@@ -1,16 +1,23 @@
-import { Button, Icon, SettingRow, SettingsGroup, Switch, t } from '@nomi-ai/ui';
+import { Button, Icon, Notice, SettingsGroup, Switch, t } from '@nomi-ai/ui';
 import { IconPlus } from '@tabler/icons-react';
-import React from 'react';
+import React, { useSyncExternalStore } from 'react';
 
+import { getInstalledPlugins, subscribePlugins } from '../../../services/plugins';
 import {
   pickWorkbenchMedia,
   setWorkbenchBackground,
+  setWorkbenchBackgroundDebounced,
   type WorkbenchBackgroundKind,
   type WorkbenchBackgroundLayer,
   type WorkbenchState,
 } from '../../../services/workbench';
+import { DynamicBackgroundLayers } from '../../ChatBackground/DynamicBackgroundLayers';
 
-import { BackgroundLayerCard } from './BackgroundLayerCard';
+import {
+  ADD_BG_LABELS,
+  BackgroundLayerCard,
+  createDefaultBackgroundLayer,
+} from './BackgroundLayerCard';
 import { ScopedBackgroundSection } from './ScopedBackgroundSection';
 import styles from './WorkbenchStudioSection.module.css';
 
@@ -18,63 +25,34 @@ interface Props {
   wb: WorkbenchState;
 }
 
-const nextId = (prefix: string) => `${prefix}-${Date.now().toString(36)}`;
-
-const ADD_BG_LABELS: Record<WorkbenchBackgroundKind, string> = {
-  image: 'ui.chat-settings.workbench-bg-add-image',
-  video: 'ui.chat-settings.workbench-bg-add-video',
-  shader: 'ui.chat-settings.workbench-bg-add-shader',
-  gradient: 'ui.chat-settings.workbench-bg-add-gradient',
-  html: 'ui.chat-settings.workbench-bg-add-html',
-};
-
-const DEFAULT_HTML_BG = `<!doctype html>
-<html>
-<body style="margin:0;overflow:hidden;background:radial-gradient(circle at 30% 30%,#1e293b,#090d16)">
-<canvas id="c"></canvas>
-<script>
-const c=document.getElementById('c'),x=c.getContext('2d');
-function rs(){c.width=innerWidth;c.height=innerHeight}
-rs();addEventListener('resize',rs);
-let t=0;function loop(){t+=0.015;x.clearRect(0,0,c.width,c.height);
-for(let i=0;i<24;i++){x.fillStyle='rgba(56,189,248,0.12)';x.beginPath();
-x.arc((Math.sin(t+i)*0.4+0.5)*c.width,(Math.cos(t*0.7+i)*0.4+0.5)*c.height,40+i*2,0,7);x.fill();}
-requestAnimationFrame(loop);}loop();
-</script>
-</body>
-</html>`;
+const nextId = (prefix: string) =>
+  `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
 
 export const BackgroundTab: React.FC<Props> = ({ wb }) => {
   const bg = wb.background;
+  const plugins = useSyncExternalStore(subscribePlugins, getInstalledPlugins);
+  const pluginHasBackground = plugins.some(
+    (p) => p.enabled && !p.error && (p.manifest.contributes?.backgrounds?.length ?? 0) > 0,
+  );
 
-  const updateLayers = (layers: WorkbenchBackgroundLayer[]) => {
+  const updateLayersImmediate = (layers: WorkbenchBackgroundLayer[]) => {
     void setWorkbenchBackground({ ...bg, layers });
   };
 
   const addLayer = (kind: WorkbenchBackgroundKind) => {
-    const id = nextId('bg');
-    const base: WorkbenchBackgroundLayer = {
-      id,
-      name: `${kind.toUpperCase()} #${bg.layers.length + 1}`,
-      kind,
-      enabled: true,
-      opacity: 0.9,
-      blur: 0,
-      blendMode: 'normal',
-      speed: 1,
-      interactive: false,
-      playbackRate: 1,
-      ...(kind === 'shader' ? { shaderPreset: 'aurora' } : {}),
-      ...(kind === 'gradient'
-        ? { gradient: 'linear-gradient(135deg, #0f172a 0%, #312e81 50%, #0f172a 100%)' }
-        : {}),
-      ...(kind === 'html' ? { htmlCode: DEFAULT_HTML_BG } : {}),
-    };
+    const base = createDefaultBackgroundLayer(kind, bg.layers.length, nextId('bg'));
     void setWorkbenchBackground({ ...bg, enabled: true, layers: [...bg.layers, base] });
   };
 
-  const patchLayer = (id: string, patch: Partial<WorkbenchBackgroundLayer>) => {
-    updateLayers(bg.layers.map((l) => (l.id === id ? { ...l, ...patch } : l)));
+  const patchLayerDebounced = (id: string, patch: Partial<WorkbenchBackgroundLayer>) => {
+    setWorkbenchBackgroundDebounced({
+      ...bg,
+      layers: bg.layers.map((l) => (l.id === id ? { ...l, ...patch } : l)),
+    });
+  };
+
+  const patchLayerImmediate = (id: string, patch: Partial<WorkbenchBackgroundLayer>) => {
+    updateLayersImmediate(bg.layers.map((l) => (l.id === id ? { ...l, ...patch } : l)));
   };
 
   const moveLayer = (idx: number, delta: -1 | 1) => {
@@ -83,48 +61,60 @@ export const BackgroundTab: React.FC<Props> = ({ wb }) => {
     const copy = [...bg.layers];
     const [item] = copy.splice(idx, 1);
     if (item) copy.splice(nextIdx, 0, item);
-    updateLayers(copy);
+    updateLayersImmediate(copy);
   };
 
   const removeLayer = (id: string) => {
-    updateLayers(bg.layers.filter((l) => l.id !== id));
+    updateLayersImmediate(bg.layers.filter((l) => l.id !== id));
   };
 
   const handlePickMedia = async (layer: WorkbenchBackgroundLayer) => {
     const kind = layer.kind === 'video' ? 'video' : 'image';
     const picked = await pickWorkbenchMedia(kind);
     if (picked) {
-      patchLayer(layer.id, { src: picked.url, name: picked.name || layer.name });
+      patchLayerImmediate(layer.id, { src: picked.url, name: picked.name || layer.name });
     }
   };
 
   return (
     <div className={styles.cardList}>
-      <SettingsGroup title={t('ui.chat-settings.workbench-bg-compositor')}>
-        <SettingRow
-          title={t('ui.chat-settings.workbench-bg-enable')}
-          description={t('ui.chat-settings.workbench-bg-enable-desc')}
-        >
+      {pluginHasBackground && (
+        <Notice tone="info" data-testid="workbench-plugin-bg-notice">
+          {t('ui.workbench.plugin-bg-override-notice')}
+        </Notice>
+      )}
+
+      <SettingsGroup
+        title={t('ui.chat-settings.workbench-bg-compositor')}
+        description={t('ui.chat-settings.workbench-bg-enable-desc')}
+        actions={
           <Switch
             checked={bg.enabled}
             onChange={(enabled) => void setWorkbenchBackground({ ...bg, enabled })}
             aria-label={t('ui.chat-settings.workbench-bg-enable')}
           />
-        </SettingRow>
-      </SettingsGroup>
-
-      <div className={styles.toolbar}>
-        <div className={styles.rowGroup}>
-          {(['image', 'video', 'shader', 'gradient', 'html'] as WorkbenchBackgroundKind[]).map(
-            (kind) => (
-              <Button key={kind} size="sm" variant="secondary" onClick={() => addLayer(kind)}>
-                <Icon icon={IconPlus} size={14} />
-                {t(ADD_BG_LABELS[kind])}
-              </Button>
-            ),
+        }
+      >
+        <div className={styles.formStack}>
+          {bg.layers.length > 0 && (
+            <div className={styles.bgPreviewStage} data-testid="workbench-bg-live-preview">
+              <span className={styles.bgPreviewBadge}>{t('ui.workbench.bg-live-preview')}</span>
+              <DynamicBackgroundLayers layers={bg.layers} inline />
+            </div>
           )}
+
+          <div className={styles.rowGroup}>
+            {(['image', 'video', 'shader', 'gradient', 'html'] as WorkbenchBackgroundKind[]).map(
+              (kind) => (
+                <Button key={kind} size="sm" variant="secondary" onClick={() => addLayer(kind)}>
+                  <Icon icon={IconPlus} size={14} />
+                  {t(ADD_BG_LABELS[kind])}
+                </Button>
+              ),
+            )}
+          </div>
         </div>
-      </div>
+      </SettingsGroup>
 
       {bg.layers.map((layer, idx) => (
         <BackgroundLayerCard
@@ -132,7 +122,8 @@ export const BackgroundTab: React.FC<Props> = ({ wb }) => {
           layer={layer}
           idx={idx}
           total={bg.layers.length}
-          onPatch={patchLayer}
+          onPatch={patchLayerDebounced}
+          onPatchImmediate={patchLayerImmediate}
           onMove={moveLayer}
           onRemove={removeLayer}
           onPickMedia={(l) => void handlePickMedia(l)}

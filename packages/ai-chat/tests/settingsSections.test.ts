@@ -3,23 +3,25 @@ import { describe, expect, it } from 'vitest';
 import {
   normalizeSettingsTarget,
   SECTION_TABS,
+  SETTINGS_NAV_CATEGORIES,
+  SETTINGS_NAV_GROUPS,
   SETTINGS_SECTIONS,
   tabOf,
 } from '../src/components/SettingsView/sections';
 
-describe('设置分区：合并后的菜单', () => {
-  it('13 个分区；工作台定制与 Nomi 紧跟通用；模型与 Agents 合并为 ai；插件市场与实验性功能独立分区', () => {
+describe('设置分区：分类菜单', () => {
+  it('13 个分区归入 5 大分类；偏好与外观 / 智能体与能力 / 扩展与生态 / 用量与安全 / 系统与关于', () => {
     expect(SETTINGS_SECTIONS.map((s) => s.id)).toEqual([
       'general',
       'studio',
       'nomi',
       'ai',
-      'usage',
-      'computer',
       'knowledge',
+      'computer',
       'ext',
       'marketplace',
       'connections',
+      'usage',
       'privacy',
       'experimental',
       'about',
@@ -31,16 +33,31 @@ describe('设置分区：合并后的菜单', () => {
       'ui.chat-settings.workbench-studio',
       'ui.chat-settings.nomi-section',
       'ui.chat-settings.models-and-coding',
-      'ui.chat-settings.usage-and-analytics',
-      'ui.chat-settings.computer-section',
       'ui.chat-settings.knowledge-memory',
+      'ui.chat-settings.computer-section',
       'ui.foundation.extensions-mcp',
       'ui.foundation.plugin-marketplace',
       'ui.providers-schedule.connections',
+      'ui.chat-settings.usage-and-analytics',
       'ui.chat-settings.privacy-permissions',
       'ui.chat-settings.experimental-section',
       'ui.chat-settings.about-section',
     ]);
+    expect(SETTINGS_NAV_CATEGORIES.map((c) => c.id)).toEqual([
+      'preferences',
+      'intelligence',
+      'ecosystem',
+      'governance',
+      'system',
+    ]);
+    for (const cat of SETTINGS_NAV_CATEGORIES) {
+      expect(cat.items.length).toBeGreaterThanOrEqual(2);
+      expect(cat.items.length).toBeLessThanOrEqual(4);
+    }
+    expect(SETTINGS_NAV_CATEGORIES.flatMap((c) => c.items)).toEqual(
+      SETTINGS_SECTIONS.map((s) => s.id),
+    );
+    expect(SETTINGS_NAV_GROUPS.flat()).toEqual(SETTINGS_SECTIONS.map((s) => s.id));
   });
 
   it('有标签页的分区：标签 id 唯一、分区存在，tabOf 只认本分区的标签', () => {
@@ -55,9 +72,16 @@ describe('设置分区：合并后的菜单', () => {
       'voice',
       'notify',
     ]);
+    expect(SECTION_TABS.studio.map((t) => t.id)).toEqual([
+      'layout',
+      'backgrounds',
+      'css',
+      'plugins',
+    ]);
     expect(SECTION_TABS.ai.map((t) => t.id)).toEqual([
       'routing',
       'assistants',
+      'custom-agents',
       'providers',
       'local',
       'monitor',
@@ -116,6 +140,13 @@ describe('设置分区：合并后的菜单', () => {
     expect(normalizeSettingsTarget('coding')).toEqual({
       section: 'ai',
       tab: 'assistants',
+    });
+    expect(normalizeSettingsTarget('studio', 'agents')).toEqual({
+      section: 'ai',
+      tab: 'custom-agents',
+    });
+    expect(normalizeSettingsTarget('studio', 'hooks')).toEqual({
+      section: 'ext',
     });
     expect(normalizeSettingsTarget('coding', 'monitor')).toEqual({
       section: 'ai',

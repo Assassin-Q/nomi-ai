@@ -10,6 +10,7 @@ import {
   Button,
   Icon,
   ModalHostContext,
+  Notice,
   SettingRow,
   Switch,
   THEMES,
@@ -43,7 +44,7 @@ import {
   IconTrash as Trash2,
   IconUpload as Upload,
 } from '@tabler/icons-react';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 
 import { hostAssetUrl } from '../../services/api';
 import {
@@ -60,6 +61,7 @@ import {
   listCustomThemes,
   themeErrorText,
 } from '../../services/customThemes';
+import { getWorkbenchState, subscribeWorkbench } from '../../services/workbench';
 import { confirmDialog } from '../ConfirmDialog';
 import { ThemeChoice, ThemeMiniature } from '../ThemeChoice';
 
@@ -174,9 +176,14 @@ const SYSTEM = THEMES.find((x) => x.id === 'system')!;
 /** testId：图片主题选图失败沿用 theme-image-error */
 type Notice = { text: string; error: boolean; testId?: string } | null;
 
-export const ThemeSettings: React.FC = () => {
+export interface ThemeSettingsProps {
+  onOpenStudio?: (tab?: 'layout' | 'backgrounds') => void;
+}
+
+export const ThemeSettings: React.FC<ThemeSettingsProps> = ({ onOpenStudio }) => {
   const cur = useThemeState();
   const lang = getLocale();
+  const wb = useSyncExternalStore(subscribeWorkbench, getWorkbenchState);
   const [background, setBackground] = useState<ChatBackgroundState>(getChatBackground);
   useEffect(() => subscribeChatBackground(setBackground), []);
   const [customs, setCustoms] = useState<CustomThemeDef[]>([]);
@@ -364,6 +371,22 @@ export const ThemeSettings: React.FC = () => {
       )}
       {cur.pref === 'image' && <ChatBackgroundSettings />}
 
+      {!wb.safeMode && wb.background.enabled && wb.background.layers.some((l) => l.enabled) && (
+        <Notice tone="info" data-testid="theme-workbench-bg-takeover">
+          <span>{tr('ui.workbench.theme-bg-takeover-notice')}</span>
+          {onOpenStudio && (
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => onOpenStudio('backgrounds')}
+              data-testid="theme-goto-workbench-bg"
+            >
+              {tr('ui.workbench.goto-backgrounds')}
+            </Button>
+          )}
+        </Notice>
+      )}
+
       <SettingRow
         title={tr('ui.chat-settings.accent-tone')}
         description={tr('ui.chat-settings.accent-tone-desc')}
@@ -408,6 +431,22 @@ export const ThemeSettings: React.FC = () => {
           })}
         </div>
       </SettingRow>
+
+      {onOpenStudio && (
+        <SettingRow
+          title={tr('ui.chat-settings.workbench-studio')}
+          description={tr('ui.chat-settings.workbench-studio-intro')}
+        >
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => onOpenStudio('layout')}
+            data-testid="theme-goto-workbench-studio"
+          >
+            {tr('ui.workbench.goto-workbench-studio')}
+          </Button>
+        </SettingRow>
+      )}
 
       {notice && (
         <div

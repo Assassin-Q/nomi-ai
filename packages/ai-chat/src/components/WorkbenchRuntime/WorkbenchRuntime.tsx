@@ -1,4 +1,5 @@
-import { Button, t } from '@nomi-ai/ui';
+import { Button, Icon, t } from '@nomi-ai/ui';
+import { IconLayoutNavbar } from '@tabler/icons-react';
 import React, { useEffect, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 
@@ -7,6 +8,7 @@ import { getInstalledPlugins, subscribePlugins } from '../../services/plugins';
 import {
   activeWorkbenchPreset,
   getWorkbenchState,
+  saveLayoutPreset,
   setWorkbenchSafeMode,
   subscribeWorkbench,
 } from '../../services/workbench';
@@ -87,6 +89,8 @@ export const WorkbenchRuntime: React.FC = () => {
       delete root.dataset.nomiHideRail;
       delete root.dataset.nomiHideSideWorkspace;
       delete root.dataset.nomiMaxWidth;
+      delete root.dataset.nomiSurfaceTranslucent;
+      delete root.dataset.nomiRadiusCustom;
       root.style.removeProperty('--wb-glass-blur');
       root.style.removeProperty('--wb-surface-opacity');
       root.style.removeProperty('--wb-radius-scale');
@@ -112,6 +116,8 @@ export const WorkbenchRuntime: React.FC = () => {
     setBoolAttr('nomiHideRail', preset.hideRail);
     setBoolAttr('nomiHideSideWorkspace', preset.hideSideWorkspace);
     setBoolAttr('nomiMaxWidth', preset.maxContentWidth > 0);
+    setBoolAttr('nomiSurfaceTranslucent', preset.surfaceOpacity < 0.999);
+    setBoolAttr('nomiRadiusCustom', Math.abs(preset.radiusScale - 1) > 0.01);
 
     root.style.setProperty('--wb-glass-blur', `${preset.glassBlur}px`);
     root.style.setProperty('--wb-surface-opacity', String(preset.surfaceOpacity));
@@ -176,19 +182,50 @@ export const WorkbenchRuntime: React.FC = () => {
     return clearInjectedStyles;
   }, [wb.safeMode, wb.cssSnippets, plugins]);
 
-  if (!wb.safeMode || typeof document === 'undefined') return null;
-  return createPortal(
-    <div className={styles.safeBanner} data-testid="workbench-safe-mode-banner" role="status">
-      <span>{t('ui.chat-settings.workbench-safe-mode-active')}</span>
-      <Button
-        size="sm"
-        variant="secondary"
-        onClick={() => void setWorkbenchSafeMode(false)}
-        data-testid="workbench-exit-safe-mode"
+  if (typeof document === 'undefined') return null;
+
+  const showEscapePill = !wb.safeMode && preset.hideTitlebar;
+
+  if (wb.safeMode) {
+    return createPortal(
+      <div className={styles.safeBanner} data-testid="workbench-safe-mode-banner" role="status">
+        <span>{t('ui.chat-settings.workbench-safe-mode-active')}</span>
+        <Button
+          size="sm"
+          variant="secondary"
+          onClick={() => void setWorkbenchSafeMode(false)}
+          data-testid="workbench-exit-safe-mode"
+        >
+          {t('ui.chat-settings.workbench-exit-safe-mode')}
+        </Button>
+      </div>,
+      document.body,
+    );
+  }
+
+  if (showEscapePill) {
+    return createPortal(
+      <div
+        className={styles.hiddenChromePill}
+        data-testid="workbench-hidden-chrome-pill"
+        role="region"
+        aria-label={t('ui.workbench.restore-nav-chrome')}
       >
-        {t('ui.chat-settings.workbench-exit-safe-mode')}
-      </Button>
-    </div>,
-    document.body,
-  );
+        <Button
+          size="sm"
+          variant="secondary"
+          onClick={() =>
+            void saveLayoutPreset({ ...preset, hideTitlebar: false, hideSidebar: false })
+          }
+          data-testid="workbench-restore-nav-btn"
+        >
+          <Icon icon={IconLayoutNavbar} size={14} />
+          {t('ui.workbench.restore-nav-chrome')}
+        </Button>
+      </div>,
+      document.body,
+    );
+  }
+
+  return null;
 };

@@ -1,22 +1,18 @@
-import { Button, Icon, SettingsGroup, t } from '@nomi-ai/ui';
-import { IconPlus } from '@tabler/icons-react';
-import React, { useEffect, useState, useSyncExternalStore } from 'react';
+import { Button, Icon, Notice, SettingsGroup, t } from '@nomi-ai/ui';
+import { IconCheck, IconPlus, IconRotate2 } from '@tabler/icons-react';
+import React, { useEffect, useState } from 'react';
 
 import {
   deleteCustomAgent,
-  getCustomAgents,
   listCustomAgentTemplates,
   renderCustomAgentPrompt,
   saveCustomAgent,
-  subscribeCustomAgents,
   type CustomAgent,
 } from '../../../services/customAgents';
 import {
   deleteExternalAgentDriver,
-  getExternalAgentDrivers,
   probeExternalAgentDriver,
   saveExternalAgentDriver,
-  subscribeExternalAgentDrivers,
   type ExternalAgentDriver,
   type ExternalAgentProbeResult,
 } from '../../../services/extAgents';
@@ -24,17 +20,19 @@ import { confirmDialog } from '../../ConfirmDialog';
 
 import { CustomAgentCard } from './CustomAgentCard';
 import { ExternalAgentCard } from './ExternalAgentCard';
+import { useStudioDrafts, type StudioDraftsController } from './useStudioDrafts';
 import styles from './WorkbenchStudioSection.module.css';
 
-export const AgentsTab: React.FC = () => {
-  const agents = useSyncExternalStore(subscribeCustomAgents, getCustomAgents);
-  const drivers = useSyncExternalStore(subscribeExternalAgentDrivers, getExternalAgentDrivers);
+interface Props {
+  drafts?: StudioDraftsController;
+}
+
+const AgentsTabInner: React.FC<{ drafts: StudioDraftsController }> = ({ drafts }) => {
+  const { agents, drivers } = drafts;
   const [templates, setTemplates] = useState<CustomAgent[]>([]);
   const [errorMsg, setErrorMsg] = useState('');
   const [promptPreview, setPromptPreview] = useState<Record<string, string>>({});
   const [probeMap, setProbeMap] = useState<Record<string, ExternalAgentProbeResult>>({});
-  const [draftAgents, setDraftAgents] = useState<Record<string, CustomAgent>>({});
-  const [draftDrivers, setDraftDrivers] = useState<Record<string, ExternalAgentDriver>>({});
 
   useEffect(() => {
     void listCustomAgentTemplates()
@@ -42,30 +40,24 @@ export const AgentsTab: React.FC = () => {
       .catch(() => {});
   }, []);
 
-  const currentAgent = (a: CustomAgent): CustomAgent => draftAgents[a.id] ?? a;
-  const currentDriver = (d: ExternalAgentDriver): ExternalAgentDriver => draftDrivers[d.id] ?? d;
-
-  const patchAgentDraft = (id: string, base: CustomAgent, patch: Partial<CustomAgent>) => {
-    setDraftAgents((prev) => ({ ...prev, [id]: { ...(prev[id] ?? base), ...patch } }));
-  };
-
-  const patchDriverDraft = (
-    id: string,
-    base: ExternalAgentDriver,
-    patch: Partial<ExternalAgentDriver>,
-  ) => {
-    setDraftDrivers((prev) => ({ ...prev, [id]: { ...(prev[id] ?? base), ...patch } }));
-  };
-
   const handleSaveAgent = async (agent: CustomAgent) => {
     setErrorMsg('');
     try {
-      await saveCustomAgent(agent);
-      setDraftAgents((prev) => {
-        const next = { ...prev };
-        delete next[agent.id];
-        return next;
-      });
+      await drafts.saveAgent(agent);
+    } catch (err) {
+      setErrorMsg(String(err));
+    }
+  };
+
+  const handleToggleAgentEnabled = async (raw: CustomAgent, enabled: boolean) => {
+    setErrorMsg('');
+    const dirty = drafts.isAgentDirty(raw.id);
+    const cur = drafts.getAgent(raw);
+    try {
+      await saveCustomAgent({ ...raw, enabled });
+      if (dirty) {
+        drafts.patchAgent(raw.id, { ...raw, enabled }, { ...cur, enabled });
+      }
     } catch (err) {
       setErrorMsg(String(err));
     }
@@ -99,6 +91,7 @@ export const AgentsTab: React.FC = () => {
     setErrorMsg('');
     try {
       await deleteCustomAgent(agent.id);
+      drafts.discardAgent(agent.id);
     } catch (err) {
       setErrorMsg(String(err));
     }
@@ -107,6 +100,9 @@ export const AgentsTab: React.FC = () => {
   const handlePreviewPrompt = async (agent: CustomAgent) => {
     setErrorMsg('');
     try {
+      if (!agent.source.startsWith('plugin:') && drafts.isAgentDirty(agent.id)) {
+        await drafts.saveAgent(agent);
+      }
       const rendered = await renderCustomAgentPrompt(agent.id, {
         workspace: 'nomi-workbench',
         topic: agent.name,
@@ -121,12 +117,21 @@ export const AgentsTab: React.FC = () => {
   const handleSaveDriver = async (driver: ExternalAgentDriver) => {
     setErrorMsg('');
     try {
-      await saveExternalAgentDriver(driver);
-      setDraftDrivers((prev) => {
-        const next = { ...prev };
-        delete next[driver.id];
-        return next;
-      });
+      await drafts.saveDriver(driver);
+    } catch (err) {
+      setErrorMsg(String(err));
+    }
+  };
+
+  const handleToggleDriverEnabled = async (raw: ExternalAgentDriver, enabled: boolean) => {
+    setErrorMsg('');
+    const dirty = drafts.isDriverDirty(raw.id);
+    const cur = drafts.getDriver(raw);
+    try {
+      await saveExternalAgentDriver({ ...raw, enabled });
+      if (dirty) {
+        drafts.patchDriver(raw.id, { ...raw, enabled }, { ...cur, enabled });
+      }
     } catch (err) {
       setErrorMsg(String(err));
     }
@@ -157,6 +162,7 @@ export const AgentsTab: React.FC = () => {
     setErrorMsg('');
     try {
       await deleteExternalAgentDriver(driver.id);
+      drafts.discardDriver(driver.id);
     } catch (err) {
       setErrorMsg(String(err));
     }
@@ -165,6 +171,9 @@ export const AgentsTab: React.FC = () => {
   const handleProbeDriver = async (driver: ExternalAgentDriver) => {
     setErrorMsg('');
     try {
+      if (!driver.source.startsWith('plugin:') && drafts.isDriverDirty(driver.id)) {
+        await drafts.saveDriver(driver);
+      }
       const res = await probeExternalAgentDriver(driver.id);
       setProbeMap((prev) => ({ ...prev, [driver.id]: res }));
     } catch (err) {
@@ -173,8 +182,38 @@ export const AgentsTab: React.FC = () => {
   };
 
   return (
-    <div className={styles.root}>
-      {errorMsg && <div className={styles.errorText}>{errorMsg}</div>}
+    <div className={styles.root} data-testid="custom-agents-tab">
+      {drafts.dirtyAgentCount > 0 && (
+        <Notice tone="warning" className={styles.unsavedBar} data-testid="workbench-unsaved-bar">
+          <span>{t('ui.workbench.unsaved-changes', String(drafts.dirtyAgentCount))}</span>
+          <div className={styles.rowGroup}>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={drafts.discardAgentAndDriverDrafts}
+              disabled={drafts.savingAll}
+              data-testid="workbench-discard-all-btn"
+            >
+              <Icon icon={IconRotate2} size={14} />
+              {t('ui.workbench.discard-all')}
+            </Button>
+            <Button
+              size="sm"
+              variant="primary"
+              onClick={() => void drafts.saveAgentAndDriverDrafts()}
+              disabled={drafts.savingAll}
+              data-testid="workbench-save-all-btn"
+            >
+              <Icon icon={IconCheck} size={14} />
+              {t('ui.workbench.save-all')}
+            </Button>
+          </div>
+        </Notice>
+      )}
+
+      {(errorMsg || drafts.saveAllError) && (
+        <div className={styles.errorText}>{errorMsg || drafts.saveAllError}</div>
+      )}
 
       <SettingsGroup
         title={t('ui.chat-settings.custom-agents-title')}
@@ -216,10 +255,13 @@ export const AgentsTab: React.FC = () => {
             <CustomAgentCard
               key={rawAgent.id}
               rawAgent={rawAgent}
-              agent={currentAgent(rawAgent)}
+              agent={drafts.getAgent(rawAgent)}
+              isDirty={drafts.isAgentDirty(rawAgent.id)}
               preview={promptPreview[rawAgent.id]}
-              onPatch={patchAgentDraft}
+              onPatch={drafts.patchAgent}
               onSave={(agent) => void handleSaveAgent(agent)}
+              onDiscard={drafts.discardAgent}
+              onToggleEnabled={(raw, en) => void handleToggleAgentEnabled(raw, en)}
               onDelete={(raw) => void handleDeleteAgent(raw)}
               onPreview={(agent) => void handlePreviewPrompt(agent)}
             />
@@ -250,10 +292,13 @@ export const AgentsTab: React.FC = () => {
             <ExternalAgentCard
               key={rawDriver.id}
               rawDriver={rawDriver}
-              driver={currentDriver(rawDriver)}
+              driver={drafts.getDriver(rawDriver)}
+              isDirty={drafts.isDriverDirty(rawDriver.id)}
               probe={probeMap[rawDriver.id]}
-              onPatch={patchDriverDraft}
+              onPatch={drafts.patchDriver}
               onSave={(driver) => void handleSaveDriver(driver)}
+              onDiscard={drafts.discardDriver}
+              onToggleEnabled={(raw, en) => void handleToggleDriverEnabled(raw, en)}
               onDelete={(raw) => void handleDeleteDriver(raw)}
               onProbe={(driver) => void handleProbeDriver(driver)}
             />
@@ -263,3 +308,11 @@ export const AgentsTab: React.FC = () => {
     </div>
   );
 };
+
+const StandaloneAgentsTab: React.FC = () => {
+  const drafts = useStudioDrafts();
+  return <AgentsTabInner drafts={drafts} />;
+};
+
+export const AgentsTab: React.FC<Props> = ({ drafts }) =>
+  drafts ? <AgentsTabInner drafts={drafts} /> : <StandaloneAgentsTab />;

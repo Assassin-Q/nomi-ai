@@ -11,6 +11,7 @@ import {
   type PluginMarketplaceCatalogEntry,
   type PluginMarketplaceSource,
 } from '../../../services/plugins';
+import type { SettingsSection, SettingsTab } from '../sections';
 
 import styles from './WorkbenchStudioSection.module.css';
 
@@ -19,6 +20,7 @@ interface WorkbenchMarketplaceGroupProps {
   installedIds: ReadonlySet<string>;
   onError: (msg: string) => void;
   formatError: (err: unknown) => string;
+  go?: (section: SettingsSection, tab?: SettingsTab) => void;
 }
 
 export const WorkbenchMarketplaceGroup: React.FC<WorkbenchMarketplaceGroupProps> = ({
@@ -26,6 +28,7 @@ export const WorkbenchMarketplaceGroup: React.FC<WorkbenchMarketplaceGroupProps>
   installedIds,
   onError,
   formatError,
+  go,
 }) => {
   const [loaded, setLoaded] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -123,18 +126,30 @@ export const WorkbenchMarketplaceGroup: React.FC<WorkbenchMarketplaceGroupProps>
       title={t('ui.chat-settings.plugin-market-title')}
       description={t('ui.chat-settings.plugin-market-desc')}
       actions={
-        <Button
-          size="sm"
-          variant="secondary"
-          disabled={loading}
-          onClick={() => void refreshMarket()}
-          data-testid="workbench-market-refresh"
-        >
-          <Icon icon={IconRefresh} size={14} />
-          {loaded
-            ? t('ui.chat-settings.plugin-market-refresh')
-            : t('ui.chat-settings.plugin-market-load')}
-        </Button>
+        <div className={styles.rowGroup}>
+          {go && (
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => go('marketplace')}
+              data-testid="workbench-goto-model-marketplace"
+            >
+              {t('ui.workbench.market-goto-model-plugins')}
+            </Button>
+          )}
+          <Button
+            size="sm"
+            variant="secondary"
+            disabled={loading}
+            onClick={() => void refreshMarket()}
+            data-testid="workbench-market-refresh"
+          >
+            <Icon icon={IconRefresh} size={14} />
+            {loaded
+              ? t('ui.chat-settings.plugin-market-refresh')
+              : t('ui.chat-settings.plugin-market-load')}
+          </Button>
+        </div>
       }
     >
       <div className={styles.grid2}>
@@ -153,26 +168,26 @@ export const WorkbenchMarketplaceGroup: React.FC<WorkbenchMarketplaceGroupProps>
           <span className={styles.fieldLabel}>
             {t('ui.chat-settings.plugin-market-source-url')}
           </span>
-          <Input
-            size="sm"
-            value={newSourceUrl}
-            aria-label={t('ui.chat-settings.plugin-market-source-url')}
-            onChange={(e) => setNewSourceUrl(e.target.value)}
-          />
+          <div className={styles.inlineInputRow}>
+            <Input
+              size="sm"
+              className={styles.flexInput}
+              value={newSourceUrl}
+              aria-label={t('ui.chat-settings.plugin-market-source-url')}
+              onChange={(e) => setNewSourceUrl(e.target.value)}
+            />
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={!newSourceUrl.trim()}
+              onClick={() => void handleAddSource()}
+              data-testid="workbench-market-add-source"
+            >
+              <Icon icon={IconPlus} size={14} />
+              {t('ui.chat-settings.plugin-market-add-source')}
+            </Button>
+          </div>
         </div>
-      </div>
-      <div className={styles.toolbar}>
-        <Input
-          size="sm"
-          value={marketQuery}
-          placeholder={t('ui.chat-settings.plugin-market-search')}
-          aria-label={t('ui.chat-settings.plugin-market-search')}
-          onChange={(e) => setMarketQuery(e.target.value)}
-        />
-        <Button size="sm" variant="secondary" onClick={() => void handleAddSource()}>
-          <Icon icon={IconPlus} size={14} />
-          {t('ui.chat-settings.plugin-market-add-source')}
-        </Button>
       </div>
 
       {sourceWarn ? <p className={styles.errorText}>{sourceWarn}</p> : null}
@@ -190,6 +205,16 @@ export const WorkbenchMarketplaceGroup: React.FC<WorkbenchMarketplaceGroupProps>
           />
         </div>
       ))}
+
+      {loaded && (
+        <Input
+          size="sm"
+          value={marketQuery}
+          placeholder={t('ui.chat-settings.plugin-market-search')}
+          aria-label={t('ui.chat-settings.plugin-market-search')}
+          onChange={(e) => setMarketQuery(e.target.value)}
+        />
+      )}
 
       {!loaded ? (
         <p className={styles.cardSub}>{t('ui.chat-settings.plugin-market-idle-hint')}</p>

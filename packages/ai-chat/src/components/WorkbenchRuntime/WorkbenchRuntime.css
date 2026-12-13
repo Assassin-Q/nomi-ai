@@ -15,6 +15,46 @@ html[data-nomi-workbench='custom']:not([data-nomi-safe-mode='true'])
   -webkit-backdrop-filter: blur(var(--wb-glass-blur, 0px));
 }
 
+/* 表面不透明度：与半透明背景及毛玻璃配合 */
+html[data-nomi-workbench='custom'][data-nomi-surface-translucent='true']:not(
+    [data-nomi-safe-mode='true']
+  )
+  [data-nomi-part='workspace-card'] {
+  background: color-mix(
+    in srgb,
+    var(--cd-workspace-bg) calc(var(--wb-surface-opacity, 1) * 100%),
+    transparent
+  );
+}
+
+html[data-nomi-workbench='custom'][data-nomi-surface-translucent='true']:not(
+    [data-nomi-safe-mode='true']
+  )
+  [data-nomi-part='sidebar'],
+html[data-nomi-workbench='custom'][data-nomi-surface-translucent='true']:not(
+    [data-nomi-safe-mode='true']
+  )
+  [data-nomi-part='composer'] {
+  background-color: color-mix(
+    in srgb,
+    var(--cd-panel-surface) calc(var(--wb-surface-opacity, 1) * 100%),
+    transparent
+  );
+}
+
+/* 圆角缩放 */
+html[data-nomi-workbench='custom'][data-nomi-radius-custom='true']:not([data-nomi-safe-mode='true'])
+  [data-nomi-part='workspace-card'] {
+  border-radius: calc(var(--cd-radius-xl) * var(--wb-radius-scale, 1));
+}
+
+html[data-nomi-workbench='custom'][data-nomi-radius-custom='true']:not([data-nomi-safe-mode='true'])
+  [data-nomi-part='composer'],
+html[data-nomi-workbench='custom'][data-nomi-radius-custom='true']:not([data-nomi-safe-mode='true'])
+  [data-nomi-part='user-bubble'] {
+  border-radius: calc(var(--cd-radius-lg) * var(--wb-radius-scale, 1));
+}
+
 html[data-nomi-workbench='custom']:not([data-nomi-safe-mode='true']) .ai-chat-app {
   font-family: var(--wb-font-sans, var(--cd-font-sans));
 }
@@ -24,23 +64,85 @@ html[data-nomi-workbench='custom']:not([data-nomi-safe-mode='true']) pre {
   font-family: var(--wb-font-mono, var(--cd-font-mono));
 }
 
+/* 隐藏顶栏：清零 --cd-titlebar-h 消除顶部 44px 死黑边，卡片恢复顶部 8px 呼吸留白 */
+html[data-nomi-hide-titlebar='true']:not([data-nomi-safe-mode='true']) {
+  --cd-titlebar-h: 0px !important;
+}
+
 html[data-nomi-hide-titlebar='true']:not([data-nomi-safe-mode='true']) [data-nomi-part='titlebar'] {
   display: none !important;
+}
+
+html[data-nomi-hide-titlebar='true'][data-platform]:not([data-nomi-safe-mode='true']):not(
+    [data-chat-bg]
+  )
+  .workspace-card {
+  margin-top: var(--cd-space-2);
+  height: calc(100vh - var(--cd-space-2) - var(--cd-space-0-5));
+}
+
+html[data-nomi-hide-titlebar='true'][data-platform]:not([data-nomi-safe-mode='true']):not(
+    [data-chat-bg]
+  )
+  [data-nomi-part='sidebar']
+  [data-testid='sidebar-panel']:not([data-floating]) {
+  margin-top: var(--cd-space-2);
+}
+
+/* 隐藏会话侧栏：释放 --sidebar-panel-w 可用宽度 */
+html[data-nomi-hide-sidebar='true']:not([data-nomi-safe-mode='true']) .ai-chat-app {
+  --sidebar-panel-w: 0px;
 }
 
 html[data-nomi-hide-sidebar='true']:not([data-nomi-safe-mode='true']) [data-nomi-part='sidebar'] {
   display: none !important;
 }
 
+/* 隐藏辅助工作区：同时兜底隐藏主区旁栏、文件栏及对应拖拽分割线 */
 html[data-nomi-hide-side-workspace='true']:not([data-nomi-safe-mode='true'])
   [data-nomi-part='side-workspace'],
 html[data-nomi-hide-side-workspace='true']:not([data-nomi-safe-mode='true'])
-  .center-changes-splitter {
+  .center-changes-splitter,
+html[data-nomi-hide-side-workspace='true']:not([data-nomi-safe-mode='true']) .files-rail,
+html[data-nomi-hide-side-workspace='true']:not([data-nomi-safe-mode='true']) .files-rail-splitter {
   display: none !important;
 }
 
+/* 侧栏在右侧：翻转展开态侧栏与对话卡片的拼接边与圆角 */
 html[data-nomi-sidebar-pos='right']:not([data-nomi-safe-mode='true']) [data-nomi-part='workbench'] {
   flex-direction: row-reverse;
+}
+
+html[data-nomi-sidebar-pos='right']:not([data-nomi-safe-mode='true']):not([data-chat-bg])
+  [data-panel='open']
+  + .workspace-card {
+  margin-left: var(--cd-space-2);
+  margin-right: 0;
+  border-radius: var(--cd-radius-xl) 0 0 var(--cd-radius-xl);
+}
+
+html[data-nomi-sidebar-pos='right'][data-window-fullscreen]:not([data-nomi-safe-mode='true']):not(
+    [data-chat-bg]
+  )
+  [data-panel='open']
+  + .workspace-card {
+  margin-left: 0;
+}
+
+html[data-nomi-sidebar-pos='right']:not([data-nomi-safe-mode='true']):not([data-chat-bg])
+  [data-nomi-part='sidebar']
+  [data-testid='sidebar-panel']:not([data-floating]) {
+  margin-left: 0;
+  margin-right: var(--cd-space-2);
+  border-radius: 0 var(--cd-radius-xl) 0 0;
+}
+
+html[data-nomi-sidebar-pos='right'][data-window-fullscreen]:not([data-nomi-safe-mode='true']):not(
+    [data-chat-bg]
+  )
+  [data-nomi-part='sidebar']
+  [data-testid='sidebar-panel']:not([data-floating]) {
+  margin-right: 0;
 }
 
 html[data-nomi-composer-pos='floating']:not([data-nomi-safe-mode='true'])
@@ -69,4 +171,113 @@ html[data-nomi-density='spacious']:not([data-nomi-safe-mode='true']) [data-nomi-
   --cd-space-2: 10px;
   --cd-space-3: 15px;
   --cd-space-4: 22px;
+}
+
+/* ======================================================================
+ * 对话消息样式（flat / bubble / card / document / terminal）
+ * ==================================================================== */
+
+/* 扁平文档：用户与助手统一左对齐，用户消息以左侧强调竖条标识 */
+html[data-nomi-message-style='flat']:not([data-nomi-safe-mode='true'])
+  [data-nomi-part='message-user'] {
+  align-items: flex-start;
+}
+
+html[data-nomi-message-style='flat']:not([data-nomi-safe-mode='true'])
+  [data-nomi-part='user-bubble'] {
+  max-width: 100%;
+  width: 100%;
+  border-radius: var(--cd-radius-sm);
+  background: var(--cd-panel-surface-sunken);
+  border: none;
+  border-left: 3px solid var(--cd-color-accent);
+  box-shadow: none;
+}
+
+/* 气泡对话：助手消息也呈现为带底色与描边的独立左对齐气泡 */
+html[data-nomi-message-style='bubble']:not([data-nomi-safe-mode='true'])
+  [data-nomi-part='message-assistant'] {
+  max-width: min(760px, 92%);
+  padding: var(--cd-space-3) var(--cd-space-4);
+  border-radius: var(--cd-radius-xl) var(--cd-radius-xl) var(--cd-radius-xl) var(--cd-radius-xs);
+  background: var(--cd-panel-surface-raised);
+  border: 1px solid var(--cd-color-border-subtle);
+  box-shadow: var(--cd-shadow-sm);
+}
+
+/* 卡片质感：用户与助手均以完整表面卡片呈现 */
+html[data-nomi-message-style='card']:not([data-nomi-safe-mode='true'])
+  [data-nomi-part='message-user'] {
+  align-items: flex-start;
+}
+
+html[data-nomi-message-style='card']:not([data-nomi-safe-mode='true'])
+  [data-nomi-part='user-bubble'] {
+  max-width: 100%;
+  width: 100%;
+  border-radius: var(--cd-radius-lg);
+  padding: var(--cd-space-3) var(--cd-space-4);
+}
+
+html[data-nomi-message-style='card']:not([data-nomi-safe-mode='true'])
+  [data-nomi-part='message-assistant'] {
+  padding: var(--cd-space-3) var(--cd-space-4);
+  border-radius: var(--cd-radius-lg);
+  background: var(--cd-panel-surface);
+  border: 1px solid var(--cd-color-border-subtle);
+  box-shadow: var(--cd-shadow-sm);
+}
+
+/* 阅读文稿：去气泡感、用户提问如章节小标题，正文行距更舒展 */
+html[data-nomi-message-style='document']:not([data-nomi-safe-mode='true'])
+  [data-nomi-part='message-user'] {
+  align-items: flex-start;
+}
+
+html[data-nomi-message-style='document']:not([data-nomi-safe-mode='true'])
+  [data-nomi-part='user-bubble'] {
+  max-width: 100%;
+  width: 100%;
+  padding: var(--cd-space-2) 0;
+  border: none;
+  border-bottom: 1px solid var(--cd-color-border-subtle);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  font-weight: var(--cd-font-weight-bold);
+}
+
+html[data-nomi-message-style='document']:not([data-nomi-safe-mode='true'])
+  [data-nomi-part='message-assistant'] {
+  line-height: 1.75;
+}
+
+/* 终端风格：等宽字体、命令行提示符前缀与低圆角 */
+html[data-nomi-message-style='terminal']:not([data-nomi-safe-mode='true'])
+  [data-nomi-part='message-user'],
+html[data-nomi-message-style='terminal']:not([data-nomi-safe-mode='true'])
+  [data-nomi-part='message-assistant'] {
+  font-family: var(--wb-font-mono, var(--cd-font-mono));
+}
+
+html[data-nomi-message-style='terminal']:not([data-nomi-safe-mode='true'])
+  [data-nomi-part='message-user'] {
+  align-items: flex-start;
+}
+
+html[data-nomi-message-style='terminal']:not([data-nomi-safe-mode='true'])
+  [data-nomi-part='user-bubble'] {
+  max-width: 100%;
+  width: 100%;
+  border-radius: var(--cd-radius-xs);
+  background: var(--cd-panel-surface-sunken);
+  border: 1px solid var(--cd-color-border-subtle);
+  box-shadow: none;
+}
+
+html[data-nomi-message-style='terminal']:not([data-nomi-safe-mode='true'])
+  [data-nomi-part='user-bubble']::before {
+  content: '> ';
+  color: var(--cd-color-accent-strong);
+  font-weight: var(--cd-font-weight-bold);
 }

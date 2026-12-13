@@ -15,6 +15,7 @@ import {
 } from '../../../services/plugins';
 import type { WorkbenchState } from '../../../services/workbench';
 import { confirmDialog } from '../../ConfirmDialog';
+import type { SettingsSection, SettingsTab } from '../sections';
 
 import { InstalledPluginCard } from './InstalledPluginCard';
 import { PluginExportGroup } from './PluginExportGroup';
@@ -23,6 +24,7 @@ import styles from './WorkbenchStudioSection.module.css';
 
 interface Props {
   wb: WorkbenchState;
+  go?: (section: SettingsSection, tab?: SettingsTab) => void;
 }
 
 function formatPluginError(err: unknown): string {
@@ -57,7 +59,7 @@ function needsPermissionGrant(p: InstalledPlugin): boolean {
   return (p.manifest.permissions ?? []).some((perm) => !granted.has(perm));
 }
 
-export const PluginsTab: React.FC<Props> = ({ wb }) => {
+export const PluginsTab: React.FC<Props> = ({ wb, go }) => {
   const plugins = useSyncExternalStore(subscribePlugins, getInstalledPlugins);
   const locale = useLocale();
   const [dragOver, setDragOver] = useState(false);
@@ -185,6 +187,7 @@ export const PluginsTab: React.FC<Props> = ({ wb }) => {
         installedIds={installedIds}
         onError={setErrorMsg}
         formatError={formatPluginError}
+        go={go}
       />
     </div>
   );

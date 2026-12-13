@@ -1,5 +1,5 @@
 import { Badge, Button, Icon, IconButton, Input, Select, SettingRow, Switch, t } from '@nomi-ai/ui';
-import { IconCheck, IconTrash } from '@tabler/icons-react';
+import { IconCheck, IconRotate2, IconTrash } from '@tabler/icons-react';
 import React from 'react';
 
 import {
@@ -15,16 +15,22 @@ import styles from './WorkbenchStudioSection.module.css';
 interface HookRuleCardProps {
   raw: HookRule;
   rule: HookRule;
+  isDirty: boolean;
   onPatch: (id: string, base: HookRule, patch: Partial<HookRule>) => void;
   onSave: (rule: HookRule) => void;
+  onDiscard: (id: string) => void;
+  onToggleEnabled: (raw: HookRule, enabled: boolean) => void;
   onDelete: (raw: HookRule) => void;
 }
 
 export const HookRuleCard: React.FC<HookRuleCardProps> = ({
   raw,
   rule,
+  isDirty,
   onPatch,
   onSave,
+  onDiscard,
+  onToggleEnabled,
   onDelete,
 }) => {
   const isPlugin = raw.source.startsWith('plugin:');
@@ -36,21 +42,43 @@ export const HookRuleCard: React.FC<HookRuleCardProps> = ({
           <Badge tone="neutral">{rule.event}</Badge>
           <Badge tone="neutral">{rule.runtime}</Badge>
           {isPlugin && <Badge tone="accent">{raw.source}</Badge>}
+          {isDirty && (
+            <Badge tone="warning" data-testid={`hook-dirty-${rule.id}`}>
+              {t('ui.session-workspace.unsaved')}
+            </Badge>
+          )}
         </div>
         <div className={styles.rowGroup}>
           <Switch
             checked={rule.enabled}
-            onChange={(enabled) => onSave({ ...rule, enabled })}
+            onChange={(enabled) => onToggleEnabled(raw, enabled)}
             aria-label={rule.name}
           />
           {!isPlugin && (
             <>
-              <Button size="sm" variant="secondary" onClick={() => onSave(rule)}>
+              {isDirty && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => onDiscard(rule.id)}
+                  data-testid={`hook-discard-${rule.id}`}
+                >
+                  <Icon icon={IconRotate2} size={14} />
+                  {t('ui.workbench.discard-changes')}
+                </Button>
+              )}
+              <Button
+                size="sm"
+                variant={isDirty ? 'primary' : 'secondary'}
+                disabled={!isDirty}
+                onClick={() => onSave(rule)}
+                data-testid={`hook-save-${rule.id}`}
+              >
                 <Icon icon={IconCheck} size={14} />
                 {t('ui.foundation.save')}
               </Button>
               <IconButton
-                icon={<IconTrash size={14} />}
+                icon={<Icon icon={IconTrash} size={14} />}
                 label={t('ui.chat-settings.hook-delete-confirm', rule.name)}
                 size="sm"
                 onClick={() => onDelete(raw)}
@@ -64,14 +92,17 @@ export const HookRuleCard: React.FC<HookRuleCardProps> = ({
         <div className={styles.field}>
           <span className={styles.fieldLabel}>{t('ui.chat-settings.hook-name')}</span>
           <Input
+            size="sm"
             value={rule.name}
             disabled={isPlugin}
+            data-testid={`hook-name-${rule.id}`}
             onChange={(e) => onPatch(rule.id, raw, { name: e.target.value })}
           />
         </div>
         <div className={styles.field}>
           <span className={styles.fieldLabel}>{t('ui.chat-settings.hook-priority')}</span>
           <Input
+            size="sm"
             type="number"
             value={String(rule.priority)}
             disabled={isPlugin}
@@ -129,6 +160,7 @@ export const HookRuleCard: React.FC<HookRuleCardProps> = ({
           <div className={styles.field}>
             <span className={styles.fieldLabel}>{t('ui.chat-settings.hook-pattern')}</span>
             <Input
+              size="sm"
               value={rule.pattern ?? ''}
               disabled={isPlugin}
               onChange={(e) => onPatch(rule.id, raw, { pattern: e.target.value })}
@@ -137,8 +169,10 @@ export const HookRuleCard: React.FC<HookRuleCardProps> = ({
           <div className={styles.field}>
             <span className={styles.fieldLabel}>{t('ui.chat-settings.hook-value')}</span>
             <Input
+              size="sm"
               value={rule.value ?? ''}
               disabled={isPlugin}
+              data-testid={`hook-value-${rule.id}`}
               onChange={(e) => onPatch(rule.id, raw, { value: e.target.value })}
             />
           </div>
@@ -149,6 +183,7 @@ export const HookRuleCard: React.FC<HookRuleCardProps> = ({
         <div className={styles.field}>
           <span className={styles.fieldLabel}>{t('ui.chat-settings.hook-command')}</span>
           <Input
+            size="sm"
             value={rule.command ?? ''}
             disabled={isPlugin}
             onChange={(e) => onPatch(rule.id, raw, { command: e.target.value })}
@@ -161,6 +196,7 @@ export const HookRuleCard: React.FC<HookRuleCardProps> = ({
           <div className={styles.field}>
             <span className={styles.fieldLabel}>{t('ui.chat-settings.hook-endpoint')}</span>
             <Input
+              size="sm"
               value={rule.endpoint ?? ''}
               disabled={isPlugin}
               onChange={(e) => onPatch(rule.id, raw, { endpoint: e.target.value })}
@@ -181,6 +217,7 @@ export const HookRuleCard: React.FC<HookRuleCardProps> = ({
         <div className={styles.field}>
           <span className={styles.fieldLabel}>{t('ui.chat-settings.hook-wasm-entry')}</span>
           <Input
+            size="sm"
             value={rule.wasmEntry ?? ''}
             disabled={isPlugin}
             onChange={(e) => onPatch(rule.id, raw, { wasmEntry: e.target.value })}

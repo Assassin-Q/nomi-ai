@@ -45,13 +45,14 @@ import {
 } from '../../services/extClient';
 import { FEATURE_ICONS } from '../AppIcons';
 import { confirmDialog } from '../ConfirmDialog';
+import { HooksTab } from '../SettingsView/WorkbenchStudio/HooksTab';
 
 import styles from './index.module.css';
 import { McpHeaderRows } from './McpHeaderRows';
 import { McpToolsModal } from './McpToolsModal';
 import { MigrateDialog } from './MigrateDialog';
 
-export type ExtensionTab = 'mcp' | 'skills';
+export type ExtensionTab = 'mcp' | 'skills' | 'hooks';
 type Tab = ExtensionTab;
 // 渲染时再翻译（模块加载时调用 t() 会固定在当时的语言）
 const trustOptions = () =>
@@ -125,6 +126,11 @@ export const ExtensionsPanel: React.FC<{
   initialTab?: ExtensionTab;
 }> = ({ isVisible, onClose, initialTab }) => {
   const [tab, setTab] = useState<Tab>(initialTab ?? 'mcp');
+  const [seenInitTab, setSeenInitTab] = useState<ExtensionTab | undefined>(initialTab);
+  if (initialTab !== seenInitTab) {
+    setSeenInitTab(initialTab);
+    if (initialTab) setTab(initialTab);
+  }
   const [list, setList] = useState<McpList | null>(null);
   const [skills, setSkills] = useState<SkillInfo[] | null>(null);
   const [err, setErr] = useState('');
@@ -308,14 +314,20 @@ export const ExtensionsPanel: React.FC<{
               value: 'skills',
               label: tr('ui.foundation.skills', skills?.length ? ` · ${skills.length}` : ''),
             },
+            {
+              value: 'hooks',
+              label: tr('ui.chat-settings.workbench-tab-hooks'),
+            },
           ]}
           value={tab}
           onChange={setTab}
           aria-label={tr('ui.foundation.extensions')}
         />
         <div className={`${styles.stack} ${styles.scroll}`}>
-          {err && <ErrorState detail={err} onRetry={() => void load()} data-testid="panel-error" />}
-          {!list && !err && <LoadingState rows={3} />}
+          {err && tab !== 'hooks' && (
+            <ErrorState detail={err} onRetry={() => void load()} data-testid="panel-error" />
+          )}
+          {!list && !err && tab !== 'hooks' && <LoadingState rows={3} />}
 
           {list && tab === 'mcp' && (
             <div className={styles.stack}>
@@ -750,6 +762,7 @@ export const ExtensionsPanel: React.FC<{
               )}
             </div>
           )}
+          {tab === 'hooks' && <HooksTab />}
         </div>
       </div>
 

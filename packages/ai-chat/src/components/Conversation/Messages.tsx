@@ -404,55 +404,64 @@ export const UserMessage = memo(function UserMessage({
     onEdit?.(message.id, joinFileAttachments(text, files));
   };
   return (
-    <div className={styles.user} data-testid="msg-user" data-message-id={message.id}>
+    <div
+      className={styles.user}
+      data-testid="msg-user"
+      data-nomi-part="message-user"
+      data-message-id={message.id}
+    >
       {timeLabel && (
         <time className={styles.time} dateTime={new Date(message.at).toISOString()} title={full}>
           {timeLabel}
         </time>
       )}
       {editing ? (
-        <div className={styles.editBox}>
-          <textarea
-            className={styles.editArea}
-            value={draft}
-            autoFocus
-            rows={Math.min(8, Math.max(2, draft.split('\n').length))}
-            aria-label={t('ui.usage-tools.edit-message')}
-            data-testid="msg-edit-input"
-            onChange={(e) => setDraft(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Escape') setEditing(false);
-              else if (
-                e.key === 'Enter' &&
-                (e.ctrlKey || e.metaKey) &&
-                !isImeComposing(e.nativeEvent)
-              ) {
-                e.preventDefault();
-                submit();
-              }
-            }}
-          />
-          <div className={styles.editActions}>
-            <button type="button" className={styles.errorBtn} onClick={() => setEditing(false)}>
-              {t('ui.foundation.cancel')}
-            </button>
-            <button
-              type="button"
-              className={`${styles.errorBtn} ${styles.primaryBtn}`}
-              onClick={submit}
-              disabled={!draft.trim()}
-              data-testid="msg-edit-send"
-            >
-              {t('ui.usage-tools.resend')}
-            </button>
+        <>
+          {slots?.before?.(message)}
+          {files.length > 0 && <FileChipRow files={files} />}
+          <div className={styles.editBox}>
+            <textarea
+              className={styles.editArea}
+              value={draft}
+              autoFocus
+              rows={Math.min(8, Math.max(2, draft.split('\n').length))}
+              aria-label={t('ui.usage-tools.edit-message')}
+              data-testid="msg-edit-input"
+              onChange={(e) => setDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') setEditing(false);
+                else if (
+                  e.key === 'Enter' &&
+                  (e.ctrlKey || e.metaKey) &&
+                  !isImeComposing(e.nativeEvent)
+                ) {
+                  e.preventDefault();
+                  submit();
+                }
+              }}
+            />
+            <div className={styles.editActions}>
+              <button type="button" className={styles.errorBtn} onClick={() => setEditing(false)}>
+                {t('ui.foundation.cancel')}
+              </button>
+              <button
+                type="button"
+                className={`${styles.errorBtn} ${styles.primaryBtn}`}
+                onClick={submit}
+                disabled={!draft.trim()}
+                data-testid="msg-edit-send"
+              >
+                {t('ui.usage-tools.resend')}
+              </button>
+            </div>
           </div>
-        </div>
+        </>
       ) : (
         <>
           {slots?.before?.(message)}
           {files.length > 0 && <FileChipRow files={files} />}
           {bodyText && (
-            <div className={styles.userBubble} title={full}>
+            <div className={styles.userBubble} data-nomi-part="user-bubble" title={full}>
               <UserMessageLinks text={bodyText} />
             </div>
           )}
@@ -561,7 +570,12 @@ export const AssistantMessage = memo(function AssistantMessage({
   if (message.interrupted && !message.text && !message.trace?.length && !message.error) {
     return (
       <MessageResourceBoundary id={message.id} origin={message.origin}>
-        <div className={styles.assistant} data-testid="msg-assistant" data-message-id={message.id}>
+        <div
+          className={styles.assistant}
+          data-testid="msg-assistant"
+          data-nomi-part="message-assistant"
+          data-message-id={message.id}
+        >
           <div className={styles.interrupted} data-testid="interrupted-note">
             {t('ui.chat-settings.reply-interrupted-by-restart')}
           </div>
@@ -571,7 +585,12 @@ export const AssistantMessage = memo(function AssistantMessage({
   }
   return (
     <MessageResourceBoundary id={message.id} origin={message.origin}>
-      <div className={styles.assistant} data-testid="msg-assistant" data-message-id={message.id}>
+      <div
+        className={styles.assistant}
+        data-testid="msg-assistant"
+        data-nomi-part="message-assistant"
+        data-message-id={message.id}
+      >
         {message.origin === 'background' && (
           <div className={styles.stopped} data-testid="background-followup-note">
             <Icon icon={Layers} size={13} />

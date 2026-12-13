@@ -2,10 +2,11 @@
  *  当工作台动态背景开启且未进入安全模式时，优先渲染多图层合成器（图片/视频/Shader/HTML/渐变 + 作用域覆盖）；
  *  否则沿用图片主题或自定义主题的静态背景。 */
 import { currentTheme, visibleCustomTheme } from '@nomi-ai/ui';
-import React, { useEffect, useMemo, useSyncExternalStore } from 'react';
+import React, { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 
 import { useOptionalFocusedSession } from '../../app/SessionPanesHost';
+import { api, hasTransport } from '../../services/api';
 import {
   chatBgStyle,
   getChatBackground,
@@ -35,6 +36,28 @@ export const ChatBackgroundLayer: React.FC = () => {
   const custom = useSyncExternalStore(subscribeVisible, visibleCustomTheme);
   const wb = useSyncExternalStore(subscribeWorkbench, getWorkbenchState);
   const focused = useOptionalFocusedSession();
+  const [activeCharacterId, setActiveCharacterId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!hasTransport()) return;
+    let cancelled = false;
+    const loadPack = () => {
+      void api.character
+        .getActivePack()
+        .then((snap) => {
+          if (!cancelled) setActiveCharacterId(snap.id ?? null);
+        })
+        .catch(() => {});
+    };
+    loadPack();
+    const offPersona = api.on('persona.changed', loadPack);
+    const offPlugins = api.on('plugins.changed', loadPack);
+    return () => {
+      cancelled = true;
+      offPersona();
+      offPlugins();
+    };
+  }, []);
 
   const activeProjectId = focused?.focusedTab?.projectId;
   const activeAgent = focused?.activeCliTab?.backend;
@@ -53,8 +76,14 @@ export const ChatBackgroundLayer: React.FC = () => {
       );
       if (hit) return hit.layers;
     }
+    if (activeCharacterId) {
+      const hit = wb.background.scoped.find(
+        (sc) => sc.scope === 'character' && sc.targetId === activeCharacterId,
+      );
+      if (hit) return hit.layers;
+    }
     return wb.background.layers;
-  }, [wb.safeMode, wb.background, activeProjectId, activeAgent]);
+  }, [wb.safeMode, wb.background, activeProjectId, activeAgent, activeCharacterId]);
 
   const dynamicActive = Boolean(dynamicLayers && dynamicLayers.some((l) => l.enabled));
 

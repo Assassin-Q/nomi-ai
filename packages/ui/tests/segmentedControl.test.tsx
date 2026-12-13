@@ -175,4 +175,20 @@ describe('SegmentedControl 方向键切换选中项与焦点（#428）', () => {
     expect(document.activeElement).toBe(outside);
     outside.remove();
   });
+
+  it('supports size="sm" and block variants matching sm control classes', () => {
+    render(
+      <SegmentedControl
+        aria-label="密度"
+        options={THEME_OPTIONS}
+        value="auto"
+        size="sm"
+        block
+        onChange={vi.fn()}
+      />,
+    );
+    const el = group();
+    expect(el.className).toContain('cd-tabs--sm');
+    expect(el.className).toContain('cd-tabs--block');
+  });
 });
