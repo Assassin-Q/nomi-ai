@@ -217,9 +217,10 @@ func (r *Runtime) spawn() *worker {
 			c.OnClose(func(*int, string) { w.closeOnce.Do(func() { close(w.closed) }) })
 			bounded := newBoundedChild(w, c)
 			drv := drivers.NewAppServerDriver(drivers.AppServerDriverOptions{
-				Child: bounded,
-				Kill:  func(clisdk.ChildLike) { killGroup(c.Pid) },
-				NewID: func() string { return uuid.NewString() },
+				Child:           bounded,
+				Kill:            func(clisdk.ChildLike) { killGroup(c.Pid) },
+				NewID:           func() string { return uuid.NewString() },
+				FailureFeedback: computerUseFeedback(env, w.permissionMode),
 				MapItem: func(phase string, item drivers.Json) []drivers.Json {
 					w.inspectItem(phase, item)
 					if item == nil {
@@ -372,8 +373,16 @@ func (w *worker) onPermissionLocked(se clisdk.SessionEvent) string {
 		ID:      id,
 		Tool:    toolName,
 		Summary: summary,
-		Danger:  "destructive",
-		Risk:    "high",
+	}
+	if method == "mcpServer/elicitation/request" {
+		// An elicitation is a request for consent, not a risk assessment.
+		e.ApprovalInfo.Tool = "MCP"
+		if server := util.Str(req.Get("serverName")); server != "" {
+			e.ApprovalInfo.Tool += ": " + server
+		}
+	} else {
+		e.ApprovalInfo.Danger = "destructive"
+		e.ApprovalInfo.Risk = "high"
 	}
 	return w.queueLocked(e)
 }

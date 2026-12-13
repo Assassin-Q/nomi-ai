@@ -15,6 +15,43 @@ func replyInit(child *fakeChild, msg *util.Obj) {
 	}
 }
 
+func TestMcpApprovalHasOneResponse(t *testing.T) {
+	d := NewAppServerDriver(AppServerDriverOptions{Child: newFakeChild()})
+	var id string
+	d.On(func(e SessionEvent) {
+		if e.Get("kind") == "permission" {
+			id = util.Str(e.Get("id"))
+			req := util.AsObj(e.Get("request"))
+			if req.Get("serverName") != "cua_repl" || req.Get("summary") != "Allow?" || req.Has("_meta") {
+				t.Fatalf("bad MCP details: %s", util.Stringify(req))
+			}
+		}
+	})
+	request := func() *util.Future[any] {
+		return d.onRequest("mcpServer/elicitation/request", O("serverName", "cua_repl", "mode", "form",
+			"message", "Allow?", "_meta", O("codex_approval_kind", "mcp_tool_call")))
+	}
+	allow := O("decision", "allow")
+	first := request()
+	if !d.RespondPermission(id, allow) || d.HasPermission(id) || d.RespondPermission(id, allow) {
+		t.Fatal("approval not consumed exactly once")
+	}
+	if v, err := first.Wait(); err != nil || getp(v, "action") != "accept" {
+		t.Fatal(v, err)
+	}
+	second := request()
+	if !d.HasPermission(id) {
+		t.Fatal("a new request must not inherit previous consent")
+	}
+	d.cancelPermissions()
+	if d.HasPermission(id) || d.RespondPermission(id, allow) {
+		t.Fatal("late approval after cancellation")
+	}
+	if v, err := second.Wait(); err != nil || getp(v, "action") != "cancel" {
+		t.Fatal(v, err)
+	}
+}
+
 func waitID(t *testing.T, child *fakeChild, id float64) *util.Obj {
 	t.Helper()
 	for i := 0; i < 200; i++ {

@@ -26,6 +26,8 @@ type AppServerDriverOptions struct {
 	ClientInfo         Json
 	MapItem            func(phase string, item Json) []Json
 	NewID              func() string
+	// FailureFeedback returns fixed guidance and a localized diagnostic, never raw tool output.
+	FailureFeedback func(item Json) (hint, notice string)
 }
 
 type appTurn struct {
@@ -36,6 +38,8 @@ type appTurn struct {
 	lastItem     *string
 	totalsBefore *CodexTokenTotals
 	lastError    *string
+	hintSent     bool
+	lastNotice   string
 	settled      bool
 	p            *util.Future[TurnResult]
 }
@@ -320,6 +324,28 @@ func (d *AppServerDriver) onNotification(method string, params Json) {
 		if params.Get("item") == nil {
 			item = O()
 		}
+		var diagnostic string
+		if method == "item/completed" && item != nil && item.Get("status") == "failed" &&
+			d.o.FailureFeedback != nil && d.threadEqLocked(params) &&
+			turn.serverID != nil && *turn.serverID != "" && params.Get("turnId") == *turn.serverID {
+			d.mu.Unlock()
+			hint, notice := d.o.FailureFeedback(item)
+			d.mu.Lock()
+			if d.turn != turn || turn.settled {
+				d.mu.Unlock()
+				return
+			}
+			diagnostic = notice
+			if notice != "" && notice != turn.lastNotice {
+				turn.lastNotice = notice
+				emitEvs = append(emitEvs, d.buildEmitLocked(O("type", "notice", "tag", "warning", "text", notice)))
+			}
+			if hint != "" && !turn.hintSent {
+				turn.hintSent = true
+				// Do not block the RPC reader, or re-select the active turn asynchronously.
+				d.steerTurn(turn, hint)
+			}
+		}
 		// 上下文压缩（v2 ThreadItem contextCompaction）：开始 → 压缩中；完成 → 清状态，旧占用作废，
 		// 等下一次 thread/tokenUsage/updated 带上压缩后的占用
 		if item != nil && item.Get("type") == "contextCompaction" {
@@ -348,7 +374,14 @@ func (d *AppServerDriver) onNotification(method string, params Json) {
 			mapped := d.o.MapItem(phase, item)
 			if len(mapped) > 0 {
 				d.mu.Lock()
+				if d.turn != turn || turn.settled {
+					d.mu.Unlock()
+					return
+				}
 				for _, ev := range mapped {
+					if diagnostic != "" && ev.Get("type") == "tool" && ev.Get("id") == item.Get("id") {
+						ev.Set("output", diagnostic)
+					}
 					emitEvs = append(emitEvs, d.buildEmitLocked(ev))
 				}
 				d.mu.Unlock()
@@ -602,16 +635,20 @@ func (d *AppServerDriver) beginPermission(method string, params Json, elicitatio
 	}
 	d.mu.Unlock()
 
-	e := O("kind", "permission", "id", id, "request", O("summary", CodexApprovalSummary(method, params), "method", method))
+	req := O("summary", CodexApprovalSummary(method, params), "method", method)
+	if elicitation {
+		// Keep the registration name separate from the server-provided prompt.
+		if server, ok := params.Get("serverName").(string); ok {
+			req.Set("serverName", clip(strings.Join(strings.Fields(server), " "), 100))
+		}
+	}
+	e := O("kind", "permission", "id", id, "request", req)
 	if turnID != "" {
 		e.Set("turnId", turnID)
 	}
 	d.hub.Emit(e)
 	return util.AsyncFuture(func() (any, error) {
 		answer, _ := ap.Wait()
-		d.mu.Lock()
-		d.deletePermLocked(id)
-		d.mu.Unlock()
 		decision := permissionDecision(answer)
 		if method == "item/permissions/requestApproval" {
 			if decision == "accept" {
@@ -670,10 +707,12 @@ func (d *AppServerDriver) deletePermLocked(id string) {
 func (d *AppServerDriver) RespondPermission(id string, answer Json) bool {
 	d.mu.Lock()
 	p := d.perms[id]
-	d.mu.Unlock()
 	if p == nil {
+		d.mu.Unlock()
 		return false
 	}
+	d.deletePermLocked(id)
+	d.mu.Unlock()
 	p.Resolve(answer)
 	return true
 }
@@ -720,6 +759,7 @@ func (d *AppServerDriver) RespondQuestion(id string, body Json, cancel bool) boo
 func (d *AppServerDriver) takeCancelledLocked() (permFutures []*util.Future[Json], qFutures []*util.Future[Json]) {
 	for _, id := range append([]string{}, d.permOrder...) {
 		if p := d.perms[id]; p != nil {
+			d.deletePermLocked(id)
 			permFutures = append(permFutures, p)
 		}
 	}
@@ -942,6 +982,10 @@ func (d *AppServerDriver) Steer(text string) *util.Future[bool] {
 		return util.ResolvedFuture(false)
 	}
 	d.mu.Unlock()
+	return d.steerTurn(turn, text)
+}
+
+func (d *AppServerDriver) steerTurn(turn *appTurn, text string) *util.Future[bool] {
 	return util.AsyncFuture(func() (bool, error) {
 		turn.started.Wait()
 		d.mu.Lock()
