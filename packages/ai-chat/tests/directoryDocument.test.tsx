@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { t } from '@nomi-ai/ui';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -73,7 +74,7 @@ describe('DirectoryDocument', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: 'xy' }));
     fireEvent.click(
-      await screen.findByRole('button', { name: 'ui.session-workspace.preview-directory-up' }),
+      await screen.findByRole('button', { name: t('ui.session-workspace.preview-directory-up') }),
     );
     await waitFor(() => expect(list).toHaveBeenLastCalledWith('/__nomi/preview/directory', 'D:/'));
   });
