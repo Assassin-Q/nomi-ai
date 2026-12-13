@@ -11,6 +11,19 @@
   display: grid;
   gap: var(--cd-space-2);
 }
+.headRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--cd-space-2);
+}
+.headActions {
+  display: flex;
+  align-items: center;
+  gap: var(--cd-space-2);
+  flex: none;
+}
 .tabs {
   position: relative;
   isolation: isolate;
@@ -74,6 +87,13 @@
   box-shadow: var(--cd-prism-keycap-shadow);
   color: var(--cd-color-text);
   font-weight: var(--cd-font-weight-bold);
+}
+.dirtyDot {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--cd-radius-full);
+  background: var(--cd-color-warning);
+  flex: none;
 }
 .tabs[data-sliding='true'] .tabOn {
   background: transparent;

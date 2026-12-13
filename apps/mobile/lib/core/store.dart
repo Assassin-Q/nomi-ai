@@ -113,6 +113,10 @@ abstract class Cache {
   Future<void> saveSessions(List<SessionSummary> list);
   Future<List<HistoryMessage>> loadTranscript(String sessionId);
   Future<void> saveTranscript(String sessionId, List<HistoryMessage> messages);
+  Future<List<BotSummary>> loadBots();
+  Future<void> saveBots(List<BotSummary> list);
+  Future<BotTimeline?> loadBotTimeline(String botId);
+  Future<void> saveBotTimeline(String botId, BotTimeline timeline);
   Future<void> clear();
 }
 
@@ -128,6 +132,25 @@ class MemoryCache implements Cache {
   @override
   Future<void> saveTranscript(String id, List<HistoryMessage> m) async =>
       data['t:$id'] = jsonEncode(m.map((e) => e.toJson()).toList());
+  @override
+  Future<List<BotSummary>> loadBots() async => _list(data['bots'], BotSummary.fromJson);
+  @override
+  Future<void> saveBots(List<BotSummary> list) async =>
+      data['bots'] = jsonEncode(list.map((b) => b.toJson()).toList());
+  @override
+  Future<BotTimeline?> loadBotTimeline(String botId) async {
+    final raw = data['bt:$botId'];
+    if (raw == null) return null;
+    try {
+      return BotTimeline.fromJson(jsonDecode(raw));
+    } on FormatException {
+      return null;
+    }
+  }
+
+  @override
+  Future<void> saveBotTimeline(String botId, BotTimeline timeline) async =>
+      data['bt:$botId'] = jsonEncode(timeline.toJson());
   @override
   Future<void> clear() async => data.clear();
 }

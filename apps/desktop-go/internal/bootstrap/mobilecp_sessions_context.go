@@ -9,6 +9,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/cliplugins/builtin"
+	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/clisdk"
 	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/core/app/mobilecp"
 	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/core/chat/convstore"
 	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/jsutil"
@@ -61,6 +63,7 @@ type parsedContextMsg struct {
 	responseModel string
 	traceCounts   ctxCounts
 	hasUsage      bool
+	contextReset  bool
 	ctxTokens     int64
 	ctxWindow     int64
 	usageModel    string
@@ -111,6 +114,7 @@ func (m *mobilecpSessionSource) convSessionContext(ctx context.Context, cid stri
 	backend := meta.Backend
 	model, _, _ := m.summarizeConvModel(meta, nil)
 	var liveCtxTokens, liveCtxWindow int64
+	var liveReset bool
 	if st, rerr := m.runtimeState(cid); rerr == nil {
 		if st.Backend != "" {
 			backend = st.Backend
@@ -119,7 +123,8 @@ func (m *mobilecpSessionSource) convSessionContext(ctx context.Context, cid stri
 		if sm != "" {
 			model = sm
 		}
-		if st.ContextTokens != nil && *st.ContextTokens > 0 {
+		if st.ContextTokens != nil {
+			liveReset = *st.ContextTokens == 0
 			liveCtxTokens = *st.ContextTokens
 		}
 		if st.ContextWindow != nil && *st.ContextWindow > 0 {
@@ -153,6 +158,7 @@ func (m *mobilecpSessionSource) convSessionContext(ctx context.Context, cid stri
 		backend:       backend,
 		model:         model,
 		liveCtxTokens: liveCtxTokens,
+		liveReset:     liveReset,
 		liveCtxWindow: liveCtxWindow,
 		nomiWindow:    nomiWin,
 		nomiSource:    nomiSource,
@@ -234,6 +240,7 @@ type buildContextParams struct {
 	backend         string
 	model           string
 	liveCtxTokens   int64
+	liveReset       bool
 	liveCtxWindow   int64
 	liveCompacted   bool
 	recordBreakdown map[string]int64
@@ -256,7 +263,7 @@ func buildSessionContextResult(msgs []parsedContextMsg, p buildContextParams) mo
 	var reportedWin int64
 	for i := len(active) - 1; i >= 0; i-- {
 		if active[i].role == "assistant" && active[i].ctxWindow > 0 {
-			if active[i].backend == "" || p.backend == "" || strings.EqualFold(active[i].backend, p.backend) {
+			if sameContextBackend(active[i].backend, p.backend) {
 				reportedWin = active[i].ctxWindow
 				break
 			}
@@ -311,9 +318,15 @@ func buildSessionContextResult(msgs []parsedContextMsg, p buildContextParams) mo
 	if p.liveCtxTokens > 0 {
 		lastActualTokens = p.liveCtxTokens
 		lastBreakdown = p.recordBreakdown
-	} else {
+	} else if !p.liveReset {
 		for i := len(active) - 1; i >= 0; i-- {
-			if active[i].role == "assistant" && active[i].hasUsage && active[i].ctxTokens > 0 {
+			if active[i].role != "assistant" {
+				continue
+			}
+			if active[i].contextReset || !sameContextBackend(active[i].backend, p.backend) {
+				break
+			}
+			if active[i].hasUsage && active[i].ctxTokens > 0 {
 				lastActualIdx = i
 				lastActualTokens = active[i].ctxTokens
 				lastBreakdown = active[i].breakdown
@@ -359,33 +372,7 @@ func buildSessionContextResult(msgs []parsedContextMsg, p buildContextParams) mo
 
 	cacheHitPct := estimateCacheHitRate(active, p.backend)
 
-	cats := make([]mobilecp.ContextCategory, 0, 6)
-	if len(lastBreakdown) > 0 && basis == "actual" {
-		order := []string{"systemPrompt", "toolDefs", "memory", "system", "user", "assistant", "tools", "thinking"}
-		for _, k := range order {
-			if v := lastBreakdown[k]; v > 0 {
-				cats = append(cats, mobilecp.ContextCategory{Key: k, Tokens: v})
-			}
-		}
-	}
-	if len(cats) == 0 {
-		estSum := totalEst.sum()
-		if basis == "actual" && used > estSum {
-			cats = append(cats, mobilecp.ContextCategory{Key: "system", Tokens: used - estSum})
-		}
-		if totalEst.user > 0 {
-			cats = append(cats, mobilecp.ContextCategory{Key: "user", Tokens: totalEst.user})
-		}
-		if totalEst.assistant > 0 {
-			cats = append(cats, mobilecp.ContextCategory{Key: "assistant", Tokens: totalEst.assistant})
-		}
-		if totalEst.tools > 0 {
-			cats = append(cats, mobilecp.ContextCategory{Key: "tools", Tokens: totalEst.tools})
-		}
-		if totalEst.thinking > 0 {
-			cats = append(cats, mobilecp.ContextCategory{Key: "thinking", Tokens: totalEst.thinking})
-		}
-	}
+	cats := contextCategories(active, used, totalEst, afterActualEst, lastBreakdown)
 
 	return mobilecp.SessionContext{
 		Available:     true,
@@ -405,9 +392,59 @@ func buildSessionContextResult(msgs []parsedContextMsg, p buildContextParams) mo
 	}
 }
 
+// 保留上报分项，后续新增消息按类型追加。未知差额不能推断成系统指令或记忆。
+func contextCategories(active []parsedContextMsg, used int64, total, added ctxCounts, bd map[string]int64) []mobilecp.ContextCategory {
+	cats := make([]mobilecp.ContextCategory, 0, 8)
+	appendCategory := func(key string, n int64) {
+		if n > 0 {
+			cats = append(cats, mobilecp.ContextCategory{Key: key, Tokens: n})
+		}
+	}
+	counts := total
+	var known int64
+	for _, key := range contextBreakdownKeys {
+		known += bd[key]
+	}
+	if known > 0 && known <= used-added.sum() {
+		appendCategory("systemPrompt", bd["systemPrompt"])
+		appendCategory("system", bd["system"])
+		appendCategory("toolDefs", bd["toolDefs"])
+		appendCategory("memory", bd["memory"])
+		counts = added
+		counts.add(ctxCounts{user: bd["user"], assistant: bd["assistant"], tools: bd["tools"], thinking: bd["thinking"]})
+		appendCategory("unclassified", bd["unclassified"]+used-known-added.sum())
+	} else if total.sum() > used {
+		// 压缩后的上下文可能小于已保存的历史。优先保留最近的消息，边界消息按比例分摊。
+		counts = ctxCounts{}
+		for i := len(active) - 1; i >= 0 && counts.sum() < used; i-- {
+			m := estimateParsedMsgCounts(active[i])
+			if left, size := used-counts.sum(), m.sum(); size > left {
+				var cumulative, allocated int64
+				for _, n := range []*int64{&m.user, &m.assistant, &m.tools, &m.thinking} {
+					cumulative += *n
+					next := int64(math.Round(float64(cumulative) * float64(left) / float64(size)))
+					*n, allocated = next-allocated, next
+				}
+			}
+			counts.add(m)
+		}
+	} else {
+		appendCategory("unclassified", used-total.sum())
+	}
+	appendCategory("user", counts.user)
+	appendCategory("assistant", counts.assistant)
+	appendCategory("tools", counts.tools)
+	appendCategory("thinking", counts.thinking)
+	return cats
+}
+
 func isNomiLikeBackend(b string) bool {
 	b = strings.ToLower(strings.TrimSpace(b))
 	return b == "" || b == "api" || b == "nomi"
+}
+
+func sameContextBackend(a, b string) bool {
+	return a == "" || b == "" || strings.EqualFold(a, b) || (isNomiLikeBackend(a) && isNomiLikeBackend(b))
 }
 
 func isCompactBoundary(m parsedContextMsg) bool {
@@ -435,15 +472,21 @@ func estimateCacheHitRate(msgs []parsedContextMsg, backend string) *int {
 		if m.role != "assistant" {
 			continue
 		}
-		if backend != "" && m.backend != "" && !strings.EqualFold(m.backend, backend) {
+		if !sameContextBackend(m.backend, backend) {
 			break
 		}
 		if !m.hasUsage {
 			continue
 		}
-		if m.cacheRead > 0 || m.cacheWrite > 0 || m.inputTokens > 0 {
+		// Nomi 和 app-server 的 inputTokens 已包含缓存。其他底座沿用分开上报的口径。
+		source := firstNonEmptyStr(backend, m.backend)
+		input := m.inputTokens
+		if !isNomiLikeBackend(source) && builtin.Transport(strings.ToLower(source)) != "app-server" {
+			input += m.cacheRead + m.cacheWrite
+		}
+		if input > 0 {
 			cacheRead += m.cacheRead
-			totalInput += m.inputTokens + m.cacheRead + m.cacheWrite
+			totalInput += input
 		}
 	}
 	if totalInput <= 0 || cacheRead <= 0 {
@@ -454,25 +497,7 @@ func estimateCacheHitRate(msgs []parsedContextMsg, backend string) *int {
 }
 
 func estimateContextTokens(text string) int64 {
-	if text == "" {
-		return 0
-	}
-	var cjk, other int64
-	for _, r := range text {
-		if isCJKRune(r) {
-			cjk++
-		} else {
-			other++
-		}
-	}
-	return cjk + (other+3)/4
-}
-
-func isCJKRune(r rune) bool {
-	return (r >= 0x2e80 && r <= 0x9fff) ||
-		(r >= 0xac00 && r <= 0xd7af) ||
-		(r >= 0xff00 && r <= 0xffef) ||
-		(r >= 0x3040 && r <= 0x30ff)
+	return int64(clisdk.EstimateTraceTokens(text))
 }
 
 func modelContextWindow(model string, reported int64) (int64, string) {
@@ -502,54 +527,13 @@ func fitContextWindow(size int64, source string, used int64) (int64, bool) {
 	return ((used + step - 1) / step) * step, true
 }
 
+// 托管会话和旧 CLI 标签走同一套解析，避免两处工具计数与用量字段漂移。
 func parseConvJSONContextMsg(raw json.RawMessage) parsedContextMsg {
-	var doc map[string]any
-	if json.Unmarshal(raw, &doc) != nil || doc == nil {
+	v, err := util.Parse(raw)
+	if err != nil {
 		return parsedContextMsg{}
 	}
-	strOf := func(m map[string]any, keys ...string) string {
-		for _, k := range keys {
-			if s, ok := m[k].(string); ok && strings.TrimSpace(s) != "" {
-				return s
-			}
-		}
-		return ""
-	}
-	var contentRaw json.RawMessage
-	if c, ok := doc["content"]; ok {
-		contentRaw, _ = json.Marshal(c)
-	}
-	text := contentText(contentRaw)
-	if text == "" {
-		text = strOf(doc, "text")
-	}
-
-	out := parsedContextMsg{
-		role:          strOf(doc, "role"),
-		origin:        strOf(doc, "origin"),
-		text:          text,
-		backend:       strOf(doc, "runtimeBackend"),
-		model:         strOf(doc, "model"),
-		responseModel: strOf(doc, "responseModel"),
-	}
-
-	if traceArr, ok := doc["trace"].([]any); ok {
-		out.traceCounts = sumTraceSliceCounts(traceArr)
-	}
-
-	if usageMap, ok := doc["usage"].(map[string]any); ok && usageMap != nil {
-		out.hasUsage = true
-		out.usageModel = strOf(usageMap, "model")
-		out.ctxTokens = numField(usageMap, "contextTokens", "context_tokens")
-		out.ctxWindow = numField(usageMap, "contextWindow", "context_window")
-		out.inputTokens = numField(usageMap, "inputTokens", "input_tokens")
-		out.cacheRead = numField(usageMap, "cacheReadTokens", "cache_read_tokens", "cache_read_input_tokens", "cachedInputTokens")
-		out.cacheWrite = numField(usageMap, "cacheWriteTokens", "cache_write_tokens", "cache_creation_input_tokens")
-		if bd, ok := usageMap["breakdown"].(map[string]any); ok {
-			out.breakdown = extractMapBreakdown(bd)
-		}
-	}
-	return out
+	return parseTabObjContextMsg(util.AsObj(v))
 }
 
 func parseTabObjContextMsg(o *util.Obj) parsedContextMsg {
@@ -561,10 +545,21 @@ func parseTabObjContextMsg(o *util.Obj) parsedContextMsg {
 		model:         util.Str(o.Get("model")),
 		responseModel: util.Str(o.Get("responseModel")),
 	}
+	if parts, ok := o.Get("content").([]any); ok {
+		var b strings.Builder
+		for _, part := range parts {
+			p := util.AsObj(part)
+			if kind := util.Str(p.Get("type")); kind == "" || kind == "text" {
+				b.WriteString(util.Str(p.Get("text")))
+			}
+		}
+		out.text = b.String()
+	}
 	if out.text == "" {
 		out.text = util.Str(o.Get("text"))
 	}
 	if tr, ok := o.Get("trace").([]any); ok {
+		started := make(map[string]bool)
 		for _, item := range tr {
 			ev, _ := item.(*util.Obj)
 			if ev == nil {
@@ -591,12 +586,27 @@ func parseTabObjContextMsg(o *util.Obj) parsedContextMsg {
 			case "agent-text", "agent-input":
 				out.traceCounts.tools += estimateContextTokens(util.Str(ev.Get("text")))
 			default:
-				if util.Str(ev.Get("status")) == "start" {
-					out.traceCounts.tools += estimateContextTokens(
-						util.Str(ev.Get("name")) + " " + firstNonEmptyStr(util.Str(ev.Get("input")), util.Str(ev.Get("detail"))),
-					)
-				} else {
-					out.traceCounts.tools += estimateContextTokens(anyToString(ev.Get("output")))
+				id := firstNonEmptyStr(util.Str(ev.Get("id")), util.Str(ev.Get("detail")))
+				start := ev.Get("status") == "start"
+				if start || !started[id] {
+					name := util.Str(ev.Get("name")) + " "
+					if n := objNumField(ev, "inputTokenEstimate"); n > 0 {
+						out.traceCounts.tools += estimateContextTokens(name) + n
+					} else {
+						input := firstNonEmptyStr(anyToString(ev.Get("input")), util.Str(ev.Get("detail")))
+						out.traceCounts.tools += estimateContextTokens(name + input)
+					}
+				}
+				if start && id != "" {
+					started[id] = true
+				}
+				if !start {
+					delete(started, id)
+					if n := objNumField(ev, "outputTokenEstimate"); n > 0 {
+						out.traceCounts.tools += n
+					} else {
+						out.traceCounts.tools += estimateContextTokens(anyToString(ev.Get("output")))
+					}
 				}
 			}
 		}
@@ -605,6 +615,7 @@ func parseTabObjContextMsg(o *util.Obj) parsedContextMsg {
 		out.hasUsage = true
 		out.usageModel = util.Str(u.Get("model"))
 		out.ctxTokens = objNumField(u, "contextTokens", "context_tokens")
+		out.contextReset = out.ctxTokens == 0 && (u.Get("contextTokens") != nil || u.Get("context_tokens") != nil)
 		out.ctxWindow = objNumField(u, "contextWindow", "context_window")
 		out.inputTokens = objNumField(u, "inputTokens", "input_tokens")
 		out.cacheRead = objNumField(u, "cacheReadTokens", "cache_read_tokens", "cache_read_input_tokens", "cachedInputTokens")
@@ -616,62 +627,6 @@ func parseTabObjContextMsg(o *util.Obj) parsedContextMsg {
 	return out
 }
 
-func sumTraceSliceCounts(arr []any) ctxCounts {
-	var out ctxCounts
-	strOf := func(m map[string]any, keys ...string) string {
-		for _, k := range keys {
-			if s, ok := m[k].(string); ok && s != "" {
-				return s
-			}
-		}
-		return ""
-	}
-	for _, item := range arr {
-		m, _ := item.(map[string]any)
-		if m == nil {
-			continue
-		}
-		switch strOf(m, "type") {
-		case "thinking":
-			out.thinking += estimateContextTokens(strOf(m, "text"))
-		case "interject":
-			out.user += estimateContextTokens(strOf(m, "text"))
-		case "plan":
-			var sb strings.Builder
-			if ents, ok := m["entries"].([]any); ok {
-				for _, e := range ents {
-					if em, ok := e.(map[string]any); ok {
-						sb.WriteString(strOf(em, "content"))
-						sb.WriteByte(' ')
-					}
-				}
-			}
-			sb.WriteString(strOf(m, "markdown"))
-			out.tools += estimateContextTokens(sb.String())
-		case "agent-text", "agent-input":
-			out.tools += estimateContextTokens(strOf(m, "text"))
-		default:
-			if strOf(m, "status") == "start" {
-				out.tools += estimateContextTokens(strOf(m, "name") + " " + firstNonEmptyStr(strOf(m, "input"), strOf(m, "detail")))
-			} else {
-				out.tools += estimateContextTokens(anyToString(m["output"]))
-			}
-		}
-	}
-	return out
-}
-
-func numField(m map[string]any, keys ...string) int64 {
-	for _, k := range keys {
-		if v, ok := m[k]; ok {
-			if n, ok := asInt64(v); ok {
-				return n
-			}
-		}
-	}
-	return 0
-}
-
 func objNumField(o *util.Obj, keys ...string) int64 {
 	for _, k := range keys {
 		if n, ok := util.Num(o.Get(k)); ok {
@@ -681,45 +636,21 @@ func objNumField(o *util.Obj, keys ...string) int64 {
 	return 0
 }
 
-func asInt64(v any) (int64, bool) {
-	switch x := v.(type) {
-	case float64:
-		return int64(math.Round(x)), true
-	case int64:
-		return x, true
-	case int:
-		return int64(x), true
-	case json.Number:
-		if n, err := x.Int64(); err == nil {
-			return n, true
-		}
-	}
-	return 0, false
-}
+var contextBreakdownKeys = []string{"systemPrompt", "toolDefs", "memory", "system", "unclassified", "user", "assistant", "tools", "thinking"}
 
-func extractMapBreakdown(m map[string]any) map[string]int64 {
-	out := make(map[string]int64, len(m))
-	for k, v := range m {
-		if n, ok := asInt64(v); ok && n > 0 {
+func extractObjBreakdown(o *util.Obj) map[string]int64 {
+	out := make(map[string]int64, len(contextBreakdownKeys))
+	for _, k := range contextBreakdownKeys {
+		if n := objNumField(o, k); n > 0 {
 			out[k] = n
 		}
 	}
-	if len(out) == 0 {
-		return nil
-	}
-	return out
-}
-
-func extractObjBreakdown(o *util.Obj) map[string]int64 {
-	keys := []string{"systemPrompt", "toolDefs", "memory", "system", "user", "assistant", "tools", "thinking"}
-	out := make(map[string]int64, len(keys))
-	for _, k := range keys {
-		if n, ok := util.Num(o.Get(k)); ok && n > 0 {
-			out[k] = int64(math.Round(n))
+	// Nomi 分开上报工具定义与记忆时，system 只表示系统提示。
+	if o.Has("toolDefs") || o.Has("memory") {
+		if out["systemPrompt"] == 0 {
+			out["systemPrompt"] = out["system"]
 		}
-	}
-	if len(out) == 0 {
-		return nil
+		delete(out, "system")
 	}
 	return out
 }

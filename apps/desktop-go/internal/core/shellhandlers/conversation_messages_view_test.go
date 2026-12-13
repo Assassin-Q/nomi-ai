@@ -7,6 +7,16 @@ import (
 	"testing"
 )
 
+func TestToolEstimateBeforeDisplayTruncation(t *testing.T) {
+	output := strings.Repeat("中abcd", 600) + "secret-tail"
+	raw := json.RawMessage(`[{"type":"tool","output":"` + output + `"}]`)
+	slim := slimTraceJSON(raw)
+	var trace []map[string]any
+	if err := json.Unmarshal(slim, &trace); err != nil || len(trace) != 1 || trace[0]["outputTokenEstimate"] != float64(1203) || strings.Contains(string(slim), "secret-tail") {
+		t.Fatalf("expected a numeric estimate without the hidden tail, err=%v", err)
+	}
+}
+
 func TestSlimMessageForDisplayDropsStepsAndTruncatesTrace(t *testing.T) {
 	raw := json.RawMessage(`{"id":"a","role":"assistant","content":"hi","steps":"[{\"huge\":true}]","trace":[{"type":"tool","input":"` + strings.Repeat("x", 3000) + `","output":"ok"}]}`)
 	out := slimMessageForDisplay(raw)
@@ -20,6 +30,9 @@ func TestSlimMessageForDisplayDropsStepsAndTruncatesTrace(t *testing.T) {
 	var trace []map[string]any
 	if err := json.Unmarshal(obj["trace"], &trace); err != nil {
 		t.Fatal(err)
+	}
+	if trace[0]["inputTokenEstimate"] != float64(750) || trace[0]["outputTokenEstimate"] != nil {
+		t.Fatalf("only truncated input should have an estimate")
 	}
 	in, _ := trace[0]["input"].(string)
 	if len([]rune(in)) > displayTraceFieldMax+1 {

@@ -46,3 +46,11 @@ func TestContextBreakdownCalibrated(t *testing.T) {
 		t.Fatal("no total, no breakdown")
 	}
 }
+
+func TestContextBreakdownWithoutInputEvidence(t *testing.T) {
+	for _, first := range []float64{0, 500} {
+		if bd := contextBreakdown(breakdown{}, breakdown{}, first, 700); bd != nil {
+			t.Fatalf("invented input categories: %+v", bd)
+		}
+	}
+}

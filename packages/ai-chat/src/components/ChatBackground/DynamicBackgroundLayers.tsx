@@ -34,7 +34,10 @@ const VideoLayer: React.FC<{ layer: WorkbenchBackgroundLayer }> = ({ layer }) =>
   );
 };
 
-const HtmlLayer: React.FC<{ layer: WorkbenchBackgroundLayer }> = ({ layer }) => {
+const HtmlLayer: React.FC<{ layer: WorkbenchBackgroundLayer; inline?: boolean }> = ({
+  layer,
+  inline = false,
+}) => {
   const ref = useRef<HTMLIFrameElement | null>(null);
   useEffect(() => {
     const frame = ref.current;
@@ -56,7 +59,7 @@ const HtmlLayer: React.FC<{ layer: WorkbenchBackgroundLayer }> = ({ layer }) => 
     <iframe
       ref={ref}
       title={layer.name || 'Workbench Background'}
-      className={`${styles.media} ${layer.interactive ? styles.interactive : ''}`}
+      className={`${styles.media} ${layer.interactive && !inline ? styles.interactive : ''}`}
       sandbox="allow-scripts"
       srcDoc={doc || undefined}
       src={!doc ? src : undefined}
@@ -66,14 +69,22 @@ const HtmlLayer: React.FC<{ layer: WorkbenchBackgroundLayer }> = ({ layer }) => 
 
 export interface DynamicBackgroundLayersProps {
   layers: WorkbenchBackgroundLayer[];
+  inline?: boolean;
 }
 
-export const DynamicBackgroundLayers: React.FC<DynamicBackgroundLayersProps> = ({ layers }) => {
+export const DynamicBackgroundLayers: React.FC<DynamicBackgroundLayersProps> = ({
+  layers,
+  inline = false,
+}) => {
   const active = layers.filter((l) => l.enabled);
   if (active.length === 0) return null;
 
   return (
-    <div className={styles.root} data-testid="workbench-bg-layers" aria-hidden="true">
+    <div
+      className={inline ? styles.rootInline : styles.root}
+      data-testid={inline ? 'workbench-bg-layers-inline' : 'workbench-bg-layers'}
+      aria-hidden="true"
+    >
       {active.map((layer) => {
         const layerStyle: React.CSSProperties = {
           opacity: layer.opacity,
@@ -98,7 +109,7 @@ export const DynamicBackgroundLayers: React.FC<DynamicBackgroundLayersProps> = (
                 speed={layer.speed}
               />
             ) : null}
-            {layer.kind === 'html' ? <HtmlLayer layer={layer} /> : null}
+            {layer.kind === 'html' ? <HtmlLayer layer={layer} inline={inline} /> : null}
           </div>
         );
       })}

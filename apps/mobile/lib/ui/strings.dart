@@ -587,6 +587,10 @@ class S {
     '当前会话暂无模型上报的真实上下文用量，以下为估算值。',
     'No reported context usage yet; showing an estimate.',
   );
+  String get contextUnclassifiedNote => _t(
+    '未分类部分可能包含系统指令、工具定义、图片和未展示的工具结果。',
+    'Unclassified context may include instructions, tool definitions, images and hidden tool results.',
+  );
   String get contextWidenedNote => _t(
     '当前上下文窗口已按实际用量自动扩档估算。',
     'Window size was widened automatically to fit usage.',
@@ -598,6 +602,7 @@ class S {
   String get contextCompactAction => _t('压缩上下文 (/compact)', 'Compact context (/compact)');
   String get contextViewQuota => _t('查看底座额度', 'View quota');
   String contextCategoryLabel(String key) => switch (key) {
+    'unclassified' => _t('未分类（估算）', 'Unclassified (estimated)'),
     'system' => _t('系统提示 / 工具 / 记忆', 'System / tools / memory'),
     'systemPrompt' => _t('系统提示', 'System prompt'),
     'toolDefs' => _t('工具定义', 'Tool definitions'),
@@ -883,4 +888,161 @@ class S {
         'expired' => _t('已过期', 'Expired'),
         _ => st,
       };
+
+  // ---- Bots & Mobile Bot Mode ----
+  String get tabBots => _t('Bots', 'Bots');
+  String get botsTitle => _t('Bots', 'Bots');
+  String get botsSearchHint => _t('搜索 Bot、触发器或描述…', 'Search bots, triggers, or description…');
+  String get botsEmptyTitle => _t('还没有 Bot', 'No bots yet');
+  String get botsEmptyBody => _t('用一句话对话即可创建一个轻量 Bot；复杂编排与外部连接器可在电脑端配置。', 'Describe a bot in chat to create a lightweight assistant. Build complex DAG workflows on your computer.');
+  String get botsCreateFirst => _t('对话创建 Bot', 'Create Bot via Chat');
+  String get botsFilterAll => _t('全部', 'All');
+  String get botsFilterRunning => _t('运行中', 'Running');
+  String get botsFilterWaiting => _t('待审批', 'Waiting');
+  String get botsFilterFailed => _t('失败', 'Failed');
+  String get botsFilterDisabled => _t('已停用', 'Disabled');
+  String get botsWaitingSection => _t('等你审批', 'Waiting on you');
+  String get botsMySection => _t('我的 Bots', 'My Bots');
+  String get botsInboxTitle => _t('HITL 审批收件箱', 'Approval Inbox');
+  String get botsInboxEmpty => _t('暂无待审批请求', 'No pending approvals');
+  String get botsInboxEmptyBody => _t('当 Bot 触发人工审批门或外部写操作时，审批卡会出现在这里。', 'Approval requests appear here when a Bot pauses for confirmation.');
+  String get botsReviewAction => _t('查看并处理', 'Review');
+  String botsWorkflowCount(int n) => _t('$n 个任务流', '$n workflows');
+  String botsPendingCount(int n) => _t('$n 条待审批', '$n pending');
+  String botsDlqCount(int n) => _t('$n 条失败任务', '$n failed');
+  String get botsTaintedNotice => _t('此操作使用了外部数据，请仔细核对目标与参数。', 'This action uses external data. Verify the target and parameters carefully.');
+  String get botsEditParams => _t('查看 / 修改参数', 'Inspect / Edit Params');
+  String get botsEditParamsTitle => _t('修改拟执行参数', 'Edit Action Parameters');
+  String get botsRawJson => _t('原始 JSON', 'Raw JSON');
+  String get botsFormView => _t('表单视图', 'Form View');
+  String get botsRestoreParams => _t('恢复原值', 'Restore');
+  String get botsMissingParams => _t('缺少原有参数字段，请修改值而不要删除字段。', 'Original fields cannot be removed; edit values only.');
+  String get botsInvalidJson => _t('请输入合法的 JSON 对象', 'Enter a valid JSON object');
+  String get botsApproveAction => _t('批准执行', 'Approve');
+  String get botsEditApproveAction => _t('按修改批准', 'Approve Edited');
+  String get botsRejectAction => _t('打回…', 'Reject…');
+  String get botsRejectSubmit => _t('带意见打回', 'Reject with Feedback');
+  String get botsRejectHint => _t('说明需要修改的地方（必填）…', 'Explain what needs to change (required)…');
+  String get botsAbortAction => _t('中止此次运行', 'Abort Run');
+  String get botsAbortConfirmTitle => _t('中止这次运行？', 'Abort this run?');
+  String get botsAbortConfirmBody => _t('运行将立即终止且无法恢复。', 'The run will stop immediately and cannot resume.');
+  String get botsOpenBotChat => _t('进入 Bot 对话', 'Open Bot Chat');
+  String get botsRouteAuto => _t('自动识别', 'Auto Route');
+  String get botsRouteChat => _t('仅聊天', 'Chat Only');
+  String get botsRouteModeTitle => _t('选择对话模式或任务流', 'Select Mode or Workflow');
+  String get botsQuickRun => _t('运行任务', 'Run');
+  String botsRunNamed(String name) => _t('运行「$name」', 'Run "$name"');
+  String get botsShowExample => _t('示例', 'Example');
+  String get botsExampleLabel => _t('示例预览 · 未运行', 'Example preview · not run');
+  String get botsExampleUse => _t('填入输入框', 'Use in input');
+  String get botsChatHint => _t('给 Bot 发消息…', 'Message this Bot…');
+  String get botsWorkflowHint => _t('输入任务内容，发送后运行工作流…', 'Enter task input to run workflow…');
+  String get botsBufferedNotice => _t('消息已加入队列，等待合并处理。', 'Message buffered for batch/reactive execution.');
+  String get botsPausedBanner => _t('Bot 当前已停用', 'Bot is paused');
+  String get botsEnableNow => _t('立即启用', 'Enable');
+  String get botsEditRetry => _t('编辑后重试', 'Edit & Retry');
+  String get botsDesktopHint => _t('如需修改工作流或连接器，请前往电脑端 Bot 编排。', 'Edit workflows or connectors in desktop Bot Studio.');
+  String get botsRunningStep => _t('正在执行流程…', 'Running workflow…');
+  String get botsWaitingApproval => _t('流程已暂停，等待你的审批', 'Waiting for your approval');
+  String get botsRunCancelled => _t('运行已取消', 'Run cancelled');
+  String get botsRunFailed => _t('运行失败', 'Run failed');
+  String get botsEmptyOutput => _t('运行已完成（无文本输出）', 'Completed with no text output');
+  String get botsRunDetails => _t('详情', 'Details');
+  String get botsTimelineTitle => _t('运行步骤详情', 'Run Step Timeline');
+  String get botsReplayFromHere => _t('从此处重放', 'Replay from here');
+  String get botsReplayConfirmTitle => _t('从此步骤重新执行？', 'Replay from this step?');
+  String get botsReplayConfirmBody => _t('将基于此检查点启动一次新的运行。', 'Starts a new run reusing prior checkpoints.');
+  String get botsStepInput => _t('步骤输入', 'Step Input');
+  String get botsStepOutput => _t('步骤输出', 'Step Output');
+  String get botsStepError => _t('步骤错误', 'Step Error');
+  String get botsStepPorts => _t('命中端口', 'Ports');
+  String get botsDetailTitle => _t('Bot 详情', 'Bot Details');
+  String get botsEnabledLabel => _t('启用 Bot', 'Enabled');
+  String get botsScheduleLabel => _t('调度策略', 'Schedule');
+  String get botsTriggersLabel => _t('触发器', 'Triggers');
+  String get botsWorkflowsLabel => _t('任务流', 'Workflows');
+  String get botsRunsHistory => _t('运行历史', 'Run History');
+  String get botsDlqTitle => _t('失败任务 (DLQ)', 'Dead Letter Queue');
+  String get botsDlqEmpty => _t('死信队列为空', 'No failed tasks in DLQ');
+  String get botsDlqReplay => _t('重放任务', 'Replay');
+  String get botsDlqDismiss => _t('归档忽略', 'Dismiss');
+  String botsDlqRetries(int n) => _t('已重试 $n 次', '$n retries');
+  String get botsLedgerTitle => _t('实体账本', 'Entity Ledger');
+  String get botsLedgerEmpty => _t('实体账本为空', 'Ledger is empty');
+  String get botsLedgerSearchHint => _t('按实体键、标题或标签筛选…', 'Filter by key, title, or tag…');
+  String get botsBlackboardsTitle => _t('共享黑板', 'Blackboards');
+  String get botsBlackboardsEmpty => _t('暂无共享黑板', 'No shared blackboards');
+  String get botsLeasesTitle => _t('活跃租约', 'Active Leases');
+  String get botsEntriesTitle => _t('黑板条目', 'Entries');
+  String get botsReleaseLease => _t('释放租约', 'Release Lease');
+  String get botsReleaseLeaseConfirm => _t('确认强制释放这条租约吗？', 'Force release this blackboard lease?');
+  String get botsCreateTitle => _t('对话创建 Bot', 'Create Bot');
+  String get botsCreateManualToggle => _t('手动填写', 'Manual');
+  String get botsCreateChatToggle => _t('返回对话', 'Back to Chat');
+  String get botsCreateHeroTitle => _t('想让这个 Bot 帮你做什么？', 'What should this Bot do for you?');
+  String get botsCreateHeroBody => _t('用一句话或语音描述目标与回复风格，我会生成可立即对话使用的轻量 Bot。', 'Describe its goal and style in chat or voice to create a ready-to-chat Bot.');
+  String get botsCreateInputHint => _t('描述你想创建的 Bot…', 'Describe the Bot you want…');
+  String get botsDraftCardTitle => _t('Bot 草案预览', 'Bot Draft Preview');
+  String get botsDraftNameLabel => _t('名称', 'Name');
+  String get botsDraftPromptLabel => _t('系统提示词与角色设定', 'System Prompt & Role');
+  String get botsDraftModelLabel => _t('模型（可选）', 'Model (optional)');
+  String get botsDraftSubmit => _t('创建并开始对话', 'Create & Start Chat');
+  String get botsDraftFooterNote => _t('轻量对话 Bot（手动触发 + 智能回复）· 复杂流程可在电脑端扩展', 'Conversational starter Bot (manual + LLM) · Extend in desktop Studio');
+  String get botsDualApprovalsTitle => _t('有两类待处理请求', 'Pending Approvals');
+  String botsSessionApprovalsCount(int n) => _t('会话待确认 ($n)', 'Session approvals ($n)');
+  String botsBotApprovalsCount(int n) => _t('Bot 待审批 ($n)', 'Bot approvals ($n)');
+  String botsTriggerSourceLabel(String kind) => switch (kind) {
+        'manual' => _t('手动触发', 'Manual'),
+        'schedule' => _t('定时触发', 'Schedule'),
+        'filewatch' => _t('文件监听', 'File Watch'),
+        'webhook' => _t('Webhook', 'Webhook'),
+        'github' => _t('GitHub 事件', 'GitHub'),
+        'email' => _t('邮件触发', 'Email'),
+        'blackboard_watch' => _t('黑板监听', 'Blackboard'),
+        'bot_event' => _t('Bot 事件', 'Bot Event'),
+        _ => kind,
+      };
+  String botsRunStatusLabel(String st) => switch (st) {
+        'queued' => _t('排队中', 'Queued'),
+        'running' => _t('运行中', 'Running'),
+        'waiting_approval' => _t('待审批', 'Waiting'),
+        'completed' => _t('已完成', 'Completed'),
+        'failed' => _t('失败', 'Failed'),
+        'cancelled' => _t('已取消', 'Cancelled'),
+        'dead_lettered' => _t('已进死信', 'Dead Lettered'),
+        _ => st,
+      };
+  String botsNodeTypeLabel(String kind) => switch (kind) {
+        'trigger' => _t('触发器', 'Trigger'),
+        'router' => _t('路由分流', 'Router'),
+        'parallel_map' => _t('并行扇出', 'Parallel Map'),
+        'evaluator_loop' => _t('评估闭环', 'Evaluator Loop'),
+        'hitl_gate' => _t('人工审批门', 'Approval Gate'),
+        'llm' => _t('大模型步骤', 'LLM Step'),
+        'agent' => _t('Agent 执行', 'Agent'),
+        'connector_action' => _t('连接器动作', 'Connector'),
+        'transform' => _t('确定性转换', 'Transform'),
+        'ledger_op' => _t('实体账本', 'Ledger'),
+        'blackboard_op' => _t('共享黑板', 'Blackboard'),
+        'emit_event' => _t('发出事件', 'Emit Event'),
+        _ => kind,
+      };
+  List<({String label, String prompt})> get botsCreateStarterChips => [
+        (
+          label: _t('通用助理', 'Assistant'),
+          prompt: _t('做一个随时待命的个人工作助理，帮我梳理思路、起草文档和拆解任务，先给结论再给下一步。', 'Create a concise personal work assistant to organize ideas, draft docs, and list actionable next steps.'),
+        ),
+        (
+          label: _t('会议纪要助手', 'Meeting Notes'),
+          prompt: _t('从我发的会议记录中提取决定事项、待办清单、负责人和截止时间，没提到的内容标为待确认。', 'Extract decisions, action items, owners, and due dates from meeting notes; mark missing details as TBD.'),
+        ),
+        (
+          label: _t('随身助教', 'Study Tutor'),
+          prompt: _t('做一个随身学习助教：先用一个直观例子讲清我发来的知识点，再出一道小练习，等我作答后给点评。', 'Explain concepts I send with one clear example, give a short quiz question, then review my answer.'),
+        ),
+        (
+          label: _t('今日计划助手', 'Daily Planner'),
+          prompt: _t('根据我的待办和可用时间排出优先级，每天先帮我定出最重要的三件事。', 'Prioritize my tasks and available time, highlighting the top 3 things to focus on today.'),
+        ),
+      ];
 }

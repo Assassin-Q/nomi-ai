@@ -14,6 +14,8 @@ export interface SectionTabDef<T extends string> {
   id: T;
   /** 中文文案（i18n key），渲染时过 t() */
   label: string;
+  /** 当前标签存在未保存草稿时显示圆点提示（不含文字，不改变标签文本） */
+  dirty?: boolean;
 }
 
 interface Props<T extends string> {
@@ -23,6 +25,8 @@ interface Props<T extends string> {
   tabs: ReadonlyArray<SectionTabDef<T>>;
   value: T;
   onChange: (tab: T) => void;
+  /** 标签栏右侧操作区（始终固定在头部，不随面板滚动消失） */
+  actions?: React.ReactNode;
   /** 不在面板里滚动：随外层一起滚，标签滚到顶部后吸顶 */
   stickyHead?: boolean;
   children: React.ReactNode;
@@ -34,6 +38,7 @@ export function SectionPage<T extends string>({
   tabs,
   value,
   onChange,
+  actions,
   stickyHead,
   children,
 }: Props<T>): React.ReactElement {
@@ -68,47 +73,57 @@ export function SectionPage<T extends string>({
       data-sticky-head={stickyHead || undefined}
     >
       <div className={styles.head}>
-        <div
-          ref={listRef}
-          role="tablist"
-          aria-label={t(tabsLabel)}
-          data-sliding={indicator.visible ? 'true' : undefined}
-          className={styles.tabs}
-          data-testid={`${testId}-tabs`}
-          onKeyDown={onKey}
-        >
-          {indicator.visible && (
-            <span
-              aria-hidden="true"
-              data-animate={indicator.animate ? 'true' : undefined}
-              className={styles.tabIndicator}
-              style={{
-                width: `${indicator.width}px`,
-                height: `${indicator.height}px`,
-                transform: `translate3d(${indicator.left}px, ${indicator.top}px, 0)`,
-              }}
-            />
-          )}
-          {tabs.map((tab) => (
-            <button
-              key={tab.id}
-              ref={(el) => {
-                if (el) refs.current.set(tab.id, el);
-                else refs.current.delete(tab.id);
-              }}
-              type="button"
-              role="tab"
-              id={`${uid}-tab-${tab.id}`}
-              aria-selected={value === tab.id}
-              aria-controls={`${uid}-panel`}
-              tabIndex={value === tab.id ? 0 : -1}
-              className={`${styles.tab} ${value === tab.id ? styles.tabOn : ''}`}
-              data-testid={`${testId}-tab-${tab.id}`}
-              onClick={() => onChange(tab.id)}
-            >
-              {t(tab.label)}
-            </button>
-          ))}
+        <div className={styles.headRow}>
+          <div
+            ref={listRef}
+            role="tablist"
+            aria-label={t(tabsLabel)}
+            data-sliding={indicator.visible ? 'true' : undefined}
+            className={styles.tabs}
+            data-testid={`${testId}-tabs`}
+            onKeyDown={onKey}
+          >
+            {indicator.visible && (
+              <span
+                aria-hidden="true"
+                data-animate={indicator.animate ? 'true' : undefined}
+                className={styles.tabIndicator}
+                style={{
+                  width: `${indicator.width}px`,
+                  height: `${indicator.height}px`,
+                  transform: `translate3d(${indicator.left}px, ${indicator.top}px, 0)`,
+                }}
+              />
+            )}
+            {tabs.map((tab) => (
+              <button
+                key={tab.id}
+                ref={(el) => {
+                  if (el) refs.current.set(tab.id, el);
+                  else refs.current.delete(tab.id);
+                }}
+                type="button"
+                role="tab"
+                id={`${uid}-tab-${tab.id}`}
+                aria-selected={value === tab.id}
+                aria-controls={`${uid}-panel`}
+                tabIndex={value === tab.id ? 0 : -1}
+                className={`${styles.tab} ${value === tab.id ? styles.tabOn : ''}`}
+                data-testid={`${testId}-tab-${tab.id}`}
+                onClick={() => onChange(tab.id)}
+              >
+                {t(tab.label)}
+                {tab.dirty ? (
+                  <span
+                    className={styles.dirtyDot}
+                    aria-hidden="true"
+                    data-testid={`${testId}-tab-dirty-${tab.id}`}
+                  />
+                ) : null}
+              </button>
+            ))}
+          </div>
+          {actions ? <div className={styles.headActions}>{actions}</div> : null}
         </div>
       </div>
       <div

@@ -26,6 +26,8 @@ type AppServerDriverOptions struct {
 	ClientInfo         Json
 	MapItem            func(phase string, item Json) []Json
 	NewID              func() string
+	// FailureFeedback returns fixed guidance and a localized diagnostic, never raw tool output.
+	FailureFeedback func(item Json) (hint, notice string)
 }
 
 type appTurn struct {
@@ -36,6 +38,8 @@ type appTurn struct {
 	lastItem     *string
 	totalsBefore *CodexTokenTotals
 	lastError    *string
+	hintSent     bool
+	lastNotice   string
 	settled      bool
 	p            *util.Future[TurnResult]
 }
@@ -320,6 +324,28 @@ func (d *AppServerDriver) onNotification(method string, params Json) {
 		if params.Get("item") == nil {
 			item = O()
 		}
+		var diagnostic string
+		if method == "item/completed" && item != nil && item.Get("status") == "failed" &&
+			d.o.FailureFeedback != nil && d.threadEqLocked(params) &&
+			turn.serverID != nil && *turn.serverID != "" && params.Get("turnId") == *turn.serverID {
+			d.mu.Unlock()
+			hint, notice := d.o.FailureFeedback(item)
+			d.mu.Lock()
+			if d.turn != turn || turn.settled {
+				d.mu.Unlock()
+				return
+			}
+			diagnostic = notice
+			if notice != "" && notice != turn.lastNotice {
+				turn.lastNotice = notice
+				emitEvs = append(emitEvs, d.buildEmitLocked(O("type", "notice", "tag", "warning", "text", notice)))
+			}
+			if hint != "" && !turn.hintSent {
+				turn.hintSent = true
+				// Do not block the RPC reader, or re-select the active turn asynchronously.
+				d.steerTurn(turn, hint)
+			}
+		}
 		// 上下文压缩（v2 ThreadItem contextCompaction）：开始 → 压缩中；完成 → 清状态，旧占用作废，
 		// 等下一次 thread/tokenUsage/updated 带上压缩后的占用
 		if item != nil && item.Get("type") == "contextCompaction" {
@@ -348,7 +374,14 @@ func (d *AppServerDriver) onNotification(method string, params Json) {
 			mapped := d.o.MapItem(phase, item)
 			if len(mapped) > 0 {
 				d.mu.Lock()
+				if d.turn != turn || turn.settled {
+					d.mu.Unlock()
+					return
+				}
 				for _, ev := range mapped {
+					if diagnostic != "" && ev.Get("type") == "tool" && ev.Get("id") == item.Get("id") {
+						ev.Set("output", diagnostic)
+					}
 					emitEvs = append(emitEvs, d.buildEmitLocked(ev))
 				}
 				d.mu.Unlock()
@@ -602,16 +635,20 @@ func (d *AppServerDriver) beginPermission(method string, params Json, elicitatio
 	}
 	d.mu.Unlock()
 
-	e := O("kind", "permission", "id", id, "request", O("summary", CodexApprovalSummary(method, params), "method", method))
+	req := O("summary", CodexApprovalSummary(method, params), "method", method)
+	if elicitation {
+		// Keep the registration name separate from the server-provided prompt.
+		if server, ok := params.Get("serverName").(string); ok {
+			req.Set("serverName", clip(strings.Join(strings.Fields(server), " "), 100))
+		}
+	}
+	e := O("kind", "permission", "id", id, "request", req)
 	if turnID != "" {
 		e.Set("turnId", turnID)
 	}
 	d.hub.Emit(e)
 	return util.AsyncFuture(func() (any, error) {
 		answer, _ := ap.Wait()
-		d.mu.Lock()
-		d.deletePermLocked(id)
-		d.mu.Unlock()
 		decision := permissionDecision(answer)
 		if method == "item/permissions/requestApproval" {
 			if decision == "accept" {
@@ -670,10 +707,12 @@ func (d *AppServerDriver) deletePermLocked(id string) {
 func (d *AppServerDriver) RespondPermission(id string, answer Json) bool {
 	d.mu.Lock()
 	p := d.perms[id]
-	d.mu.Unlock()
 	if p == nil {
+		d.mu.Unlock()
 		return false
 	}
+	d.deletePermLocked(id)
+	d.mu.Unlock()
 	p.Resolve(answer)
 	return true
 }
@@ -720,6 +759,7 @@ func (d *AppServerDriver) RespondQuestion(id string, body Json, cancel bool) boo
 func (d *AppServerDriver) takeCancelledLocked() (permFutures []*util.Future[Json], qFutures []*util.Future[Json]) {
 	for _, id := range append([]string{}, d.permOrder...) {
 		if p := d.perms[id]; p != nil {
+			d.deletePermLocked(id)
 			permFutures = append(permFutures, p)
 		}
 	}
@@ -835,134 +875,4 @@ func (d *AppServerDriver) EnsureThread(cwd string) *util.Future[string] {
 		d.mu.Unlock()
 		return tid, nil
 	})
-}
-
-func (d *AppServerDriver) Send(input TurnInput) *util.Future[TurnResult] {
-	d.mu.Lock()
-	if d.ThreadID == nil || *d.ThreadID == "" {
-		d.mu.Unlock()
-		return util.RejectedFuture[TurnResult](errors.New("app-server thread not started"))
-	}
-	tid := *d.ThreadID
-	d.mu.Unlock()
-	var in any
-	if input.Blocks != nil {
-		in = input.Blocks
-	} else {
-		in = []any{O("type", "text", "text", input.Text, "text_elements", []any{})}
-	}
-	params := O("threadId", tid, "input", in)
-	if input.Params != nil {
-		params.Assign(input.Params)
-	}
-	return d.startTurn("turn/start", params)
-}
-
-// Compact：手动压缩上下文（thread/compact/start，应答为空对象）。服务端把它当作一轮
-// （turn/started → contextCompaction 条目 → turn/completed），结束方式与 Send 相同；轮次 id 从 turn/started 取。
-func (d *AppServerDriver) Compact() *util.Future[TurnResult] {
-	d.mu.Lock()
-	if d.ThreadID == nil || *d.ThreadID == "" {
-		d.mu.Unlock()
-		return util.RejectedFuture[TurnResult](errors.New("app-server thread not started"))
-	}
-	tid := *d.ThreadID
-	d.mu.Unlock()
-	return d.startTurn("thread/compact/start", O("threadId", tid))
-}
-
-func (d *AppServerDriver) startTurn(method string, params Json) *util.Future[TurnResult] {
-	d.mu.Lock()
-	if d.turn != nil {
-		d.mu.Unlock()
-		return util.RejectedFuture[TurnResult](errors.New("previous turn still running"))
-	}
-	turn := &appTurn{localID: pick(d.o.NewID)(), started: util.NewFuture[struct{}](), totalsBefore: d.Totals, p: util.NewFuture[TurnResult]()}
-	d.turn = turn
-	d.mu.Unlock()
-
-	req := d.Conn.Request(method, params, rpc.RequestOptions{})
-	go func() {
-		r, err := req.Wait()
-		if err == nil {
-			d.mu.Lock()
-			if v := getp(getp(r, "turn"), "id"); v != nil {
-				s := util.JSString(v)
-				turn.serverID = &s
-			}
-			d.mu.Unlock()
-			turn.started.Resolve(struct{}{})
-			return
-		}
-		d.mu.Lock()
-		if d.turn == turn {
-			d.turn = nil
-		}
-		shouldReject := !turn.settled
-		turn.settled = true
-		d.mu.Unlock()
-		turn.started.Resolve(struct{}{})
-		if shouldReject {
-			turn.p.Reject(errors.New(rpc.InnermostMessage(err.Error())))
-		}
-	}()
-	return turn.p
-}
-
-func (d *AppServerDriver) Interrupt() *util.Future[struct{}] {
-	return util.AsyncFuture(func() (struct{}, error) {
-		d.cancelPermissions()
-		d.mu.Lock()
-		turn := d.turn
-		d.mu.Unlock()
-		if turn == nil {
-			return struct{}{}, nil
-		}
-		turn.started.Wait()
-		d.mu.Lock()
-		if turn.settled || d.turn != turn || turn.serverID == nil || *turn.serverID == "" || d.ThreadID == nil || *d.ThreadID == "" {
-			d.mu.Unlock()
-			return struct{}{}, nil
-		}
-		tid := *d.ThreadID
-		sid := *turn.serverID
-		d.mu.Unlock()
-		_, err := d.Conn.Request("turn/interrupt", O("threadId", tid, "turnId", sid), rpc.RequestOptions{}).Wait()
-		return struct{}{}, err
-	})
-}
-
-// Steer：turn/steer 把用户消息追加进正在进行的这一轮（expectedTurnId 不匹配时服务端拒绝，返回 false）。
-// 实测 0.164：立刻应答，模型取走时发出一个 userMessage 条目，同一轮继续。turn/start 的应答没回来时先等它。
-func (d *AppServerDriver) Steer(text string) *util.Future[bool] {
-	d.mu.Lock()
-	turn := d.turn
-	if turn == nil || turn.settled || d.ThreadID == nil || *d.ThreadID == "" {
-		d.mu.Unlock()
-		return util.ResolvedFuture(false)
-	}
-	d.mu.Unlock()
-	return util.AsyncFuture(func() (bool, error) {
-		turn.started.Wait()
-		d.mu.Lock()
-		if turn.settled || d.turn != turn || turn.serverID == nil || *turn.serverID == "" || d.ThreadID == nil || *d.ThreadID == "" {
-			d.mu.Unlock()
-			return false, nil
-		}
-		tid := *d.ThreadID
-		sid := *turn.serverID
-		d.mu.Unlock()
-		_, err := d.Conn.Request("turn/steer", O(
-			"threadId", tid,
-			"expectedTurnId", sid,
-			"input", []any{O("type", "text", "text", text, "text_elements", []any{})},
-		), rpc.RequestOptions{}).Wait()
-		return err == nil, nil
-	})
-}
-
-func (d *AppServerDriver) Close() *util.Future[struct{}] {
-	d.cancelPermissions()
-	clisdk.EndChild(d.o.Child, d.o.Kill)
-	return util.ResolvedFuture(struct{}{})
 }

@@ -23,6 +23,7 @@ import React, {
 } from 'react';
 
 import { confirmDialog } from '../components/ConfirmDialog';
+import { restoreHarnessImages } from '../services/chatImages';
 import { slimHarnessMessageForDisplay } from '../services/conversationStore/displayBounds';
 import type { RunnerPreset } from '../services/delegateClient';
 import {
@@ -397,11 +398,15 @@ export function HarnessTabsProvider({ children }: { children: React.ReactNode })
     async (tabId: string, messageId: string, text: string) => {
       if (tabId === MAIN_TAB_ID) return;
       if (!stateRef.current?.tabs.some((tab) => tab.id === tabId)) return;
+      const target = (cacheStore.get()[tabId] ?? []).find(
+        (m) => m.id === messageId && m.role === 'user',
+      );
+      const images = target?.images?.length ? await restoreHarnessImages(target.images) : undefined;
       const kept = await harnessClient.rewindTab(tabId, messageId);
       setCache((cur) => ({ ...cur, [tabId]: kept }));
-      await queue.sendToTab(tabId, text);
+      await queue.sendToTab(tabId, text, undefined, images);
     },
-    [queue.sendToTab, setCache],
+    [cacheStore, queue.sendToTab, setCache],
   );
   const resendFrom = useCallback(
     async (messageId: string, text: string) => {

@@ -321,4 +321,89 @@ describe('HarnessTabsContext.sendToTab', () => {
     });
     expect(closed).toEqual(['empty-1']);
   });
+
+  it('resendFromTab 在 rewind 前恢复用户消息里的图片并随重发一起交给 tabSend', async () => {
+    const TINY_PNG_B64 =
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=';
+    const rawBytes = Uint8Array.from(atob(TINY_PNG_B64), (c) => c.charCodeAt(0));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({
+        ok: true,
+        headers: new Headers({ 'content-type': 'image/png' }),
+        arrayBuffer: async () => rawBytes.buffer,
+      })),
+    );
+    const init = stateOf([tab({ id: 'a', backend: 'claude', cwd: '/a' })], 'a');
+    const rewinds: Array<{ id: string; messageId: string }> = [];
+    const sent: Array<{ tabId: string; text: string; images?: unknown[] }> = [];
+    const initialMessages = [
+      {
+        id: 'u-cli-1',
+        role: 'user',
+        content: '原问题',
+        timestamp: 1,
+        images: [
+          {
+            url: 'chat-asset://images/user-cli-shot.png',
+            thumb: `data:image/jpeg;base64,${TINY_PNG_B64}`,
+            width: 80,
+            height: 60,
+            source: 'paste',
+          },
+        ],
+      },
+      {
+        id: 'a-cli-1',
+        role: 'assistant',
+        content: '原回答',
+        timestamp: 2,
+      },
+    ];
+    const invoke = vi.fn(
+      async (
+        ch: string,
+        i?: { id?: string; messageId?: string; prompt?: string; images?: unknown[] },
+      ) => {
+        if (ch === 'harness.tabs') return init;
+        if (ch === 'harness.tabMessages') return initialMessages;
+        if (ch === 'harness.tabRewind') {
+          rewinds.push({ id: String(i?.id), messageId: String(i?.messageId) });
+          return [];
+        }
+        if (ch === 'harness.tabSend') {
+          sent.push({
+            tabId: String(i?.id),
+            text: String(i?.prompt),
+            ...(i?.images ? { images: i.images } : {}),
+          });
+          return { ok: true };
+        }
+        return init;
+      },
+    );
+    installFakeApi(invoke);
+    const ref = mount();
+    await waitFor(() => expect(ref.current!.messages).toHaveLength(2));
+
+    await act(async () => {
+      await ref.current!.resendFromTab('a', 'u-cli-1', '编辑后重发');
+    });
+
+    expect(rewinds).toEqual([{ id: 'a', messageId: 'u-cli-1' }]);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({
+      tabId: 'a',
+      text: '编辑后重发',
+      images: [
+        {
+          mime: 'image/png',
+          data: TINY_PNG_B64,
+          url: 'chat-asset://images/user-cli-shot.png',
+          thumb: `data:image/jpeg;base64,${TINY_PNG_B64}`,
+        },
+      ],
+    });
+    vi.unstubAllGlobals();
+  });
 });

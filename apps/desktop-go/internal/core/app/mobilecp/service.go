@@ -190,6 +190,32 @@ func (s *Service) broadcastOtherSessions(exceptSessionID, event string, data map
 	}
 }
 
+// BroadcastBotEvent 将 Bot / 黑板实时变更推给所有已认证的在线手机（不推给未认证配对连接）。
+func (s *Service) BroadcastBotEvent(event string, data map[string]any) {
+	if s == nil {
+		return
+	}
+	payload := map[string]any{"type": event}
+	for k, v := range data {
+		payload[k] = v
+	}
+	s.mu.Lock()
+	if !s.enabled || s.stopped {
+		s.mu.Unlock()
+		return
+	}
+	targets := make([]*conn, 0, len(s.conns))
+	for c := range s.conns {
+		if c.device() != nil {
+			targets = append(targets, c)
+		}
+	}
+	s.mu.Unlock()
+	for _, c := range targets {
+		c.push(serverFrame{Event: event, Data: payload})
+	}
+}
+
 // advertisedEventData：hello.advertised 与 hello 共用的对外公布地址字段。
 // 没填地址，或控制服务没在监听（没有可连的端口）时，不带 advertisedHost / port（手机据此丢掉已记的通道地址）。
 func (s *Service) advertisedEventData() map[string]any {

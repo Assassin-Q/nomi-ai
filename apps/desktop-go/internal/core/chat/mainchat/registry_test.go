@@ -2,12 +2,14 @@ package mainchat
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
 	cr "github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/core/chat/conversationruntime"
 	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/core/chat/convstore"
 	"slices"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -578,5 +580,112 @@ func TestRegistryStateRefreshesAttachmentCapabilityFromBridges(t *testing.T) {
 	}
 	if !st.Capabilities.Attachments || st.Capabilities.Bridges == nil || st.Capabilities.Bridges.Attachments.Status != "bridged" {
 		t.Fatalf("expected Registry.State to refresh Attachments=true from Bridges, got %+v", st.Capabilities)
+	}
+}
+
+type captureRuntime struct {
+	mu       sync.Mutex
+	requests []cr.RuntimeRequest
+}
+
+func (c *captureRuntime) Capabilities() cr.Capabilities {
+	return cr.Capabilities{
+		PermissionModes: []string{"ask"},
+		Budget:          4096,
+		Attachments:     true,
+		Bridges: &cr.CapabilityBridges{
+			Computer:    cr.BridgeState{Status: "native"},
+			MCP:         cr.BridgeState{Status: "native"},
+			Persona:     cr.BridgeState{Status: "native"},
+			Memory:      cr.BridgeState{Status: "native"},
+			Knowledge:   cr.BridgeState{Status: "native"},
+			Skills:      cr.BridgeState{Status: "native"},
+			Attachments: cr.BridgeState{Status: "bridged"},
+		},
+	}
+}
+
+func (c *captureRuntime) Recover(_ context.Context, r cr.RecoveryRequest) cr.RecoveryResult {
+	if r.Previous.ID != "" {
+		return cr.RecoveryResult{Kind: cr.RecoveryResumed, NativeSessionID: r.Previous.NativeSessionID}
+	}
+	return cr.RecoveryResult{Kind: cr.RecoveryNew, NativeSessionID: "api-native-1"}
+}
+
+func (c *captureRuntime) Start(_ context.Context, req cr.RuntimeRequest, _ func(cr.Event) error) cr.SubmitResult {
+	c.mu.Lock()
+	c.requests = append(c.requests, req)
+	c.mu.Unlock()
+	return cr.SubmitResult{Kind: cr.SubmitNotSent, Detail: "transient failure"}
+}
+
+func (c *captureRuntime) Cancel(context.Context, cr.AttemptToken) cr.CancelResult {
+	return cr.CancelResult{}
+}
+
+func (c *captureRuntime) Approve(context.Context, cr.ApprovalDecision) error { return nil }
+
+func TestRegistrySendRetryWithImagesPreservesTextAndAttachment(t *testing.T) {
+	if !convstore.ManagedSupported() {
+		t.Skip("managed durability gate")
+	}
+	s := convstore.New(t.TempDir())
+	if _, err := s.Put(json.RawMessage(`{"id":"c-retry-img","backend":"nomi"}`), nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	pngBytes, err := base64.StdEncoding.DecodeString("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=")
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, err := s.Assets().Import("c-retry-img", "", "shot.png", "upload", pngBytes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := New(s, nil)
+	t.Cleanup(r.Close)
+	rt := &captureRuntime{}
+	r.Register("api", func(string) (cr.Target, error) {
+		return cr.Target{
+			Runtime:  rt,
+			Identity: cr.NativeIdentity{DriverID: "api", Transport: "inproc", DriverVersion: "1", ResumeProtocol: "none", Executable: "api", Source: "local", ConfigDir: "/tmp/cfg", Cwd: "/tmp/ws", ConfigGen: 1},
+			Env:      cr.CompatibilityKey{PermissionMode: "ask"},
+		}, nil
+	})
+	if err := r.Adopt("c-retry-img", "api", true); err != nil {
+		t.Fatal(err)
+	}
+	st, err := r.State("c-retry-img")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Seed a turn whose ledger text does NOT contain the [Original image attachments ...] note.
+	// captureRuntime returns SubmitNotSent so the turn settles synchronously into PhaseFailed.
+	_, _ = r.Send(context.Background(), "c-retry-img", cr.Request{
+		MessageID: "u1",
+		TurnID:    "turn_u1",
+		Text:      "plain text",
+	}, st.Generation)
+	st, err = r.State("c-retry-img")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.Phase != cr.PhaseFailed {
+		t.Fatalf("expected PhaseFailed after SubmitNotSent, got %s", st.Phase)
+	}
+	attRef := "conversation-attachment:" + a.ID
+	_, _ = r.Send(context.Background(), "c-retry-img", cr.Request{
+		MessageID: "u1",
+		TurnID:    "turn_u1",
+		Text:      "plain text",
+		Images:    []string{attRef},
+		Retry:     true,
+	}, st.Generation)
+	rt.mu.Lock()
+	defer rt.mu.Unlock()
+	if len(rt.requests) != 2 {
+		t.Fatalf("expected 2 runtime calls, got %d", len(rt.requests))
+	}
+	if got := rt.requests[1]; !strings.Contains(got.Payload(), "plain text") || strings.Contains(got.Payload(), "[Original image attachments") || len(got.Images) != 1 || got.Images[0] != attRef {
+		t.Fatalf("unexpected retry request: payload=%q images=%+v", got.Payload(), got.Images)
 	}
 }

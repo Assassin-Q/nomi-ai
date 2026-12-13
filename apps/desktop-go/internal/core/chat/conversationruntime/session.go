@@ -458,6 +458,11 @@ func (c *Session) beginLocked(ctx context.Context, r Request, queued bool) (*act
 			r.Images = cloneStrings(a.request.Images)
 		}
 	}
+	if r.Retry && len(r.Images) == 0 {
+		if e, ok := c.ledger.Latest(r.MessageID); ok && !e.Tombstone && e.Role == "user" && e.Text == r.Text && e.TurnID == r.TurnID && len(e.Images) > 0 {
+			r.Images = cloneStrings(e.Images)
+		}
+	}
 	if err := c.validateRequestLocked(r); err != nil {
 		return nil, err
 	}

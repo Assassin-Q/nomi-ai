@@ -160,7 +160,8 @@ func NewParser() func(line string) []Ev {
 			return 0
 		}
 		input, output, cacheRead := n("inputTokens"), n("outputTokens"), n("cacheReadTokens")
-		ctx := input + output + cacheRead + n("cacheWriteTokens")
+		cacheWrite := n("cacheWriteTokens")
+		ctx := input + output + cacheRead + cacheWrite
 		if v := sh.Num(u.Get("totalTokens")); v != nil {
 			ctx = *v
 		}
@@ -172,6 +173,9 @@ func NewParser() func(line string) []Ev {
 		next := O("inputTokens", tf("inputTokens")+input, "outputTokens", tf("outputTokens")+output)
 		if cacheRead != 0 || tf("cacheReadTokens") != 0 {
 			next.Set("cacheReadTokens", tf("cacheReadTokens")+cacheRead)
+		}
+		if cacheWrite != 0 || tf("cacheWriteTokens") != 0 {
+			next.Set("cacheWriteTokens", tf("cacheWriteTokens")+cacheWrite)
 		}
 		next.Set("contextTokens", ctx)
 		turn = next

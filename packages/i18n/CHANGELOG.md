@@ -1,5 +1,12 @@
 # @nomi-ai/i18n
 
+## 0.5.6
+
+### Patch Changes
+
+- 667f1c7: Fix Codex MCP approval labels and duplicate responses. Show browser connection failures and expired computer actions in chat and prompt Codex to stop retrying them.
+- e8be4c7: Fix session links to generated folders on Windows and add safe, read-only folder browsing in the chat workspace.
+
 ## 0.5.5
 
 ### Patch Changes

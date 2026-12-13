@@ -35,6 +35,8 @@ import (
 	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/core/coding/cli/harness"
 	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/core/coding/fleet"
 	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/core/coding/swarm"
+	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/core/foundation/deps"
+	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/core/intelligence/bots"
 	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/core/intelligence/tasks"
 	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/core/media/voice"
 	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/core/provider/gwstore"
@@ -106,6 +108,8 @@ type mobilecpSessionSource struct {
 	usageSvc           func() *usage.UsageService
 	accountsSvc        func() *accounts.AccountService
 	tasksSvc           *tasks.Service
+	botsSvc            *bots.Service
+	botsComplete       deps.CompleteFunc
 	voiceSvc           *voice.Service
 	fleetOverride      func() *fleet.Service
 	swarmOverride      func() *swarm.Service
@@ -205,6 +209,12 @@ func (m *mobilecpSessionSource) SetWorkspace(projs *projects.Store, onConvChange
 // SetBoardServices：注入持续任务服务（看板与蜂群从全局原子指针或测试覆盖读取）。
 func (m *mobilecpSessionSource) SetBoardServices(tasksSvc *tasks.Service) {
 	m.tasksSvc = tasksSvc
+}
+
+// SetBots：注入 Bot 平台服务与轻量对话补全函数。
+func (m *mobilecpSessionSource) SetBots(svc *bots.Service, complete deps.CompleteFunc) {
+	m.botsSvc = svc
+	m.botsComplete = complete
 }
 
 // SetVoice：注入桌面端语音转写服务，供手机端无系统语音识别时回退转写使用。

@@ -1,6 +1,6 @@
 import { Badge, Button, Icon, IconButton, Input, Select, SettingRow, Switch, t } from '@nomi-ai/ui';
-import { IconCheck, IconPlayerPlay, IconTrash } from '@tabler/icons-react';
-import React from 'react';
+import { IconCheck, IconPlayerPlay, IconRotate2, IconTrash } from '@tabler/icons-react';
+import React, { useState } from 'react';
 
 import type {
   ExternalAgentDriver,
@@ -13,9 +13,12 @@ import styles from './WorkbenchStudioSection.module.css';
 interface ExternalAgentCardProps {
   rawDriver: ExternalAgentDriver;
   driver: ExternalAgentDriver;
+  isDirty: boolean;
   probe?: ExternalAgentProbeResult;
   onPatch: (id: string, base: ExternalAgentDriver, patch: Partial<ExternalAgentDriver>) => void;
   onSave: (driver: ExternalAgentDriver) => void;
+  onDiscard: (id: string) => void;
+  onToggleEnabled: (raw: ExternalAgentDriver, enabled: boolean) => void;
   onDelete: (raw: ExternalAgentDriver) => void;
   onProbe: (driver: ExternalAgentDriver) => void;
 }
@@ -23,14 +26,40 @@ interface ExternalAgentCardProps {
 export const ExternalAgentCard: React.FC<ExternalAgentCardProps> = ({
   rawDriver,
   driver,
+  isDirty,
   probe,
   onPatch,
   onSave,
+  onDiscard,
+  onToggleEnabled,
   onDelete,
   onProbe,
 }) => {
   const isPlugin = rawDriver.source.startsWith('plugin:');
   const isHttp = driver.protocol === 'http-openai' || driver.protocol === 'http-sse';
+
+  const rawArgsText = (rawDriver.args ?? []).join(', ');
+  const [prevRawArgs, setPrevRawArgs] = useState(rawArgsText);
+  const [argsText, setArgsText] = useState(rawArgsText);
+
+  if (rawArgsText !== prevRawArgs) {
+    setPrevRawArgs(rawArgsText);
+    setArgsText((driver.args ?? []).join(', '));
+  }
+
+  const handleArgsChange = (nextRaw: string) => {
+    setArgsText(nextRaw);
+    const parsed = nextRaw
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    onPatch(driver.id, rawDriver, { args: parsed });
+  };
+
+  const handleDiscard = () => {
+    setArgsText(rawArgsText);
+    onDiscard(driver.id);
+  };
 
   return (
     <div className={styles.card} data-testid={`ext-driver-card-${driver.id}`}>
@@ -39,20 +68,47 @@ export const ExternalAgentCard: React.FC<ExternalAgentCardProps> = ({
           <span>{driver.name}</span>
           <Badge tone="neutral">{driver.protocol}</Badge>
           {isPlugin && <Badge tone="accent">{rawDriver.source}</Badge>}
+          {isDirty && (
+            <Badge tone="warning" data-testid={`ext-driver-dirty-${driver.id}`}>
+              {t('ui.session-workspace.unsaved')}
+            </Badge>
+          )}
         </div>
         <div className={styles.rowGroup}>
           <Switch
             checked={driver.enabled}
-            onChange={(enabled) => onSave({ ...driver, enabled })}
+            onChange={(enabled) => onToggleEnabled(rawDriver, enabled)}
             aria-label={driver.name}
           />
-          <Button size="sm" variant="ghost" onClick={() => onProbe(driver)}>
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => onProbe(driver)}
+            data-testid={`ext-driver-probe-${driver.id}`}
+          >
             <Icon icon={IconPlayerPlay} size={14} />
             {t('ui.chat-settings.ext-agent-probe')}
           </Button>
           {!isPlugin && (
             <>
-              <Button size="sm" variant="secondary" onClick={() => onSave(driver)}>
+              {isDirty && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={handleDiscard}
+                  data-testid={`ext-driver-discard-${driver.id}`}
+                >
+                  <Icon icon={IconRotate2} size={14} />
+                  {t('ui.workbench.discard-changes')}
+                </Button>
+              )}
+              <Button
+                size="sm"
+                variant={isDirty ? 'primary' : 'secondary'}
+                disabled={!isDirty}
+                onClick={() => onSave(driver)}
+                data-testid={`ext-driver-save-${driver.id}`}
+              >
                 <Icon icon={IconCheck} size={14} />
                 {t('ui.chat-settings.agent-save-action')}
               </Button>
@@ -71,6 +127,7 @@ export const ExternalAgentCard: React.FC<ExternalAgentCardProps> = ({
         <div className={styles.field}>
           <span className={styles.fieldLabel}>{t('ui.chat-settings.ext-agent-name')}</span>
           <Input
+            size="sm"
             value={driver.name}
             disabled={isPlugin}
             onChange={(e) => onPatch(driver.id, rawDriver, { name: e.target.value })}
@@ -109,6 +166,7 @@ export const ExternalAgentCard: React.FC<ExternalAgentCardProps> = ({
           <div className={styles.field}>
             <span className={styles.fieldLabel}>{t('ui.chat-settings.ext-agent-endpoint')}</span>
             <Input
+              size="sm"
               value={driver.endpoint ?? ''}
               disabled={isPlugin}
               onChange={(e) => onPatch(driver.id, rawDriver, { endpoint: e.target.value })}
@@ -128,6 +186,7 @@ export const ExternalAgentCard: React.FC<ExternalAgentCardProps> = ({
           <div className={styles.field}>
             <span className={styles.fieldLabel}>{t('ui.chat-settings.ext-agent-command')}</span>
             <Input
+              size="sm"
               value={driver.command ?? ''}
               disabled={isPlugin}
               onChange={(e) => onPatch(driver.id, rawDriver, { command: e.target.value })}
@@ -136,16 +195,11 @@ export const ExternalAgentCard: React.FC<ExternalAgentCardProps> = ({
           <div className={styles.field}>
             <span className={styles.fieldLabel}>{t('ui.chat-settings.ext-agent-args')}</span>
             <Input
-              value={(driver.args ?? []).join(', ')}
+              size="sm"
+              value={argsText}
               disabled={isPlugin}
-              onChange={(e) =>
-                onPatch(driver.id, rawDriver, {
-                  args: e.target.value
-                    .split(',')
-                    .map((s) => s.trim())
-                    .filter(Boolean),
-                })
-              }
+              data-testid={`ext-driver-args-${driver.id}`}
+              onChange={(e) => handleArgsChange(e.target.value)}
             />
           </div>
         </div>

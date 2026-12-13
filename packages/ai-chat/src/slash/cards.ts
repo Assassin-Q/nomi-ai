@@ -148,6 +148,7 @@ export function contextCard(ctx: SlashContext, data: SlashData): SlashCardInput 
       tools: t('ui.slash-commands.tool-calls-and-results'),
       thinking: t('ui.voice-mascot.think'),
       system: t('ui.slash-commands.system-prompt-tool-definitions-memory-inferred'),
+      unclassified: t('ui.session-workspace.unclassified-context'),
       systemPrompt: t('ui.session-workspace.system-prompt'),
       toolDefs: t('ui.session-workspace.tool-definitions'),
       memory: t('ui.knowledge-local.long-term-memory'),
@@ -170,6 +171,8 @@ export function contextCard(ctx: SlashContext, data: SlashData): SlashCardInput 
           ? t('ui.slash-commands.the-window-size-comes-from-a-built-in')
           : t('ui.slash-commands.the-window-size-of-the-current-model-is'),
   );
+  if (est.categories.some((c) => c.key === 'unclassified'))
+    notes.push(t('ui.session-workspace.unclassified-context-note'));
   if (ctx.backend !== 'nomi')
     notes.push(t('ui.slash-commands.this-is-computed-by-nomi-from-the-session'));
   else {

@@ -111,7 +111,7 @@
 }
 
 .cd-btn--sm {
-  height: 26px;
+  height: var(--cd-control-h-sm);
   padding: 0 var(--cd-space-2);
   font-size: var(--cd-font-size-xs);
 }
@@ -187,7 +187,7 @@
   padding: 0;
 }
 .cd-icon-btn.cd-btn--sm {
-  width: 26px;
+  width: var(--cd-control-h-sm);
 }
 .cd-icon-btn.cd-btn--lg {
   width: 40px;
@@ -254,7 +254,7 @@
 }
 .cd-input--sm,
 .cd-select--sm {
-  height: 26px;
+  height: var(--cd-control-h-sm);
   font-size: var(--cd-font-size-xs);
   padding-left: var(--cd-space-2);
 }
@@ -545,6 +545,27 @@
 .cd-tab:disabled:hover {
   background: transparent;
   color: var(--cd-color-text-muted);
+}
+/* 紧凑：28px 总高，与 Select / Button / Input size="sm" 同一行齐平 */
+.cd-tabs--sm {
+  padding: 2px;
+  border-radius: var(--cd-radius-md);
+}
+.cd-tabs--sm .cd-tab {
+  height: calc(var(--cd-control-h-sm) - 6px);
+  padding: 0 var(--cd-space-2);
+  border-radius: var(--cd-radius-sm);
+  font-size: var(--cd-font-size-xs);
+}
+.cd-tabs--sm .cd-tabs__indicator {
+  border-radius: var(--cd-radius-sm);
+}
+.cd-tabs--block {
+  width: 100%;
+}
+.cd-tabs--block .cd-tab {
+  flex: 1 1 0;
+  text-align: center;
 }
 /* 下划线：页内二级标签，无底板，选中项下方 2px 强调色 */
 .cd-tabs--underline {

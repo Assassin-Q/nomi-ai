@@ -82,8 +82,23 @@ class NomiClient {
   bool sessionsFromCache = false;
   SessionStream? open;
 
+  Set<String> supportedMethods = {};
+  List<BotSummary> bots = [];
+  List<BotInboxItem> botInbox = [];
+  int pendingBotInboxCount = 0;
+  int openBotDlqCount = 0;
+  bool botsFromCache = false;
+
+  bool get supportsBots => phase == Phase.online
+      ? supportedMethods.contains('bots.list')
+      : (supportedMethods.contains('bots.list') || bots.isNotEmpty);
+  bool get supportsBlackboards => supportedMethods.contains('blackboards.list');
+
   /// Real-time reminder notices pushed by the computer by default (approval / turnDone).
   final reminders = StreamController<ReminderNotice>.broadcast();
+
+  /// Real-time Bot & Blackboard events pushed by the computer (`bots.*`, `blackboards.*`).
+  final botEvents = StreamController<RpcEvent>.broadcast();
 
   /// Saved computers (current one is [conn]).
   List<ConnInfo> get pairedHosts => List.unmodifiable(_book.hosts);
@@ -98,6 +113,7 @@ class NomiClient {
   StreamSubscription<RpcEvent>? _events;
   Timer? _retry;
   Timer? _upgradeDebounce;
+  Timer? _botRefreshTimer;
   int _attempt = 0;
   int _gen = 0;
   int _connectGen = 0;
@@ -129,6 +145,10 @@ class NomiClient {
     conn = _book.current;
     sessions = await cache.loadSessions();
     sessionsFromCache = sessions.isNotEmpty;
+    bots = await cache.loadBots();
+    botsFromCache = bots.isNotEmpty;
+    pendingBotInboxCount = bots.fold(0, (sum, b) => sum + b.pendingInboxCount);
+    openBotDlqCount = bots.fold(0, (sum, b) => sum + b.openDlqCount);
     _suspended = false;
     _attempt = 0;
     lastError = '';
@@ -185,8 +205,10 @@ class NomiClient {
     _suspended = false;
     _retry?.cancel();
     _upgradeDebounce?.cancel();
+    _botRefreshTimer?.cancel();
     await _drop();
     if (!reminders.isClosed) await reminders.close();
+    if (!botEvents.isClosed) await botEvents.close();
   }
 
   Future<void> _save() async {
@@ -373,10 +395,16 @@ class NomiClient {
     conn = c;
     _book.upsert(c);
     unpairedReason = '';
-    if (switching || sessions.isNotEmpty) {
+    if (switching || sessions.isNotEmpty || bots.isNotEmpty) {
       await cache.clear();
       _pendingCacheClear = false;
       sessions = [];
+      bots = [];
+      botInbox = [];
+      pendingBotInboxCount = 0;
+      openBotDlqCount = 0;
+      botsFromCache = false;
+      supportedMethods = {};
       devices = [];
       open = null;
     }
@@ -400,6 +428,12 @@ class NomiClient {
       await cache.clear();
       _pendingCacheClear = false;
       sessions = [];
+      bots = [];
+      botInbox = [];
+      pendingBotInboxCount = 0;
+      openBotDlqCount = 0;
+      botsFromCache = false;
+      supportedMethods = {};
       devices = [];
       open = null;
       route = '';
@@ -449,6 +483,12 @@ class NomiClient {
     _pendingCacheClear = true;
     sessions = [];
     sessionsFromCache = false;
+    bots = [];
+    botInbox = [];
+    pendingBotInboxCount = 0;
+    openBotDlqCount = 0;
+    botsFromCache = false;
+    supportedMethods = {};
     devices = [];
     open = null;
     route = '';
@@ -1006,6 +1046,7 @@ class NomiClient {
         }
       }
       reachability = '${hello['reachability'] ?? ''}';
+      supportedMethods = _parseSupportedMethods(hello['methods']);
       route = link.route;
       _lastConnectedRoute = link.route;
       _attempt = 0;
@@ -1018,6 +1059,15 @@ class NomiClient {
       // background so that UI-observer rebuilds during the keychain write cannot start a second connect.
       unawaited(_syncHelloEndpoints(hello));
       if (link.route == 'direct') unawaited(_refreshRelayInfo());
+      if (supportsBots) {
+        unawaited(refreshBots());
+      } else {
+        bots = [];
+        botInbox = [];
+        pendingBotInboxCount = 0;
+        openBotDlqCount = 0;
+        botsFromCache = false;
+      }
       await Future.wait([refreshSessions(), refreshDevices()]);
       if (_stale(gen) || !identical(_rpc, rpc)) return;
       final s = open;
@@ -1201,6 +1251,7 @@ class NomiClient {
           if (identical(_rpc, newRpc)) _onLinkLost();
         });
         reachability = newReach;
+        supportedMethods = _parseSupportedMethods(hello['methods']);
         route = newLink.route;
         _attempt = 0;
         lastError = '';
@@ -1209,6 +1260,7 @@ class NomiClient {
         unawaited(oldEvents?.cancel());
         if (oldRpc != null) unawaited(oldRpc.close());
         unawaited(_refreshRelayInfo());
+        if (supportsBots) unawaited(refreshBots());
         await Future.wait([refreshSessions(), refreshDevices()]);
         if (!_stale(startGen) && identical(_rpc, newRpc)) {
           final s = open;
@@ -1225,6 +1277,8 @@ class NomiClient {
   }
 
   Future<void> _drop() async {
+    _botRefreshTimer?.cancel();
+    _botRefreshTimer = null;
     final rpc = _rpc;
     _rpc = null;
     unawaited(_events?.cancel()); // stops at once; see Rpc.close
@@ -1438,14 +1492,40 @@ class NomiClient {
       unawaited(_syncRelayUpdated(e.data));
     } else if (e.name == 'session.reminder') {
       final noticeId = '${sid ?? ''}';
+      final botId = '${e.data['botId'] ?? ''}';
+      final itemId = '${e.data['itemId'] ?? ''}';
       final kind = '${e.data['kind'] ?? ''}';
-      if (noticeId.isNotEmpty &&
+      if ((noticeId.isNotEmpty || botId.isNotEmpty) &&
           (kind == 'approval' || kind == 'turnDone') &&
           !_disposed &&
           !reminders.isClosed) {
-        reminders.add(ReminderNotice(sessionId: noticeId, kind: kind));
+        reminders.add(ReminderNotice(sessionId: noticeId, kind: kind, botId: botId, itemId: itemId));
       }
+    } else if (e.name.startsWith('bots.') || e.name == 'blackboards.changed') {
+      if (!_disposed && !botEvents.isClosed) {
+        botEvents.add(e);
+      }
+      _scheduleBotsRefresh();
     }
+  }
+
+  static Set<String> _parseSupportedMethods(Object? raw) {
+    if (raw is! Map) return {};
+    final out = <String>{};
+    for (final entry in raw.entries) {
+      final v = entry.value;
+      if (v is Map && v['status'] != null && v['status'] != 'ready') continue;
+      out.add('${entry.key}');
+    }
+    return out;
+  }
+
+  void _scheduleBotsRefresh() {
+    if (_disposed || _suspended || phase != Phase.online || !supportsBots) return;
+    _botRefreshTimer?.cancel();
+    _botRefreshTimer = Timer(const Duration(milliseconds: 250), () {
+      unawaited(refreshBots());
+    });
   }
 
   // ---- background push config (hosted on computer, managed on phone) ----
@@ -1984,6 +2064,236 @@ class NomiClient {
       messages: messages,
       more: h['more'] == true,
     );
+  }
+
+  // ---- Bots & Blackboards (mobilecp.v1) ----
+
+  Future<void> refreshBots() async {
+    final gen = _gen;
+    if (phase != Phase.online || !supportsBots) return;
+    try {
+      final res = await Future.wait<Object?>([
+        _call('bots.list', const {}),
+        _call('bots.inboxList', const {}).catchError((_) => <String, dynamic>{'items': const []}),
+      ]);
+      if (gen != _gen) return;
+      final listData = BotsListData.fromJson(res[0]);
+      final inboxMap = res[1] as Map?;
+      final inboxItems = (inboxMap?['items'] as List? ?? const [])
+          .map(BotInboxItem.fromJson)
+          .whereType<BotInboxItem>()
+          .toList();
+      bots = listData.bots;
+      botInbox = inboxItems;
+      pendingBotInboxCount = inboxItems.isNotEmpty ? inboxItems.length : listData.pendingInboxCount;
+      openBotDlqCount = listData.openDlqCount;
+      botsFromCache = false;
+      unawaited(cache.saveBots(bots));
+      changed.notify();
+    } on Object {
+      // keep cached or previous state on transient failure
+    }
+  }
+
+  Future<BotTimeline?> getBotTimeline(String botId, {int limit = 50}) async {
+    final gen = _gen;
+    if (phase != Phase.online) {
+      return cache.loadBotTimeline(botId);
+    }
+    final res = await _call('bots.timeline', {'botId': botId, 'limit': limit});
+    final tl = BotTimeline.fromJson(res);
+    if (tl != null && gen == _gen) {
+      unawaited(cache.saveBotTimeline(botId, tl));
+    }
+    return tl;
+  }
+
+  Future<BotTimeline?> loadCachedBotTimeline(String botId) => cache.loadBotTimeline(botId);
+
+  Future<BotDialogueTurn?> chatBot({
+    required String botId,
+    required String message,
+    bool chatOnly = false,
+  }) async {
+    final res = await _call('bots.chat', {
+      'botId': botId,
+      'message': message,
+      if (chatOnly) 'chatOnly': true,
+    });
+    return BotDialogueTurn.fromJson(res['turn']);
+  }
+
+  Future<BotTriggerResult> triggerBot({
+    required String botId,
+    String message = '',
+    String workflowId = '',
+  }) async {
+    final res = await _call('bots.trigger', {
+      'botId': botId,
+      if (message.isNotEmpty) 'message': message,
+      if (workflowId.isNotEmpty && workflowId != 'primary') 'workflowId': workflowId,
+    });
+    return BotTriggerResult.fromJson(res);
+  }
+
+  Future<bool> cancelBotRun(String runId) async {
+    final res = await _call('bots.cancelRun', {'runId': runId});
+    return res['cancelled'] == true;
+  }
+
+  Future<BotRunDetail?> getBotRunDetail(String runId) async {
+    final res = await _call('bots.runDetail', {'runId': runId});
+    return BotRunDetail.fromJson(res);
+  }
+
+  Future<List<BotInboxItem>> listBotInbox({String botId = ''}) async {
+    final res = await _call('bots.inboxList', {
+      if (botId.isNotEmpty) 'botId': botId,
+    });
+    final list = (res['items'] as List? ?? const [])
+        .map(BotInboxItem.fromJson)
+        .whereType<BotInboxItem>()
+        .toList();
+    if (botId.isEmpty) {
+      botInbox = list;
+      pendingBotInboxCount = list.length;
+      changed.notify();
+    }
+    return list;
+  }
+
+  Future<BotInboxItem?> resolveBotInbox({
+    required String id,
+    required String action,
+    String? feedback,
+    Map<String, dynamic>? payload,
+  }) async {
+    final res = await _call('bots.resolveInbox', {
+      'id': id,
+      'action': action,
+      if (feedback != null && feedback.isNotEmpty) 'feedback': feedback,
+      'payload': ?payload,
+    });
+    unawaited(refreshBots());
+    return BotInboxItem.fromJson(res['item']);
+  }
+
+  Future<bool> setBotEnabled(String botId, bool enabled) async {
+    final res = await _call('bots.setEnabled', {'botId': botId, 'enabled': enabled});
+    unawaited(refreshBots());
+    return res['enabled'] == true;
+  }
+
+  Future<BotDraftChatResult> draftBotFromChat({
+    required List<Map<String, String>> messages,
+    String language = 'zh',
+  }) async {
+    final res = await _call('bots.draftFromChat', {
+      'messages': messages,
+      'language': language,
+    });
+    return BotDraftChatResult.fromJson(res);
+  }
+
+  Future<BotSummary?> createSimpleBot({
+    required String name,
+    String description = '',
+    required String systemPrompt,
+    String icon = 'nomi:0',
+    String modelRef = '',
+  }) async {
+    final res = await _call('bots.createSimple', {
+      'name': name,
+      if (description.isNotEmpty) 'description': description,
+      'systemPrompt': systemPrompt,
+      if (icon.isNotEmpty) 'icon': icon,
+      if (modelRef.isNotEmpty) 'modelRef': modelRef,
+    });
+    final created = BotSummary.fromJson(res['bot']);
+    if (created != null) {
+      bots = [created, ...bots.where((b) => b.id != created.id)];
+      unawaited(cache.saveBots(bots));
+      changed.notify();
+    }
+    return created;
+  }
+
+  Future<BotRunSummary?> replayBotStep({required String runId, required String nodeId}) async {
+    final res = await _call('bots.replayStep', {'runId': runId, 'nodeId': nodeId});
+    unawaited(refreshBots());
+    return BotRunSummary.fromJson(res['run']);
+  }
+
+  Future<List<BotDlqItem>> listBotDlq({String botId = ''}) async {
+    final res = await _call('bots.dlqList', {
+      if (botId.isNotEmpty) 'botId': botId,
+    });
+    return (res['items'] as List? ?? const [])
+        .map(BotDlqItem.fromJson)
+        .whereType<BotDlqItem>()
+        .toList();
+  }
+
+  Future<BotRunSummary?> replayBotDlq({required String id, Map<String, dynamic>? payload}) async {
+    final res = await _call('bots.replayDlq', {
+      'id': id,
+      'payload': ?payload,
+    });
+    unawaited(refreshBots());
+    return BotRunSummary.fromJson(res['run']);
+  }
+
+  Future<bool> dismissBotDlq(String id) async {
+    final res = await _call('bots.dismissDlq', {'id': id});
+    unawaited(refreshBots());
+    return res['dismissed'] == true;
+  }
+
+  Future<List<BotLedgerRecord>> listBotLedger({
+    required String botId,
+    String query = '',
+    int limit = 100,
+  }) async {
+    final res = await _call('bots.ledgerList', {
+      'botId': botId,
+      if (query.isNotEmpty) 'query': query,
+      'limit': limit,
+    });
+    return (res['records'] as List? ?? const [])
+        .map(BotLedgerRecord.fromJson)
+        .whereType<BotLedgerRecord>()
+        .toList();
+  }
+
+  Future<BotExample?> getBotExample({
+    required String botId,
+    String workflowId = '',
+    String language = 'zh',
+  }) async {
+    final res = await _call('bots.example', {
+      'botId': botId,
+      if (workflowId.isNotEmpty && workflowId != 'primary') 'workflowId': workflowId,
+      'language': language,
+    });
+    return BotExample.fromJson(res);
+  }
+
+  Future<List<BlackboardSummary>> listBlackboards() async {
+    final res = await _call('blackboards.list', const {});
+    return (res['boards'] as List? ?? const [])
+        .map(BlackboardSummary.fromJson)
+        .whereType<BlackboardSummary>()
+        .toList();
+  }
+
+  Future<BlackboardEntriesData> getBlackboardEntries(String boardId) async {
+    final res = await _call('blackboards.entries', {'boardId': boardId});
+    return BlackboardEntriesData.fromJson(res);
+  }
+
+  Future<bool> releaseBlackboardLease({required String boardId, required String key}) async {
+    final res = await _call('blackboards.releaseLease', {'boardId': boardId, 'key': key});
+    return res['released'] == true;
   }
 }
 

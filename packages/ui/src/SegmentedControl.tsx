@@ -16,6 +16,8 @@ export interface SegmentedControlProps<T extends string = string> {
   options: SegmentedOption<T>[];
   value: T | null;
   onChange: (value: T) => void;
+  size?: 'sm' | 'md';
+  block?: boolean;
   /** 无可见标签时必填（单选组的可访问名） */
   'aria-label'?: string;
   'data-testid'?: string;
@@ -31,6 +33,8 @@ export function SegmentedControl<T extends string = string>({
   options,
   value,
   onChange,
+  size = 'md',
+  block = false,
   disabled,
   className,
   ...rest
@@ -40,7 +44,7 @@ export function SegmentedControl<T extends string = string>({
   const focusable = options.some((o) => o.value === value) ? value : enabled[0]?.value;
   const locale = useLocale();
   const { listRef, indicator } = useTabIndicator<HTMLDivElement>(
-    `${value ?? ''}\0${locale}\0${options.length}`,
+    `${value ?? ''}\0${locale}\0${options.length}\0${size}\0${block ? 1 : 0}`,
     '[aria-checked="true"]',
   );
   // 方向键后要聚焦的新选项。等它成为「当前可聚焦项」（React 提交完 aria-checked / tabIndex）再聚焦，
@@ -78,7 +82,13 @@ export function SegmentedControl<T extends string = string>({
       ref={listRef}
       role="radiogroup"
       data-sliding={indicator.visible ? 'true' : undefined}
-      className={cx('cd-tabs', 'cd-seg', className)}
+      className={cx(
+        'cd-tabs',
+        'cd-seg',
+        size === 'sm' && 'cd-tabs--sm',
+        block && 'cd-tabs--block',
+        className,
+      )}
       aria-disabled={disabled || undefined}
       onKeyDown={onKey}
       {...rest}

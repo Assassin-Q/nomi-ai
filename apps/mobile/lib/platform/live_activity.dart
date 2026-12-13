@@ -462,7 +462,33 @@ class LiveActivityController {
       }
     }
 
-    if (picked == null) return LiveIslandState.empty;
+    if (picked == null) {
+      if (client.supportsBots && client.pendingBotInboxCount > 0 && !_screen.workbenchVisible) {
+        final first = client.botInbox.firstOrNull;
+        final isEn = prefs.language == 'en';
+        final botRunning = client.bots.fold(0, (sum, b) => sum + b.runningCount);
+        final count = client.pendingBotInboxCount;
+        return LiveIslandState(
+          active: true,
+          status: SessionStatus.waitingApproval,
+          sessionId: first != null ? 'bot:${first.botId}' : '',
+          sessionTitle: first != null && first.botName.isNotEmpty
+              ? first.botName
+              : (isEn ? 'Bot Approval' : 'Bot 审批'),
+          backend: 'nomi',
+          hostName: client.conn?.hostname ?? '',
+          stepSummary: first?.summary ?? '',
+          runningCount: running.length + botRunning,
+          approvalCount: count,
+          canQuickApprove: false,
+          badgeText: count > 1
+              ? (isEn ? 'Approve · $count' : '待审批 · $count')
+              : (isEn ? 'Approve' : '待审批'),
+          updatedAtMs: first?.createdAt ?? DateTime.now().millisecondsSinceEpoch,
+        );
+      }
+      return LiveIslandState.empty;
+    }
 
     final target = picked.session;
     final sessionId = picked.sessionId;

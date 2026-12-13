@@ -7,6 +7,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/clisdk"
 	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/core/chat/convstore"
 )
 
@@ -60,7 +61,15 @@ func slimTraceJSON(raw json.RawMessage) json.RawMessage {
 	for _, ev := range merged {
 		for _, key := range []string{"input", "output", "detail", "text", "markdown"} {
 			if v, ok := ev[key]; ok {
-				ev[key] = truncateJSONString(v, displayTraceFieldMax)
+				s, ok := traceJSONString(v)
+				if !ok || utf8.RuneCountInString(s) <= displayTraceFieldMax {
+					continue
+				}
+				// 只回传截断前的估算数值，避免为统计把完整工具结果发往视图。
+				if (key == "input" || key == "output") && traceEventType(ev) == "tool" {
+					ev[key+"TokenEstimate"] = strconv.AppendInt(nil, int64(clisdk.EstimateTraceTokens(s)), 10)
+				}
+				ev[key], _ = json.Marshal(string([]rune(s)[:displayTraceFieldMax]) + "…")
 			}
 		}
 	}
@@ -258,23 +267,6 @@ func mergeDisplayThinkingEvents(arr []map[string]json.RawMessage) []map[string]j
 	}
 	flush()
 	return out
-}
-
-func truncateJSONString(raw json.RawMessage, maxRunes int) json.RawMessage {
-	var s string
-	if json.Unmarshal(raw, &s) != nil {
-		return raw
-	}
-	if utf8.RuneCountInString(s) <= maxRunes {
-		return raw
-	}
-	r := []rune(s)
-	trimmed := string(r[:maxRunes]) + "…"
-	b, err := json.Marshal(trimmed)
-	if err != nil {
-		return raw
-	}
-	return b
 }
 
 // fitMessageBytes：从窗口头部丢掉更早消息直到不超过 maxBytes（至少留 1 条）。

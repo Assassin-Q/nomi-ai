@@ -40,9 +40,12 @@ import {
   normalizeSettingsTarget,
   resolveUsageSubTab,
   SECTION_TABS,
+  SETTINGS_NAV_CATEGORIES,
   SETTINGS_NAV_GROUPS,
   SETTINGS_SECTIONS,
   tabOf as pickTab,
+  type SettingsNavCategory,
+  type SettingsNavCategoryId,
   type SettingsSection,
   type SettingsSectionInput,
   type SettingsTab,
@@ -53,7 +56,15 @@ import { ThemeSettings } from './ThemeSettings';
 import { TranscriptViewSettings } from './TranscriptViewSettings';
 import { VoiceSection } from './VoiceSection';
 
-export { SETTINGS_NAV_GROUPS, SETTINGS_SECTIONS, type SettingsSection, type SettingsTab };
+export {
+  SETTINGS_NAV_CATEGORIES,
+  SETTINGS_NAV_GROUPS,
+  SETTINGS_SECTIONS,
+  type SettingsNavCategory,
+  type SettingsNavCategoryId,
+  type SettingsSection,
+  type SettingsTab,
+};
 
 /**
  * 调试页只在开发版：生产构建里 import.meta.env.DEV 是常量 false，这个动态 import 连同 DebugSection 整段被去掉；
@@ -162,7 +173,7 @@ export const SettingsView: React.FC<Props> = ({
                   id="settings-appearance"
                   data-testid="settings-appearance"
                 >
-                  <ThemeSettings />
+                  <ThemeSettings onOpenStudio={(studioTab) => go('studio', studioTab)} />
                   <ConversationFontSizeSettings />
                   <TranscriptViewSettings />
                   <AppIconSettings />
@@ -207,7 +218,13 @@ export const SettingsView: React.FC<Props> = ({
         );
       }
       case 'studio':
-        return <WorkbenchStudioSection tab={tabOf('studio')} onTab={(x) => setTab('studio', x)} />;
+        return (
+          <WorkbenchStudioSection
+            tab={tabOf('studio')}
+            onTab={(x) => setTab('studio', x)}
+            go={go}
+          />
+        );
       case 'nomi':
         return (
           <NomiSection
@@ -263,9 +280,24 @@ export const SettingsView: React.FC<Props> = ({
       case 'knowledge':
         return <KnowledgeSection tab={tabOf('knowledge')} onTab={(x) => setTab('knowledge', x)} />;
       case 'ext':
-        return <ExtensionsPanel isVisible onClose={noop} />;
+        return (
+          <ExtensionsPanel
+            isVisible
+            onClose={noop}
+            initialTab={
+              rawSection === 'studio' && (deepLink?.tab as string | undefined) === 'hooks'
+                ? 'hooks'
+                : undefined
+            }
+          />
+        );
       case 'marketplace':
-        return <PluginMarketplaceTab onConfigureProvider={() => go('ai', 'providers')} />;
+        return (
+          <PluginMarketplaceTab
+            onConfigureProvider={() => go('ai', 'providers')}
+            onOpenWorkbenchPlugins={() => go('studio', 'plugins')}
+          />
+        );
       case 'computer':
         return <ComputerSection tab={tabOf('computer')} onTab={(x) => setTab('computer', x)} />;
       case 'connections':
@@ -295,28 +327,41 @@ export const SettingsView: React.FC<Props> = ({
         aria-label={t('ui.chat-settings.settings-sections')}
         data-testid="settings-nav"
       >
-        {SETTINGS_NAV_GROUPS.map((group, gi) => (
-          <div key={gi} className={styles.navSection}>
-            {group
-              .map((id) => SETTINGS_SECTIONS.find((x) => x.id === id)!)
-              .map((s) => (
-                <button
-                  key={s.id}
-                  type="button"
-                  className={`${styles.navItem} ${s.id === section ? styles.navActive : ''}`}
-                  aria-current={s.id === section ? 'page' : undefined}
-                  onClick={() => onSection(s.id)}
-                  data-testid={`settings-nav-${s.id}`}
-                  aria-label={collapsed ? t(s.label) : undefined}
-                >
-                  <span className={styles.navIcon}>
-                    <AppIcon icon={s.icon} size="nav" />
-                  </span>
-                  <span className={styles.navLabel}>{t(s.label)}</span>
-                </button>
-              ))}
-          </div>
-        ))}
+        {SETTINGS_NAV_CATEGORIES.map((cat) => {
+          const titleId = `settings-cat-title-${cat.id}`;
+          return (
+            <div
+              key={cat.id}
+              className={styles.navSection}
+              role="group"
+              aria-labelledby={!collapsed ? titleId : undefined}
+              aria-label={collapsed ? t(cat.label) : undefined}
+              data-testid={`settings-cat-${cat.id}`}
+            >
+              <div id={titleId} className={styles.navGroupTitle}>
+                {t(cat.label)}
+              </div>
+              {cat.items
+                .map((id) => SETTINGS_SECTIONS.find((x) => x.id === id)!)
+                .map((s) => (
+                  <button
+                    key={s.id}
+                    type="button"
+                    className={`${styles.navItem} ${s.id === section ? styles.navActive : ''}`}
+                    aria-current={s.id === section ? 'page' : undefined}
+                    onClick={() => onSection(s.id)}
+                    data-testid={`settings-nav-${s.id}`}
+                    aria-label={collapsed ? t(s.label) : undefined}
+                  >
+                    <span className={styles.navIcon}>
+                      <AppIcon icon={s.icon} size="nav" />
+                    </span>
+                    <span className={styles.navLabel}>{t(s.label)}</span>
+                  </button>
+                ))}
+            </div>
+          );
+        })}
       </nav>
       <main className={styles.content} aria-label={t(current.label)}>
         <div className={styles.inner}>

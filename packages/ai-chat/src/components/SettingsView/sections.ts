@@ -60,22 +60,16 @@ export const SETTINGS_SECTIONS: Array<{
     intro: 'ui.chat-settings.models-and-coding-intro',
   },
   {
-    id: 'usage',
-    icon: SETTINGS_ICONS.usage,
-    label: 'ui.chat-settings.usage-and-analytics',
-    intro: 'ui.chat-settings.token-usage-cost-and-how-each-provider-performs',
+    id: 'knowledge',
+    icon: SETTINGS_ICONS.knowledge,
+    label: 'ui.chat-settings.knowledge-memory',
+    intro: 'ui.chat-settings.knowledge-base-long-term-memory-and-schedule-all-local',
   },
   {
     id: 'computer',
     icon: SETTINGS_ICONS.computer,
     label: 'ui.chat-settings.computer-section',
     intro: 'ui.chat-settings.computer-section-intro',
-  },
-  {
-    id: 'knowledge',
-    icon: SETTINGS_ICONS.knowledge,
-    label: 'ui.chat-settings.knowledge-memory',
-    intro: 'ui.chat-settings.knowledge-base-long-term-memory-and-schedule-all-local',
   },
   {
     id: 'ext',
@@ -94,6 +88,12 @@ export const SETTINGS_SECTIONS: Array<{
     icon: SETTINGS_ICONS.connections,
     label: 'ui.providers-schedule.connections',
     intro: 'ui.providers-schedule.connections-intro',
+  },
+  {
+    id: 'usage',
+    icon: SETTINGS_ICONS.usage,
+    label: 'ui.chat-settings.usage-and-analytics',
+    intro: 'ui.chat-settings.token-usage-cost-and-how-each-provider-performs',
   },
   {
     id: 'privacy',
@@ -125,16 +125,50 @@ export const SETTINGS_SECTIONS: Array<{
     : []),
 ];
 
+export type SettingsNavCategoryId =
+  'preferences' | 'intelligence' | 'ecosystem' | 'governance' | 'system';
+
+export interface SettingsNavCategory {
+  id: SettingsNavCategoryId;
+  /** 分类标题（i18n key） */
+  label: string;
+  items: SettingsSection[];
+}
+
 /**
- * 侧栏分组（只用细分隔线，不加组标题）：基础 / AI 能力与花费 / 数据与扩展 / 关于（开发版下面多一个调试）。
+ * 侧栏 5 大分类（偏好与外观 / 智能体与能力 / 扩展与生态 / 用量与安全 / 系统与关于）。
  * 每个分区恰好出现一次，顺序与 SETTINGS_SECTIONS 一致。
  */
-export const SETTINGS_NAV_GROUPS: SettingsSection[][] = [
-  ['general', 'studio', 'nomi'],
-  ['ai', 'usage', 'computer'],
-  ['knowledge', 'ext', 'marketplace', 'connections', 'privacy', 'experimental'],
-  DEV ? ['about', 'debug'] : ['about'],
+export const SETTINGS_NAV_CATEGORIES: SettingsNavCategory[] = [
+  {
+    id: 'preferences',
+    label: 'ui.workbench.nav-cat-preferences',
+    items: ['general', 'studio'],
+  },
+  {
+    id: 'intelligence',
+    label: 'ui.workbench.nav-cat-intelligence',
+    items: ['nomi', 'ai', 'knowledge', 'computer'],
+  },
+  {
+    id: 'ecosystem',
+    label: 'ui.workbench.nav-cat-ecosystem',
+    items: ['ext', 'marketplace', 'connections'],
+  },
+  {
+    id: 'governance',
+    label: 'ui.workbench.nav-cat-governance',
+    items: ['usage', 'privacy'],
+  },
+  {
+    id: 'system',
+    label: 'ui.workbench.nav-cat-system',
+    items: DEV ? ['experimental', 'about', 'debug'] : ['experimental', 'about'],
+  },
 ];
+
+/** 侧栏分组二维列表（由 SETTINGS_NAV_CATEGORIES 派生，保持与既有测试及调用方兼容）。 */
+export const SETTINGS_NAV_GROUPS: SettingsSection[][] = SETTINGS_NAV_CATEGORIES.map((c) => c.items);
 
 /** 有标签页的分区：标签 id 与显示文案（文案作 i18n key，渲染时过 t()）。 */
 export const SECTION_TABS = {
@@ -148,8 +182,6 @@ export const SECTION_TABS = {
     { id: 'layout', label: 'ui.chat-settings.workbench-tab-layout' },
     { id: 'backgrounds', label: 'ui.chat-settings.workbench-tab-backgrounds' },
     { id: 'css', label: 'ui.chat-settings.workbench-tab-css' },
-    { id: 'agents', label: 'ui.chat-settings.workbench-tab-agents' },
-    { id: 'hooks', label: 'ui.chat-settings.workbench-tab-hooks' },
     { id: 'plugins', label: 'ui.chat-settings.workbench-tab-plugins' },
   ],
   nomi: [
@@ -162,6 +194,7 @@ export const SECTION_TABS = {
   ai: [
     { id: 'routing', label: 'ui.models.tab-routing' },
     { id: 'assistants', label: 'ui.models.tab-assistants' },
+    { id: 'custom-agents', label: 'ui.chat-settings.workbench-tab-agents' },
     // 三方供应商与本地模型分成两个标签（合在一页太长）
     { id: 'providers', label: 'ui.models.tab-providers' },
     { id: 'local', label: 'ui.models.tab-local' },
@@ -211,6 +244,12 @@ export function normalizeSettingsTarget(
   section: SettingsSectionInput,
   tab?: string,
 ): { section: SettingsSection; tab?: SettingsTab } {
+  if (section === 'studio' && tab === 'agents') {
+    return { section: 'ai', tab: 'custom-agents' };
+  }
+  if (section === 'studio' && tab === 'hooks') {
+    return { section: 'ext' };
+  }
   if (section === 'privacy' && tab === 'phone') {
     return { section: 'experimental' };
   }

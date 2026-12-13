@@ -206,7 +206,7 @@ export interface HarnessUsage {
   /** 仅 Nomi 对话：隐私模式在这一轮发给第三方供应商的内容里隐藏了几个密钥（含历史消息里的） */
   redacted?: number;
   /**
-   * 仅渲染端：从 CLI 会话记录算出的分项（加起来等于 contextTokens，见主进程 transcriptContext.ts）。
+   * 内核根据实际请求或 CLI 会话记录估算的上下文分项。
    * 有它时上下文环直接用，不再按 Nomi 落盘的消息估算。
    */
   breakdown?: ContextBreakdown;
@@ -244,6 +244,9 @@ export type HarnessTraceEvent =
       id?: string;
       input?: string;
       output?: string;
+      /** 截短展示前的工具文本估算，仅用于上下文分类。 */
+      inputTokenEstimate?: number;
+      outputTokenEstimate?: number;
       parentId?: string;
       at?: number;
       endedAt?: number;
@@ -663,7 +666,9 @@ export interface GitWorktreeList {
   worktrees: GitWorktree[];
 }
 export interface ContextBreakdown {
-  /** 系统提示（没有 toolDefs / memory 时也含工具定义与记忆：CLI 会话记录分不出来） */
+  /** CLI 未展示的上下文，无法进一步归因 */
+  unclassified?: number;
+  /** 系统提示（旧记录可能合并了工具定义与记忆） */
   system: number;
   /** 工具定义（Nomi 对话由内核分开计） */
   toolDefs?: number;

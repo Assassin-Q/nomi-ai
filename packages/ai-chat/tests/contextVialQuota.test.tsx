@@ -107,6 +107,38 @@ describe('ContextUsageBar optical vial & active-backend quota popover', () => {
     });
   });
 
+  it.each([
+    ['codex', 2_215_123, 1_227_915, 0, '55%'],
+    ['nomi', 1000, 900, 50, '90%'],
+    ['claude', 100, 800, 100, '80%'],
+  ] as const)(
+    'uses the input accounting of %s for cache hits',
+    async (backend, inputTokens, cacheReadTokens, cacheWriteTokens, pct) => {
+      render(
+        <ContextUsageBar
+          tab={backend === 'nomi' ? null : makeTab(backend, 'thirdParty')}
+          messages={[
+            {
+              id: 'a',
+              role: 'assistant',
+              text: 'ok',
+              at: 1,
+              usage: {
+                contextTokens: 103_730,
+                contextWindow: 258_400,
+                inputTokens,
+                cacheReadTokens,
+                cacheWriteTokens,
+              },
+            },
+          ]}
+        />,
+      );
+      fireEvent.click(screen.getByTestId('context-usage-toggle'));
+      expect((await screen.findByTestId('context-cache-hit-rate')).textContent).toContain(pct);
+    },
+  );
+
   it('always renders vertical vial + percentage capsule even on empty conversation', () => {
     render(<ContextUsageBar messages={[]} />);
     expect(screen.getByTestId('context-usage-bar')).toBeTruthy();

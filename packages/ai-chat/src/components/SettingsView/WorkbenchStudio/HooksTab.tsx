@@ -1,14 +1,12 @@
-import { Button, Icon, Input, Select, SettingsGroup, t } from '@nomi-ai/ui';
-import { IconPlayerPlay, IconPlus } from '@tabler/icons-react';
-import React, { useState, useSyncExternalStore } from 'react';
+import { Badge, Button, Icon, Input, Notice, Select, SettingsGroup, t } from '@nomi-ai/ui';
+import { IconCheck, IconPlayerPlay, IconPlus, IconRotate2 } from '@tabler/icons-react';
+import React, { useState } from 'react';
 
 import {
   HOOK_EVENTS,
   deleteHookRule,
   dispatchHookDryRun,
-  getHookRules,
   saveHookRule,
-  subscribeHookRules,
   type HookDispatchTrace,
   type HookEventName,
   type HookRule,
@@ -16,34 +14,45 @@ import {
 import { confirmDialog } from '../../ConfirmDialog';
 
 import { HookRuleCard } from './HookRuleCard';
+import { useStudioDrafts, type StudioDraftsController } from './useStudioDrafts';
 import styles from './WorkbenchStudioSection.module.css';
 
-export const HooksTab: React.FC = () => {
-  const rules = useSyncExternalStore(subscribeHookRules, getHookRules);
-  const [drafts, setDrafts] = useState<Record<string, HookRule>>({});
+interface Props {
+  drafts?: StudioDraftsController;
+}
+
+function stepTone(status: string): 'success' | 'neutral' | 'danger' | 'warning' {
+  if (status === 'applied') return 'success';
+  if (status === 'blocked') return 'warning';
+  if (status === 'error') return 'danger';
+  return 'neutral';
+}
+
+const HooksTabInner: React.FC<{ drafts: StudioDraftsController }> = ({ drafts }) => {
+  const { hooks: rules } = drafts;
   const [errorMsg, setErrorMsg] = useState('');
   const [testEvent, setTestEvent] = useState<HookEventName>('prompt:beforeBuild');
   const [testText, setTestText] = useState(() => t('ui.chat-settings.hook-dryrun-default-input'));
   const [trace, setTrace] = useState<HookDispatchTrace | null>(null);
 
-  const currentRule = (r: HookRule): HookRule => drafts[r.id] ?? r;
-
-  const patchRule = (id: string, base: HookRule, patch: Partial<HookRule>) => {
-    setDrafts((prev) => ({
-      ...prev,
-      [id]: { ...(prev[id] ?? base), ...patch },
-    }));
-  };
-
   const handleSave = async (rule: HookRule) => {
     setErrorMsg('');
     try {
-      await saveHookRule(rule);
-      setDrafts((prev) => {
-        const next = { ...prev };
-        delete next[rule.id];
-        return next;
-      });
+      await drafts.saveHook(rule);
+    } catch (err) {
+      setErrorMsg(String(err));
+    }
+  };
+
+  const handleToggleEnabled = async (raw: HookRule, enabled: boolean) => {
+    setErrorMsg('');
+    const dirty = drafts.isHookDirty(raw.id);
+    const cur = drafts.getHook(raw);
+    try {
+      await saveHookRule({ ...raw, enabled });
+      if (dirty) {
+        drafts.patchHook(raw.id, { ...raw, enabled }, { ...cur, enabled });
+      }
     } catch (err) {
       setErrorMsg(String(err));
     }
@@ -76,6 +85,7 @@ export const HooksTab: React.FC = () => {
     setErrorMsg('');
     try {
       await deleteHookRule(rule.id);
+      drafts.discardHook(rule.id);
     } catch (err) {
       setErrorMsg(String(err));
     }
@@ -84,6 +94,7 @@ export const HooksTab: React.FC = () => {
   const handleDryRun = async () => {
     setErrorMsg('');
     try {
+      await drafts.saveDirtyHooks();
       const res = await dispatchHookDryRun(testEvent, { text: testText });
       setTrace(res);
     } catch (err) {
@@ -92,8 +103,38 @@ export const HooksTab: React.FC = () => {
   };
 
   return (
-    <div className={styles.root}>
-      {errorMsg && <div className={styles.errorText}>{errorMsg}</div>}
+    <div className={styles.root} data-testid="ext-hooks-tab">
+      {drafts.dirtyHookCount > 0 && (
+        <Notice tone="warning" className={styles.unsavedBar} data-testid="workbench-unsaved-bar">
+          <span>{t('ui.workbench.unsaved-changes', String(drafts.dirtyHookCount))}</span>
+          <div className={styles.rowGroup}>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={drafts.discardHookDrafts}
+              disabled={drafts.savingAll}
+              data-testid="workbench-discard-all-btn"
+            >
+              <Icon icon={IconRotate2} size={14} />
+              {t('ui.workbench.discard-all')}
+            </Button>
+            <Button
+              size="sm"
+              variant="primary"
+              onClick={() => void drafts.saveDirtyHooks().catch(() => undefined)}
+              disabled={drafts.savingAll}
+              data-testid="workbench-save-all-btn"
+            >
+              <Icon icon={IconCheck} size={14} />
+              {t('ui.workbench.save-all')}
+            </Button>
+          </div>
+        </Notice>
+      )}
+
+      {(errorMsg || drafts.saveAllError) && (
+        <div className={styles.errorText}>{errorMsg || drafts.saveAllError}</div>
+      )}
 
       <SettingsGroup
         title={t('ui.chat-settings.hooks-rules-title')}
@@ -118,9 +159,12 @@ export const HooksTab: React.FC = () => {
             <HookRuleCard
               key={raw.id}
               raw={raw}
-              rule={currentRule(raw)}
-              onPatch={patchRule}
+              rule={drafts.getHook(raw)}
+              isDirty={drafts.isHookDirty(raw.id)}
+              onPatch={drafts.patchHook}
               onSave={(rule) => void handleSave(rule)}
+              onDiscard={drafts.discardHook}
+              onToggleEnabled={(r, en) => void handleToggleEnabled(r, en)}
               onDelete={(rule) => void handleDelete(rule)}
             />
           ))}
@@ -154,7 +198,7 @@ export const HooksTab: React.FC = () => {
           </div>
           <div className={styles.field}>
             <span className={styles.fieldLabel}>{t('ui.chat-settings.hook-dryrun-input')}</span>
-            <Input value={testText} onChange={(e) => setTestText(e.target.value)} />
+            <Input size="sm" value={testText} onChange={(e) => setTestText(e.target.value)} />
           </div>
         </div>
         {trace && (
@@ -164,6 +208,28 @@ export const HooksTab: React.FC = () => {
                 {t('ui.chat-settings.hook-dryrun-blocked', trace.blockReason ?? '')}
               </div>
             )}
+            <div className={styles.field}>
+              <span className={styles.fieldLabel}>{t('ui.workbench.hook-dryrun-steps-title')}</span>
+              {trace.steps.length === 0 ? (
+                <span className={styles.cardSub}>{t('ui.workbench.hook-dryrun-no-match')}</span>
+              ) : (
+                <div className={styles.stepList}>
+                  {trace.steps.map((st, idx) => (
+                    <div key={`${st.hookId}-${idx}`} className={styles.stepRow}>
+                      <strong>{st.hookName}</strong>
+                      <Badge tone={stepTone(st.status)}>{st.status}</Badge>
+                      <span className={styles.cardSub}>{st.durationMs}ms</span>
+                      {st.error && <span className={styles.errorText}>{st.error}</span>}
+                    </div>
+                  ))}
+                </div>
+              )}
+              {typeof trace.payload?.text === 'string' && (
+                <div className={styles.cardSub}>
+                  {t('ui.workbench.hook-dryrun-final-output', trace.payload.text)}
+                </div>
+              )}
+            </div>
             <pre className={styles.codeArea}>{JSON.stringify(trace, null, 2)}</pre>
           </div>
         )}
@@ -171,3 +237,11 @@ export const HooksTab: React.FC = () => {
     </div>
   );
 };
+
+const StandaloneHooksTab: React.FC = () => {
+  const drafts = useStudioDrafts();
+  return <HooksTabInner drafts={drafts} />;
+};
+
+export const HooksTab: React.FC<Props> = ({ drafts }) =>
+  drafts ? <HooksTabInner drafts={drafts} /> : <StandaloneHooksTab />;

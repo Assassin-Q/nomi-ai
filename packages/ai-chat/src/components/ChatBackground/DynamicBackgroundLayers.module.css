@@ -6,6 +6,14 @@
   overflow: hidden;
 }
 
+.rootInline {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
 .layer {
   position: absolute;
   inset: 0;

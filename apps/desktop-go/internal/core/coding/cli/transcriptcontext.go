@@ -9,29 +9,11 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/clisdk"
 	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/jsutil"
 )
 
 const transcriptTailBytes = 8 * 1024 * 1024
-
-func isCJK(r rune) bool {
-	return (r >= 0x2e80 && r <= 0x9fff) || (r >= 0xac00 && r <= 0xd7af) || (r >= 0xff00 && r <= 0xffef) || (r >= 0x3040 && r <= 0x30ff)
-}
-
-func estimateTokens(text string) float64 {
-	if text == "" {
-		return 0
-	}
-	cjk, other := 0.0, 0.0
-	for _, r := range text {
-		if isCJK(r) {
-			cjk++
-		} else {
-			other++
-		}
-	}
-	return math.Ceil(cjk + float64(other/4))
-}
 
 func blockText(v any) string {
 	if s, ok := v.(string); ok {
@@ -65,7 +47,7 @@ func lineCategories(j *util.Obj, into *tcats) {
 	switch j.Get("type") {
 	case "user":
 		if s, ok := content.(string); ok {
-			into.user += estimateTokens(s)
+			into.user += clisdk.EstimateTraceTokens(s)
 		} else if a, ok := content.([]any); ok {
 			for _, bv := range a {
 				b, _ := bv.(*util.Obj)
@@ -74,9 +56,9 @@ func lineCategories(j *util.Obj, into *tcats) {
 				}
 				switch b.Get("type") {
 				case "tool_result":
-					into.tools += estimateTokens(blockText(b.Get("content")))
+					into.tools += clisdk.EstimateTraceTokens(blockText(b.Get("content")))
 				case "text":
-					into.user += estimateTokens(strOr(b.Get("text")))
+					into.user += clisdk.EstimateTraceTokens(strOr(b.Get("text")))
 				}
 			}
 		}
@@ -89,15 +71,15 @@ func lineCategories(j *util.Obj, into *tcats) {
 				}
 				switch b.Get("type") {
 				case "text":
-					into.assistant += estimateTokens(strOr(b.Get("text")))
+					into.assistant += clisdk.EstimateTraceTokens(strOr(b.Get("text")))
 				case "thinking":
-					into.thinking += estimateTokens(strOr(b.Get("thinking")))
+					into.thinking += clisdk.EstimateTraceTokens(strOr(b.Get("thinking")))
 				case "tool_use":
 					in := b.Get("input")
 					if in == nil {
 						in = ""
 					}
-					into.tools += estimateTokens(strOr(b.Get("name")) + " " + util.Stringify(in))
+					into.tools += clisdk.EstimateTraceTokens(strOr(b.Get("name")) + " " + util.Stringify(in))
 				}
 			}
 		}
@@ -173,8 +155,6 @@ func requestContext(u *util.Obj) (float64, bool) {
 	return s, true
 }
 
-func jsRound(x float64) float64 { return math.Floor(float64(x) + 0.5) }
-
 // LastTranscriptContext = lastTranscriptContext（nil = null）。
 func LastTranscriptContext(text string) *util.Obj {
 	lines := strings.Split(text, "\n")
@@ -215,7 +195,6 @@ func LastTranscriptContext(text string) *util.Obj {
 		ctx   float64
 		model string
 	}
-	var first *struct{ ctx, before, output float64 }
 	for i := from; i < len(lines); i++ {
 		line := util.JSTrim(lines[i])
 		if !strings.HasPrefix(line, "{") {
@@ -236,10 +215,6 @@ func LastTranscriptContext(text string) *util.Obj {
 			}
 			usage, _ := msg.Get("usage").(*util.Obj)
 			if ctx, ok := requestContext(usage); ok {
-				if first == nil {
-					out, _ := tnum(usage.Get("output_tokens"))
-					first = &struct{ ctx, before, output float64 }{ctx, cats.sum(), out}
-				}
 				model := ""
 				if m, ok := msg.Get("model").(string); ok && !strings.HasPrefix(m, "<") {
 					model = m
@@ -264,20 +239,23 @@ func LastTranscriptContext(text string) *util.Obj {
 	if total == 0 {
 		return nil
 	}
-	est := cats.sum()
-	var sys float64
-	if first != nil {
-		sys = first.ctx - first.output - first.before
-	} else {
-		sys = total - est
+	// 记录可能只包含文件末尾、压缩摘要或部分工具结果。无法由可见文本解释的
+	// 输入单列，不能从第一条请求反推系统提示。仅在估算超出总量时按比例缩小。
+	scale := 1.0
+	if est := cats.sum(); est > total {
+		scale = total / est
 	}
-	sys = math.Max(0, math.Min(total, sys))
-	k := 0.0
-	if est > 0 {
-		k = math.Max(0, total-sys) / est
+	var cumulative, allocated float64
+	take := func(n float64) float64 {
+		cumulative += n
+		next := math.Round(cumulative * scale)
+		delta := next - allocated
+		allocated = next
+		return delta
 	}
-	breakdown := util.NewObj("system", jsRound(sys), "user", jsRound(cats.user*k), "assistant", jsRound(cats.assistant*k),
-		"tools", jsRound(cats.tools*k), "thinking", jsRound(cats.thinking*k))
+	breakdown := util.NewObj("system", 0.0, "user", take(cats.user), "assistant", take(cats.assistant),
+		"tools", take(cats.tools), "thinking", take(cats.thinking))
+	breakdown.Set("unclassified", total-allocated)
 	o := util.NewObj("contextTokens", total)
 	if last != nil && last.model != "" {
 		o.Set("model", last.model)

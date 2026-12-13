@@ -899,4 +899,200 @@ describe('托管主对话插入（#502）', () => {
     expect(ok).toBe(false);
     expect(fake.inputs('conversations.runtimeSteer')).toHaveLength(1);
   });
+
+  it('AiChatContext resendFrom 在重发、编辑与续接重试时保留图片附件，并在底座不支持附件时在 rewind 前中止', async () => {
+    const attId = '0123456789abcdef01234567';
+    const attUrl = `chat-asset://attachments/c_managed/${attId}`;
+    let attachmentsSupported = true;
+    const fake = installFakeApi({
+      'conversations.runtimeState': () => ({
+        id: 'c_managed',
+        backend: 'api',
+        capabilities: { attachments: attachmentsSupported },
+      }),
+    });
+
+    const m1: ChatMessage = {
+      id: 'u1',
+      role: 'user',
+      content: '看下这张图',
+      timestamp: 1,
+      images: [{ thumb: attUrl, url: attUrl, width: 100, height: 80, source: 'paste' }],
+    };
+    const a1: ChatMessage = { id: 'a1', role: 'assistant', content: 'reply1', timestamp: 2 };
+    let canonicalHistory: ChatMessage[] = [m1, a1];
+
+    const rewindManagedConversation = vi.fn(async (_id: string, targetId: string) => {
+      const cut = canonicalHistory.findIndex((m) => m.id === targetId);
+      canonicalHistory = cut >= 0 ? canonicalHistory.slice(0, cut) : canonicalHistory;
+      return canonicalHistory;
+    });
+    const sendManagedConversation = vi.fn(
+      async (
+        _id: string,
+        text: string,
+        onUpdate: (messages: ChatMessage[]) => void,
+        _signal?: AbortSignal,
+        options?: {
+          messageId?: string;
+          images?: string[];
+          retry?: { messageId: string; turnId: string };
+        },
+      ) => {
+        const retryId = options?.retry?.messageId;
+        if (retryId) {
+          const cut = canonicalHistory.findIndex((m) => m.id === retryId);
+          if (cut >= 0) canonicalHistory = canonicalHistory.slice(0, cut + 1);
+          canonicalHistory = [
+            ...canonicalHistory,
+            {
+              id: `reply_${retryId}_2`,
+              role: 'assistant',
+              content: `resumed:${text}`,
+              timestamp: 12,
+            },
+          ];
+          onUpdate(canonicalHistory);
+          return;
+        }
+        const uid = options?.messageId ?? 'u_new';
+        canonicalHistory = [
+          ...canonicalHistory,
+          {
+            id: uid,
+            role: 'user',
+            content: text,
+            timestamp: 10,
+            ...(options?.images?.length
+              ? {
+                  images: [{ thumb: attUrl, url: attUrl, width: 100, height: 80, source: 'paste' }],
+                }
+              : {}),
+          },
+          { id: `reply_${uid}`, role: 'assistant', content: `answered:${text}`, timestamp: 11 },
+        ];
+        onUpdate(canonicalHistory);
+      },
+    );
+
+    const managedIpc = {
+      currentConversationId: () => 'c_managed',
+      ensureConversationId: () => 'c_managed',
+      isManagedConversation: (id: string) => id === 'c_managed',
+      conversationStore: () => ({
+        get: () => ({ id: 'c_managed', backend: 'nomi' }),
+        getMessages: () => canonicalHistory,
+        setMessages: forbidden(),
+      }),
+      getChatHistory: vi.fn(async () => canonicalHistory),
+      getConfig: vi.fn(async () => ({
+        theme: 'light',
+        language: 'zh-CN',
+        fontSize: 14,
+        autoSave: true,
+        maxHistoryLength: 1000,
+      })),
+      updateConfig: vi.fn(),
+      listConversations: vi.fn(async () => []),
+      newConversation: vi.fn(async () => 'c_managed'),
+      switchConversation: vi.fn(),
+      rewindManagedConversation,
+      sendManagedConversation,
+      sendMessage: forbidden(),
+      sendStreamMessage: forbidden(),
+      saveMessage: forbidden(),
+      saveMessageTo: forbidden(),
+      clearChatHistory: forbidden(),
+    } as unknown as IPCClient;
+
+    const dummyClient = {
+      chat: {
+        sendMessage: vi.fn(async () => ({ content: '' })),
+        stream: async function* () {},
+        abort: vi.fn(),
+      },
+      memory: { userProfile: { get: () => undefined, set: vi.fn() } },
+      dispose: vi.fn(),
+    } as unknown as ClientAIClient;
+
+    let chatApi!: ReturnType<typeof useAiChat>;
+    const Probe = () => {
+      chatApi = useAiChat();
+      return null;
+    };
+    render(
+      <AiChatContextProvider client={dummyClient}>
+        <Probe />
+      </AiChatContextProvider>,
+    );
+
+    await act(async () => {
+      chatApi.dispatch({ type: 'SET_IPC_CLIENT', payload: managedIpc });
+    });
+    await act(async () => {
+      await chatApi.actions.loadChatHistory();
+    });
+
+    // 1. 编辑重发：带回原图片并保留气泡 images
+    await act(async () => {
+      await chatApi.actions.resendFrom('u1', '改个问题再看图');
+    });
+    expect(rewindManagedConversation).toHaveBeenCalledTimes(1);
+    expect(sendManagedConversation.mock.calls.at(-1)![4]).toMatchObject({
+      images: [`conversation-attachment:${attId}`],
+    });
+    const editedUserId = chatApi.state.messages[0]!.id;
+    expect(chatApi.state.messages[0]!.images).toHaveLength(1);
+
+    // 2. 重新生成已完成轮次：同样带回图片
+    await act(async () => {
+      await chatApi.actions.resendFrom(editedUserId);
+    });
+    expect(rewindManagedConversation).toHaveBeenCalledTimes(2);
+    expect(sendManagedConversation.mock.calls.at(-1)![4]).toMatchObject({
+      images: [`conversation-attachment:${attId}`],
+    });
+    expect(sendManagedConversation.mock.calls.at(-1)![4]?.retry).toBeUndefined();
+
+    // 3. 失败轮次点重试（resume: true）：同时传递 retry 与 images
+    const retryUserId = chatApi.state.messages[0]!.id;
+    canonicalHistory = [
+      chatApi.state.messages[0]!,
+      {
+        id: 'partial_err',
+        role: 'assistant',
+        content: 'half',
+        error: 'gateway disconnected',
+        timestamp: 13,
+      },
+    ];
+    await act(async () => {
+      await chatApi.actions.loadChatHistory();
+    });
+    await act(async () => {
+      await chatApi.actions.resendFrom(retryUserId);
+    });
+    expect(rewindManagedConversation).toHaveBeenCalledTimes(2);
+    expect(sendManagedConversation.mock.calls.at(-1)![4]).toMatchObject({
+      images: [`conversation-attachment:${attId}`],
+      retry: { messageId: retryUserId, turnId: `turn_${retryUserId}` },
+    });
+
+    // 4. 若当前底座不支持附件，编辑/重新生成必须在 rewind 之前拒绝并设置错误，不破坏历史
+    canonicalHistory = [
+      chatApi.state.messages[0]!,
+      { id: 'done_2', role: 'assistant', content: 'ok', timestamp: 14 },
+    ];
+    await act(async () => {
+      await chatApi.actions.loadChatHistory();
+    });
+    attachmentsSupported = false;
+    await act(async () => {
+      await chatApi.actions.resendFrom(retryUserId, '不支持附件的底座重发');
+    });
+    expect(rewindManagedConversation).toHaveBeenCalledTimes(2);
+    expect(sendManagedConversation).toHaveBeenCalledTimes(3);
+    expect(chatApi.state.error).toBeTruthy();
+    expect(fake.inputs('conversations.runtimeState').length).toBeGreaterThan(0);
+  });
 });

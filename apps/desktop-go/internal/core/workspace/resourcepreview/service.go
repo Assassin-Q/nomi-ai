@@ -160,12 +160,43 @@ func isGitWorktreeDir(dir string) bool {
 		(strings.Contains(head, "/worktrees/") || strings.Contains(head, `\worktrees\`))
 }
 
+func isASCIIAlpha(b byte) bool {
+	return (b >= 'A' && b <= 'Z') || (b >= 'a' && b <= 'z')
+}
+
+func normalizeWindowsDrivePath(p string) string {
+	if runtime.GOOS == "windows" && len(p) >= 4 && p[0] == '/' && isASCIIAlpha(p[1]) && p[2] == ':' && (p[3] == '/' || p[3] == '\\') {
+		return p[1:]
+	}
+	return p
+}
+
+func msysDrivePath(raw string) (string, bool) {
+	if runtime.GOOS == "windows" && len(raw) >= 3 && raw[0] == '/' && isASCIIAlpha(raw[1]) && raw[2] == '/' {
+		return fmt.Sprintf("%c:%s", raw[1], filepath.FromSlash(raw[2:])), true
+	}
+	return "", false
+}
+
+func resolveExistingPath(candidate string) (string, string, bool) {
+	abs, absErr := filepath.Abs(candidate)
+	if absErr != nil {
+		return "", "", false
+	}
+	real, symErr := filepath.EvalSymlinks(abs)
+	if symErr != nil {
+		return "", "", false
+	}
+	return abs, real, true
+}
+
 // Open never grants a directory. Outside a known workspace, the UI must request explicit file consent.
 func (s *Service) Open(cwd, input, home string, allowOutside bool, source ...bool) Result {
 	p := strings.TrimSpace(input)
 	if strings.ContainsRune(p, 0) || p == "" {
 		return fail("invalid")
 	}
+	p = normalizeWindowsDrivePath(p)
 	isHome := strings.HasPrefix(p, "~/") || strings.HasPrefix(p, `~\`)
 	isElided := strings.HasPrefix(p, ".../") || strings.HasPrefix(p, "…/")
 	if isHome {
@@ -186,6 +217,10 @@ func (s *Service) Open(cwd, input, home string, allowOutside bool, source ...boo
 		p = found
 	}
 	rawRel := ""
+	rawLeadSlash := ""
+	if runtime.GOOS != "windows" && !isHome && !isElided && strings.HasPrefix(p, "/") && !strings.HasPrefix(p, "//") && !strings.Contains(p, "..") {
+		rawLeadSlash = strings.TrimPrefix(p, "/")
+	}
 	if !filepath.IsAbs(p) {
 		if cwd == "" {
 			return fail("workspace")
@@ -202,11 +237,24 @@ func (s *Service) Open(cwd, input, home string, allowOutside bool, source ...boo
 	real, err := filepath.EvalSymlinks(p)
 	if err != nil && errors.Is(err, os.ErrNotExist) && rawRel != "" {
 		if stripped, ok := stripLeadingRootName(cwd, rawRel); ok {
-			alt := filepath.Join(cwd, stripped)
-			if altAbs, absErr := filepath.Abs(alt); absErr == nil {
-				if altReal, symErr := filepath.EvalSymlinks(altAbs); symErr == nil {
+			if altAbs, altReal, ok := resolveExistingPath(filepath.Join(cwd, stripped)); ok {
+				p, real, err = altAbs, altReal, nil
+			}
+		}
+		if err != nil {
+			if msys, ok := msysDrivePath(rawRel); ok {
+				if altAbs, altReal, ok := resolveExistingPath(msys); ok {
 					p, real, err = altAbs, altReal, nil
 				}
+			}
+		}
+	}
+	if err != nil && errors.Is(err, os.ErrNotExist) && runtime.GOOS != "windows" && cwd != "" && rawLeadSlash != "" {
+		if altAbs, altReal, ok := resolveExistingPath(filepath.Join(cwd, rawLeadSlash)); ok {
+			p, real, err = altAbs, altReal, nil
+		} else if stripped, ok := stripLeadingRootName(cwd, rawLeadSlash); ok {
+			if altAbs, altReal, ok := resolveExistingPath(filepath.Join(cwd, stripped)); ok {
+				p, real, err = altAbs, altReal, nil
 			}
 		}
 	}
@@ -225,7 +273,11 @@ func (s *Service) Open(cwd, input, home string, allowOutside bool, source ...boo
 		}
 	}
 	if !inside && !allowOutside {
-		return Result{Code: "authorization", Path: real}
+		result := Result{Code: "authorization", Path: real}
+		if info, statErr := os.Stat(real); statErr == nil && info.IsDir() {
+			result.Kind = "directory"
+		}
+		return result
 	}
 	f, err := os.Open(real)
 	if err != nil {
@@ -233,13 +285,23 @@ func (s *Service) Open(cwd, input, home string, allowOutside bool, source ...boo
 	}
 	defer f.Close()
 	st, err := f.Stat()
-	if err != nil || !st.Mode().IsRegular() {
+	if err != nil {
 		return fail("unsupported")
 	}
 	// Reject a path replacement between resolution and opening.
 	now, err := os.Stat(real)
 	if err != nil || !os.SameFile(st, now) {
 		return fail("changed")
+	}
+	if st.IsDir() {
+		token, err := s.grant(real, st)
+		if err != nil {
+			return fail("read")
+		}
+		return Result{OK: true, Path: real, Kind: "directory", URL: Prefix + token}
+	}
+	if !st.Mode().IsRegular() {
+		return fail("unsupported")
 	}
 	kind := kindOf(real)
 	// Diff editors request source text explicitly. Default HTML/image previews

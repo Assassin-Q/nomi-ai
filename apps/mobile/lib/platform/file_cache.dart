@@ -34,6 +34,7 @@ class FileCache implements Cache {
 
   // session ids are like "c:chat1" / "t:tab1": encode so any id is a safe file name
   File _transcript(String id) => _f('t_${b64urlEncode(utf8.encode(id))}.json');
+  File _botTimeline(String id) => _f('bt_${b64urlEncode(utf8.encode(id))}.json');
 
   Future<T> _serialized<T>(Future<T> Function() op) {
     final next = _writeChain.then((_) => op());
@@ -85,6 +86,31 @@ class FileCache implements Cache {
         await _write(_transcript(id), jsonEncode(keep));
         await _prune();
       });
+
+  @override
+  Future<List<BotSummary>> loadBots() async =>
+      decodeList(await _read(_f('bots.json')), BotSummary.fromJson);
+
+  @override
+  Future<void> saveBots(List<BotSummary> list) => _serialized(
+        () => _write(_f('bots.json'), jsonEncode(list.map((b) => b.toJson()).toList())),
+      );
+
+  @override
+  Future<BotTimeline?> loadBotTimeline(String botId) async {
+    final raw = await _read(_botTimeline(botId));
+    if (raw == null) return null;
+    try {
+      return BotTimeline.fromJson(jsonDecode(raw));
+    } on FormatException {
+      return null;
+    }
+  }
+
+  @override
+  Future<void> saveBotTimeline(String botId, BotTimeline timeline) => _serialized(
+        () => _write(_botTimeline(botId), jsonEncode(timeline.toJson())),
+      );
 
   Future<void> _prune() async {
     if (!await dir.exists()) return;

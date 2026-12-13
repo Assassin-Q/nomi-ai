@@ -490,7 +490,9 @@ const AiChatContent: React.FC = () => {
     [openSettingsPanel],
   );
   const wbState = useSyncExternalStore(subscribeWorkbench, getWorkbenchState);
-  const sidebarHiddenByPreset = !wbState.safeMode && activeWorkbenchPreset(wbState).hideSidebar;
+  const activePreset = activeWorkbenchPreset(wbState);
+  const sidebarHiddenByPreset = !wbState.safeMode && activePreset.hideSidebar;
+  const sideWorkspaceHiddenByPreset = !wbState.safeMode && activePreset.hideSideWorkspace;
   const sidebarUnavailable = panels.sidebarCollapsed || sidebarHiddenByPreset;
 
   /**
@@ -499,21 +501,23 @@ const AiChatContent: React.FC = () => {
    */
   const sidebarLead = (
     <>
-      <button
-        type="button"
-        className="app-titlebar-toggle"
-        // 在整页（任务 / 素材库）里回到对话；设置弹窗打开时先关闭弹窗
-        onClick={() => {
-          if (panels.settings) closeSettings();
-          else if (mainHidden) leavePage();
-          else panels.toggleSidebar();
-        }}
-        aria-label={sidebarToggleLabels(panels.sidebarCollapsed).label}
-        aria-pressed={!panels.sidebarCollapsed}
-        data-testid="pill-sidebar-toggle"
-      >
-        <Icon icon={House} size={16} />
-      </button>
+      {(!sidebarHiddenByPreset || Boolean(panels.settings) || mainHidden) && (
+        <button
+          type="button"
+          className="app-titlebar-toggle"
+          // 在整页（任务 / 素材库）里回到对话；设置弹窗打开时先关闭弹窗
+          onClick={() => {
+            if (panels.settings) closeSettings();
+            else if (mainHidden) leavePage();
+            else panels.toggleSidebar();
+          }}
+          aria-label={sidebarToggleLabels(panels.sidebarCollapsed).label}
+          aria-pressed={!panels.sidebarCollapsed}
+          data-testid="pill-sidebar-toggle"
+        >
+          <Icon icon={House} size={16} />
+        </button>
+      )}
       {sidebarUnavailable && (
         <>
           <UserMenu
@@ -580,7 +584,7 @@ const AiChatContent: React.FC = () => {
     [rail.messages],
   );
   // 对话旁那一栏：子任务 / 文件标签，或右栏的未提交文件预览（挂载点）
-  const centerOpen = side.open;
+  const centerOpen = side.open && !sideWorkspaceHiddenByPreset;
   const centerP = usePresence(centerOpen, 205);
   const centerRendered = !!centerP.value;
   // 拖动收起后再次展开：把分栏比例回到收起前的值（标准见 hooks/useRestoreOnReopen）
@@ -607,14 +611,18 @@ const AiChatContent: React.FC = () => {
   const sessionTools = (
     <SessionTools
       messages={rail.messages}
-      rail={pane ? { open: side.open, onToggle: toggleSidePane } : null}
+      rail={
+        pane && !sideWorkspaceHiddenByPreset ? { open: side.open, onToggle: toggleSidePane } : null
+      }
       hideDetails={sideMax}
     />
   );
   const titleBarSessionTools = (hideDetails: boolean, hideRailToggle = false) => (
     <SessionTools
       messages={rail.messages}
-      rail={pane ? { open: side.open, onToggle: toggleSidePane } : null}
+      rail={
+        pane && !sideWorkspaceHiddenByPreset ? { open: side.open, onToggle: toggleSidePane } : null
+      }
       hideDetails={hideDetails}
       hideRailToggle={hideRailToggle}
     />
@@ -670,7 +678,7 @@ const AiChatContent: React.FC = () => {
             <WorkbenchRuntime />
             <ChatBackgroundLayer />
             <AppTitleBar
-              sidebarCollapsed={panels.sidebarCollapsed}
+              sidebarCollapsed={sidebarUnavailable}
               /* 顶栏只留会话标题与右侧的工具：标签栏（文件栏）排在会话标题下方自成一行（二级栏目），
                  右栏工具在面板自己头上；两者都不再 portal 进顶栏，顶栏也就不会和会话标题挤在一起。 */
               filesOpen={false}
@@ -678,8 +686,8 @@ const AiChatContent: React.FC = () => {
               /* 侧边铺满 / 对话被文档覆盖时没有「主会话列」可对齐，会话标题改为整条顶栏居中 */
               centerTitle={sideMax || centerCovered}
               lead={titleBar ? sidebarLead : undefined}
-              /* layoutKey 带上模式：切 Agents / CLI 或布局预设隐藏侧栏时顶栏重挂测量一次 */
-              layoutKey={`${openPage}:${sideMax}:${sideSplit}:${centerCovered}:${details?.visible}:${paneLayout.split}:${hasAgents}:${uiMode}:${sidebarHiddenByPreset}`}
+              /* layoutKey 带上模式：切 Agents / CLI 或布局预设隐藏侧栏/工作区时顶栏重挂测量一次 */
+              layoutKey={`${openPage}:${sideMax}:${sideSplit}:${centerCovered}:${details?.visible}:${paneLayout.split}:${hasAgents}:${uiMode}:${sidebarHiddenByPreset}:${sideWorkspaceHiddenByPreset}`}
               onToggleSidebar={panels.toggleSidebar}
               title={
                 <TitleBarTitle
@@ -693,7 +701,7 @@ const AiChatContent: React.FC = () => {
                   <SplitTitleBarPanes
                     tabOf={paneLayout.tabOf}
                     workspace={
-                      pane
+                      pane && !sideWorkspaceHiddenByPreset
                         ? {
                             open: side.open,
                             focusedChangesCount,
@@ -723,7 +731,7 @@ const AiChatContent: React.FC = () => {
               }
             />
             <Sidebar
-              collapsed={panels.sidebarCollapsed}
+              collapsed={sidebarUnavailable}
               pill={titleBar ? undefined : sidebarLead}
               footerLeading={sidebarFooterLeading}
               footerTrailing={sidebarFooterTrailing}

@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { resetConfirmDialogForTest } from '../src/components/ConfirmDialog';
 import {
   SettingsView,
+  SETTINGS_NAV_CATEGORIES,
   SETTINGS_NAV_GROUPS,
   SETTINGS_SECTIONS,
   type SettingsSection,
@@ -84,6 +85,9 @@ describe('SettingsView 导航收起（跟随对话侧栏）', () => {
       </AiChatContextProvider>,
     );
     expect(r.getByTestId('settings-nav').getAttribute('data-collapsed')).toBe('true');
+    expect(r.getByTestId('settings-cat-intelligence').getAttribute('aria-label')).toBe(
+      '智能体与能力',
+    );
     const ai = r.getByTestId('settings-nav-ai');
     expect(ai.getAttribute('aria-label')).toBe('模型与 Agents');
     expect(ai.getAttribute('title')).toBeNull();
@@ -281,12 +285,13 @@ describe('SettingsView 合并后的标签页分区', () => {
     cleanup();
   });
 
-  it('模型与 Agents：五个标签，三方供应商与本地模型分开', () => {
+  it('模型与 Agents：六个标签，包含自定义 Agents 与驱动，三方供应商与本地模型分开', () => {
     const r = render(<Harness onClose={() => undefined} start="ai" />);
     const page = 'settings-ai-page';
     expect([...tabs(r, page)].map((x) => x.textContent)).toEqual([
       '任务与成本路由',
       'Agents 与账号',
+      '自定义 Agents 与驱动',
       '三方供应商',
       '本地模型',
       '监视与会话',
@@ -398,7 +403,7 @@ describe('SettingsView 合并后的标签页分区', () => {
     expect(within(q).getByRole('tablist')).toBeTruthy();
   }, 20_000);
 
-  it('菜单有 13 个分区：工作台定制与 Nomi 紧跟通用，模型与 Agents 合并为 ai，插件市场紧跟扩展，实验性功能在隐私之后，关于在最后', () => {
+  it('菜单有 13 个分区，分为 5 个带标题分类', () => {
     const r = render(<Harness onClose={() => undefined} />);
     const ids = r
       .getAllByTestId(/^settings-nav-/)
@@ -408,16 +413,28 @@ describe('SettingsView 合并后的标签页分区', () => {
       'studio',
       'nomi',
       'ai',
-      'usage',
-      'computer',
       'knowledge',
+      'computer',
       'ext',
       'marketplace',
       'connections',
+      'usage',
       'privacy',
       'experimental',
       'about',
     ]);
+    const expectedCatTitles: Record<string, string> = {
+      preferences: '偏好与外观',
+      intelligence: '智能体与能力',
+      ecosystem: '扩展与生态',
+      governance: '用量与安全',
+      system: '系统与关于',
+    };
+    for (const cat of SETTINGS_NAV_CATEGORIES) {
+      const group = r.getByTestId(`settings-cat-${cat.id}`);
+      expect(group.getAttribute('role')).toBe('group');
+      expect(group.textContent).toContain(expectedCatTitles[cat.id]);
+    }
   });
 
   it('通用：默认「通用」，还有快捷键 / 语音 / 通知标签（已归档的对话挪到了 Nomi）', () => {

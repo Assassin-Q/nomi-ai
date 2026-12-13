@@ -44,6 +44,7 @@ import { dirtyReviewDrafts, dropReviewDrafts } from '../SessionWorkspace/reviewD
 import { CodeDocument } from './CodeDocument';
 import { resolveCodeLanguage } from './codeSyntax';
 import { codeViewAt, revealCodeLine } from './codeViewModel';
+import { DirectoryDocument } from './DirectoryDocument';
 import type { DocumentAnchor } from './documentAnchor';
 import type { DocumentNavigation } from './documentNavigation';
 import type { MarkdownReplaceHandle } from './EditableMarkdown';
@@ -344,13 +345,24 @@ export const ResourcePreview: React.FC<{
           }
         }
         if (!stale && result.code === 'authorization') {
+          const directory = result.kind === 'directory';
           const approved = await confirmDialog({
-            title: t('ui.session-workspace.preview-authorize-title'),
+            title: t(
+              directory
+                ? 'ui.session-workspace.preview-authorize-directory-title'
+                : 'ui.session-workspace.preview-authorize-title',
+            ),
             message: t(
-              'ui.session-workspace.preview-authorize-message',
+              directory
+                ? 'ui.session-workspace.preview-authorize-directory-message'
+                : 'ui.session-workspace.preview-authorize-message',
               result.path ?? resolvedPath,
             ),
-            confirmLabel: t('ui.session-workspace.preview-authorize-file'),
+            confirmLabel: t(
+              directory
+                ? 'ui.session-workspace.preview-authorize-directory'
+                : 'ui.session-workspace.preview-authorize-file',
+            ),
           });
           if (approved && !stale) {
             allowOutside = true;
@@ -809,23 +821,30 @@ export const ResourcePreview: React.FC<{
           if (!cwd || !abs) return;
           fileMenuFromEvent(
             event,
-            { cwd, path: abs, name: basename(abs), kind: 'file' },
+            {
+              cwd,
+              path: abs,
+              name: basename(abs),
+              kind: result?.kind === 'directory' ? 'dir' : 'file',
+            },
             fileMenu.open,
           );
         }}
       >
-        <PreviewFilePicker
-          key={active.key}
-          url={result?.url}
-          path={result?.path ?? resourceTarget(active.href)?.path ?? active.href}
-          scope={context.scope}
-          onOpen={(href, origin) => {
-            guarded(() => {
-              onOpen(href, origin);
-              root.current?.focus({ preventScroll: true });
-            });
-          }}
-        />
+        {result?.kind !== 'directory' && (
+          <PreviewFilePicker
+            key={active.key}
+            url={result?.url}
+            path={result?.path ?? resourceTarget(active.href)?.path ?? active.href}
+            scope={context.scope}
+            onOpen={(href, origin) => {
+              guarded(() => {
+                onOpen(href, origin);
+                root.current?.focus({ preventScroll: true });
+              });
+            }}
+          />
+        )}
         <div className={styles.actions} data-testid="preview-floating-actions">
           {edit &&
             (!embedded ||
@@ -1020,7 +1039,9 @@ export const ResourcePreview: React.FC<{
         {result?.truncated && (
           <p className={styles.notice}>{t('ui.session-workspace.preview-truncated')}</p>
         )}
-        <PreviewRenderBoundary resetKey={`${active.key}:${view.source}:${syntax}`}>
+        <PreviewRenderBoundary
+          resetKey={`${active.key}:${view.source}:${syntax}:${result?.kind ?? ''}`}
+        >
           {!result ? (
             <p className={styles.notice} role="status">
               {t('ui.session-workspace.preview-loading')}
@@ -1044,6 +1065,19 @@ export const ResourcePreview: React.FC<{
               }}
               onRendered={locateSource}
               onScroll={(top) => updateView({ sourceScroll: top })}
+            />
+          ) : result.kind === 'directory' ? (
+            <DirectoryDocument
+              key={active.key + ':' + reloadNonce}
+              path={result.path ?? active.href}
+              url={result.url}
+              scope={active.scope}
+              onOpen={(href, origin) => {
+                guarded(() => {
+                  onOpen(href, origin);
+                  root.current?.focus({ preventScroll: true });
+                });
+              }}
             />
           ) : result.kind === 'markdown' ? (
             <MarkdownDocument

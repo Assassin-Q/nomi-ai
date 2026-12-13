@@ -16,6 +16,30 @@ describe('shared resource links', () => {
     expect(resourceTarget('C:\\work\\a.ts:7:2')?.path).toBe('C:\\work\\a.ts');
     expect(resourceTarget('src/a.ts#L8')?.line).toBe(8);
     expect(resourceTarget('.../backend/internal/a.go')?.path).toBe('.../backend/internal/a.go');
+    expect(resourceTarget('./generated/reports/')?.path).toBe('./generated/reports/');
+    expect(
+      resourceTarget('D:\\xy\\gongjian\\var\\\u6c5f\u5c71\u8d44\u6599\u5bf9\u6bd4\\')?.path,
+    ).toBe('D:\\xy\\gongjian\\var\\\u6c5f\u5c71\u8d44\u6599\u5bf9\u6bd4\\');
+    expect(resourceTarget('/D:/self_git/nomi-ai/apps/computer_use.go')?.path).toBe(
+      'D:/self_git/nomi-ai/apps/computer_use.go',
+    );
+    expect(resourceTarget('/D:/self_git/nomi-ai/apps/computer_use.go:42')).toMatchObject({
+      path: 'D:/self_git/nomi-ai/apps/computer_use.go',
+      line: 42,
+    });
+    expect(resourceTarget('/D:%5Cself_git%5Cnomi-ai%5Ccomputer_use.go')?.path).toBe(
+      'D:\\self_git\\nomi-ai\\computer_use.go',
+    );
+    expect(resourceTarget('file:///D:%5Cself_git%5Cnomi-ai%5Ccomputer_use.go')?.path).toBe(
+      'D:\\self_git\\nomi-ai\\computer_use.go',
+    );
+    expect(resourceTarget('file:///D%3A/self_git/nomi-ai/computer_use.go')?.path).toBe(
+      'D:/self_git/nomi-ai/computer_use.go',
+    );
+    expect(resourceTarget('D:%5Cself_git%5Cnomi-ai%5Ccomputer_use.go:12')).toMatchObject({
+      path: 'D:\\self_git\\nomi-ai\\computer_use.go',
+      line: 12,
+    });
   });
 
   it.each([
@@ -123,5 +147,33 @@ describe('shared resource links', () => {
       { id: 'b', cwd: '/b' },
       { origin: 'assistant' },
     ]);
+  });
+
+  it('resolves Windows drive links with backslashes, leading slash, or file:// URIs without leading slash', () => {
+    const open = vi.fn();
+    const scope = { id: 'win', cwd: 'D:/self_git/nomi-ai' };
+    render(
+      <ResourceScopeProvider value={{ scope, open }}>
+        <Markdown
+          text={
+            '[backslash](D:\\self_git\\nomi-ai\\computer_use.go)\n\n[lead-slash](/D:/self_git/nomi-ai/computer_use.go)\n\n[file-uri](file:///D:\\self_git\\nomi-ai\\computer_use.go)'
+          }
+          settled
+        />
+      </ResourceScopeProvider>,
+    );
+    fireEvent.click(screen.getByText('backslash'));
+    fireEvent.click(screen.getByText('lead-slash'));
+    fireEvent.click(screen.getByText('file-uri'));
+    expect(open).toHaveBeenCalledTimes(3);
+    expect(resourceTarget(open.mock.calls[0]![0] as string)?.path).toBe(
+      'D:\\self_git\\nomi-ai\\computer_use.go',
+    );
+    expect(resourceTarget(open.mock.calls[1]![0] as string)?.path).toBe(
+      'D:/self_git/nomi-ai/computer_use.go',
+    );
+    expect(resourceTarget(open.mock.calls[2]![0] as string)?.path).toBe(
+      'D:\\self_git\\nomi-ai\\computer_use.go',
+    );
   });
 });

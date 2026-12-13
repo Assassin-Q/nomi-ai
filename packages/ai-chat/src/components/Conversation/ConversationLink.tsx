@@ -28,7 +28,7 @@ export const ConversationLink: React.FC<
           onClick={(event) => {
             event.preventDefault();
             const resolved =
-              !target.web && target.path && !/^(?:\/|~\/|file:\/\/|[A-Za-z]:[\\/])/i.test(href)
+              !target.web && target.path && !/^(?:\/|~[\\/]|[A-Za-z]:[\\/])/.test(target.path)
                 ? resolveConversationFile(href, context.scope, roots)
                 : null;
             context.open(resolved?.href ?? href, resolved?.scope ?? context.scope, {
