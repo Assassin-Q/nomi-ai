@@ -14,6 +14,7 @@ import React, {
 } from 'react';
 
 import { api, hasTransport } from '../services/api';
+import { restoreChatImages, type RestoredChatImage } from '../services/chatImages';
 import { notifyConversationsChanged, type ConversationStore } from '../services/conversationStore';
 import { splitSteerContent } from '../services/history';
 import { createIPCClient } from '../services/IPCClient';
@@ -242,6 +243,18 @@ export function AiChatContextProvider({ children, client }: AiChatContextProvide
       const body = extra.length
         ? `${newText ?? target.content}\n\n${extra.join('\n\n')}`
         : (newText ?? target.content);
+      let restoredImages: RestoredChatImage[] | undefined;
+      if (target.images?.length) {
+        try {
+          restoredImages = await restoreChatImages(target.images, convoId);
+        } catch (err) {
+          dispatch({
+            type: 'SET_ERROR',
+            payload: err instanceof Error ? err.message : String(err),
+          });
+          return;
+        }
+      }
       if (convoId && s.ipcClient.isManagedConversation?.(convoId)) {
         // 只有最新一轮且处于出错 / 中断态、没有改字也没有插过新话时才走续接（跳过 rewind）；
         // 正常已完成的回复点「重新生成」、或重发更早一轮时仍走 rewind（内核禁止对已完成条目重复 retry）。
@@ -253,7 +266,10 @@ export function AiChatContextProvider({ children, client }: AiChatContextProvide
           tail.every((m) => m.role !== 'user') &&
           (tail.length === 0 ||
             Boolean(lastTail?.error || lastTail?.stopped || lastTail?.interrupted));
-        await resendManagedMessage(userMessageId, body, { resume: canResume });
+        await resendManagedMessage(userMessageId, body, {
+          resume: canResume,
+          ...(restoredImages?.length ? { images: restoredImages } : {}),
+        });
         return;
       }
       let kept = s.messages.slice(0, idx);
@@ -273,9 +289,16 @@ export function AiChatContextProvider({ children, client }: AiChatContextProvide
         convoId,
         hasEarlier: s.ipcClient.hasEarlierChatHistory?.() ?? false,
       });
+      const origImgNote = target.content.match(
+        /\[Original image attachments — use view_image with attachment_id: [^\]]*\]/,
+      )?.[0];
+      const sendBody =
+        origImgNote && !body.includes('[Original image attachments —')
+          ? `${body}\n\n${origImgNote}`
+          : body;
       // 知识库问答的消息重新生成 / 编辑重发时仍走带引用的问答，不能无提示降级成普通对话
-      if (target.kb) await askKnowledge(body, { history: kept });
-      else await sendStreamMessage(body, undefined, { history: kept });
+      if (target.kb) await askKnowledge(sendBody, { history: kept });
+      else await sendStreamMessage(sendBody, restoredImages, { history: kept });
     },
     [sendStreamMessage, askKnowledge, resendManagedMessage],
   );

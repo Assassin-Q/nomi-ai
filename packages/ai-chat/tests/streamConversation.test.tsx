@@ -38,9 +38,23 @@ function fakeClient() {
   let finished = false;
   const upstream = new AbortController();
   const abortCalls: string[] = [];
-  const seen: { reqId?: string; messages?: Array<{ content: string }> } = {};
+  const seen: {
+    reqId?: string;
+    messages?: Array<{
+      role?: string;
+      content: string;
+      images?: Array<{ mime: string; data: string }>;
+    }>;
+  } = {};
   const chat = {
-    agentStream(opts: { reqId?: string; messages?: Array<{ content: string }> }) {
+    agentStream(opts: {
+      reqId?: string;
+      messages?: Array<{
+        role?: string;
+        content: string;
+        images?: Array<{ mime: string; data: string }>;
+      }>;
+    }) {
       seen.reqId = opts.reqId;
       seen.messages = opts.messages;
       return (async function* () {
@@ -776,5 +790,76 @@ describe('/agent 钉住后的发送', () => {
     } as unknown as ClientAIClient);
     expect(await fallbackIpc.summarize([{ role: 'user', content: 'hi' }])).toBe('FALLBACK');
     expect(sendCalls[0]).toMatchObject({ role: 'summary' });
+  });
+
+  it('非托管 Nomi resendFrom 在重新生成与编辑重发时保留附图与原始附件提示标记', async () => {
+    const f = fakeClient();
+    const ref = mount(f.client);
+    await flush();
+    const store = (ref.api.state.ipcClient as SdkIPCClient).conversationStore();
+    const cid = store.ensureCurrent();
+    const attId = '0123456789abcdef01234567';
+    const attUrl = `chat-asset://attachments/${cid}/${attId}`;
+    const thumbData =
+      'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=';
+    const origNote = `[Original image attachments — use view_image with attachment_id: shot.png: ${attId}]`;
+    const seededUser = {
+      id: 'u-img-1',
+      role: 'user' as const,
+      content: `看看这张图\n\n${origNote}`,
+      timestamp: 1,
+      images: [{ thumb: thumbData, url: attUrl, width: 120, height: 90, source: 'paste' }],
+    };
+    const seededReply = {
+      id: 'a-img-1',
+      role: 'assistant' as const,
+      content: '第一轮回答',
+      timestamp: 2,
+    };
+    store.setMessages(cid, [seededUser, seededReply]);
+    await act(async () => {
+      await ref.api.actions.loadChatHistory();
+    });
+
+    // 1. 重新生成：重新把原图带进 sendStreamMessage / provider messages，并保留用户消息 images
+    let p1!: Promise<void>;
+    await act(async () => {
+      p1 = ref.api.actions.resendFrom('u-img-1');
+      await new Promise((r) => setTimeout(r, 5));
+    });
+    f.push('重新生成的回答');
+    f.finish();
+    await act(async () => {
+      await p1;
+    });
+
+    const lastMsg1 = f.seen.messages?.[f.seen.messages.length - 1];
+    expect(lastMsg1?.images).toEqual([
+      { mime: 'image/jpeg', data: `conversation-attachment:${attId}` },
+    ]);
+    const regeneratedUser = ref.api.state.messages.find((m) => m.role === 'user')!;
+    expect(regeneratedUser.images).toHaveLength(1);
+    expect(regeneratedUser.images![0]!.thumb).toBe(thumbData);
+
+    // 2. 编辑重发（UI 会剥掉 origNote）：仍应带回图片并保留 origNote
+    let p2!: Promise<void>;
+    await act(async () => {
+      p2 = ref.api.actions.resendFrom(regeneratedUser.id, '换个问题问这张图');
+      await new Promise((r) => setTimeout(r, 5));
+    });
+    f.push('编辑后的回答');
+    f.finish();
+    await act(async () => {
+      await p2;
+    });
+
+    const lastMsg2 = f.seen.messages?.[f.seen.messages.length - 1];
+    expect(lastMsg2?.images).toEqual([
+      { mime: 'image/png', data: thumbData.slice(thumbData.indexOf(',') + 1) },
+    ]);
+    expect(lastMsg2?.content).toContain('换个问题问这张图');
+    expect(lastMsg2?.content).toContain(origNote);
+    const editedUser = ref.api.state.messages.find((m) => m.role === 'user')!;
+    expect(editedUser.images).toHaveLength(1);
   });
 });

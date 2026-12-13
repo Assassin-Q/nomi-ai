@@ -47,5 +47,6 @@ export function createApiMock(state: ApiMockState) {
     api,
     hasTransport: () => state.transport,
     installHostBackends: () => undefined,
+    hostAssetUrl: (url: string) => url,
   };
 }

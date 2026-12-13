@@ -6,6 +6,7 @@ import { t } from '@nomi-ai/ui';
 import { useCallback, type Dispatch, type MutableRefObject } from 'react';
 
 import { api, hasTransport } from '../../services/api';
+import type { RestoredChatImage } from '../../services/chatImages';
 import { isCompaction } from '../../services/compaction';
 import {
   resolveActiveCustomAgentTurn,
@@ -116,7 +117,7 @@ export interface ManagedSendParams {
   turn: ConversationTurn & { convoId: string };
   reqId: string;
   content: string;
-  images?: ImageAttachment[];
+  images?: RestoredChatImage[];
   encodedImages?: string[];
   systemExtra?: string;
   customAgentId?: string;
@@ -162,13 +163,21 @@ export async function runManagedSend({
   const messageId = retry?.messageId ?? createManagedMessageId();
   const turnKey = convoKey(turn.convoId);
   const optimisticImages = images
-    ?.filter((i) => typeof i.thumb === 'string' && i.thumb.length > 0)
-    .map((i) => ({
-      thumb: i.thumb,
-      width: i.width,
-      height: i.height,
-      ...(i.source ? { source: i.source } : {}),
-    }));
+    ?.map((i) => {
+      const url =
+        i.url ||
+        (i.attachmentId ? `chat-asset://attachments/${turn.convoId}/${i.attachmentId}` : undefined);
+      const thumb = i.thumb || url || '';
+      if (!thumb) return null;
+      return {
+        thumb,
+        width: i.width,
+        height: i.height,
+        ...(i.source ? { source: i.source } : {}),
+        ...(url ? { url } : {}),
+      };
+    })
+    .filter((x): x is NonNullable<typeof x> => x !== null);
   const optimisticUser: ChatMessage = {
     id: messageId,
     role: 'user',
@@ -562,11 +571,21 @@ export function useManagedResend({
      * 内核把半截的回复挡在上下文外，从最后一个完整步骤接着往下跑。
      * 编辑后重发（内容改过）走原来的 rewind + 重发。
      */
-    async (userMessageId: string, content: string, options?: { resume?: boolean }) => {
+    async (
+      userMessageId: string,
+      content: string,
+      options?: { resume?: boolean; images?: RestoredChatImage[] },
+    ) => {
       const s = stateRef.current;
       const client = s.ipcClient;
       const turn = openTurn(client);
       if (!turn.convoId || !client.isManagedConversation?.(turn.convoId)) return;
+      const images = options?.images?.length ? options.images : undefined;
+      const encodedImages = images?.map((img) =>
+        img.data.startsWith('conversation-attachment:')
+          ? img.data
+          : `data:${img.mime};base64,${img.data}`,
+      );
       const reqId = newReqId();
       const controller = new AbortController();
       let owned = false;
@@ -581,17 +600,31 @@ export function useManagedResend({
         ) {
           throw new Error(t('ui.chat-settings.managed-ingress'));
         }
+        const resume = options?.resume === true;
+        if (
+          !resume &&
+          encodedImages?.length &&
+          hasTransport() &&
+          typeof api.conversations?.runtimeState === 'function'
+        ) {
+          const runtime = await api.conversations.runtimeState({ id: turn.convoId });
+          if (!runtime.capabilities.attachments) {
+            throw new Error(
+              t('ui.chat-settings.managed-attachments-unsupported', runtime.backend || 'runtime'),
+            );
+          }
+        }
         activeStream.current.set(convoKey(turn.convoId), {
           reqId,
           convoId: turn.convoId,
           ...(turn.projectId ? { projectId: turn.projectId } : {}),
           userGoal: content,
           controller,
-          getHandoffSnapshot: () => buildManagedHandoffSnapshot(stateRef.current.messages, content),
+          getHandoffSnapshot: () =>
+            buildManagedHandoffSnapshot(stateRef.current.messages, content, images),
         });
         owned = true;
         dispatch({ type: 'SET_STREAMING', payload: true, convoId: turn.convoId });
-        const resume = options?.resume === true;
         let rewoundHasEarlier = false;
         let rewound: ChatMessage[] | undefined;
         if (!resume) {
@@ -618,6 +651,8 @@ export function useManagedResend({
           turn: { ...turn, convoId: turn.convoId },
           reqId,
           content,
+          images,
+          encodedImages,
           ...(resume ? {} : { baseMessagesOverride: rewound }),
           ...(resume
             ? { retry: { messageId: userMessageId, turnId: `turn_${userMessageId}` } }

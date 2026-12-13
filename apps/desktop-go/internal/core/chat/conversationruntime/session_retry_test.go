@@ -157,3 +157,46 @@ func TestSessionRetryAcrossMultipleInterruptsKeepsCompletedMiddleStep(t *testing
 		t.Fatalf("retry lost current request: %q", plan.Payload)
 	}
 }
+
+func TestRetryRestoresImagesFromLedgerAfterRestartOrSwitch(t *testing.T) {
+	f := newFakeRuntime("r")
+	f.caps.Bridges = &CapabilityBridges{
+		Computer:    BridgeState{Status: "native"},
+		MCP:         BridgeState{Status: "native"},
+		Persona:     BridgeState{Status: "native"},
+		Memory:      BridgeState{Status: "native"},
+		Knowledge:   BridgeState{Status: "native"},
+		Skills:      BridgeState{Status: "native"},
+		Attachments: BridgeState{Status: "bridged"},
+	}
+	f.caps.Attachments = true
+	c := testSession(t, f, []Entry{
+		{
+			ID:     "u1",
+			Role:   "user",
+			Text:   "look at this",
+			TurnID: "turn_u1",
+			Images: []string{"conversation-attachment:0123456789abcdef01234567"},
+		},
+		{
+			ID:      "a1",
+			Role:    "assistant",
+			Text:    "partial",
+			TurnID:  "turn_u1",
+			Stopped: true,
+		},
+	})
+
+	if _, err := c.Start(context.Background(), Request{
+		MessageID: "u1",
+		TurnID:    "turn_u1",
+		Text:      "look at this",
+		Retry:     true,
+	}); err != nil {
+		t.Fatalf("retry with ledger image failed: %v", err)
+	}
+	got := f.call(t, 0).request
+	if len(got.Images) != 1 || got.Images[0] != "conversation-attachment:0123456789abcdef01234567" {
+		t.Fatalf("retry lost images from ledger: %+v", got.Images)
+	}
+}

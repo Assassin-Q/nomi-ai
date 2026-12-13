@@ -863,7 +863,7 @@ func (r *Registry) Send(ctx context.Context, id string, request cr.Request, expe
 			return cr.AttemptToken{}, err
 		}
 		request.Images = images
-		if !strings.Contains(request.Text, "[Original image attachments") {
+		if !request.Retry && !strings.Contains(request.Text, "[Original image attachments") {
 			request.Text += "\n\n[Original image attachments — use view_image with attachment_id: " + strings.Join(notes, "; ") + "]"
 		}
 	}
