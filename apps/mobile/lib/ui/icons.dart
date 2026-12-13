@@ -80,7 +80,12 @@ enum NomiIconData {
   playerPlay(r'''<path d="M7 4v16l13 -8z"/>'''),
   playerPause(r'''<path d="M6 5m0 1a1 1 0 0 1 1 -1h2a1 1 0 0 1 1 1v12a1 1 0 0 1 -1 1h-2a1 1 0 0 1 -1 -1z"/><path d="M14 5m0 1a1 1 0 0 1 1 -1h2a1 1 0 0 1 1 1v12a1 1 0 0 1 -1 1h-2a1 1 0 0 1 -1 -1z"/>'''),
   gitMerge(r'''<path d="M7 18a2 2 0 1 0 0 -4a2 2 0 0 0 0 4"/><path d="M7 6a2 2 0 1 0 0 4a2 2 0 0 0 0 -4"/><path d="M17 12a2 2 0 1 0 0 4a2 2 0 0 0 0 -4"/><path d="M7 10l0 4"/><path d="M7 10a4 4 0 0 0 4 4h4"/>'''),
-  clock(r'''<path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0"/><path d="M12 7v5l3 3"/>''');
+  clock(r'''<path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0"/><path d="M12 7v5l3 3"/>'''),
+  inbox(r'''<path d="M4 4m0 2a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2z"/><path d="M4 13h3l3 3h4l3 -3h3"/>'''),
+  shieldCheck(r'''<path d="M11.46 20.846a12 12 0 0 1 -7.96 -14.846a12 12 0 0 0 8.5 -3a12 12 0 0 0 8.5 3a12 12 0 0 1 -.09 7.06"/><path d="M15 19l2 2l4 -4"/>'''),
+  send(r'''<path d="M10 14l11 -11"/><path d="M21 3l-6.5 18a.55 .55 0 0 1 -1 0l-3.5 -7l-7 -3.5a.55 .55 0 0 1 0 -1l18 -6.5"/>'''),
+  table(r'''<path d="M3 5a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14z"/><path d="M3 10h18"/><path d="M10 3v18"/>'''),
+  layers(r'''<path d="M12 4l-8 4l8 4l8 -4l-8 -4"/><path d="M4 12l8 4l8 -4"/><path d="M4 16l8 4l8 -4"/>''');
 
   const NomiIconData(this.body);
   final String body;

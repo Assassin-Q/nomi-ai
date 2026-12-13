@@ -5,6 +5,7 @@ import 'dart:io';
 import 'b64.dart';
 
 export 'board_models.dart';
+export 'bot_models.dart';
 
 final _pinRe = RegExp(r'^[0-9a-f]{64}$');
 final _relayKeyRe = RegExp(r'^[A-Za-z0-9_-]{43}$');
@@ -941,11 +942,13 @@ class DeviceInfo {
 
 /// Real-time alert emitted by the desktop by default when a connected phone is not watching that session.
 class ReminderNotice {
-  const ReminderNotice({required this.sessionId, required this.kind});
+  const ReminderNotice({required this.sessionId, required this.kind, this.botId = '', this.itemId = ''});
   final String sessionId;
 
   /// 'approval' | 'turnDone'
   final String kind;
+  final String botId;
+  final String itemId;
 }
 
 /// Background ntfy push configuration stored on the desktop and configured from the phone app.

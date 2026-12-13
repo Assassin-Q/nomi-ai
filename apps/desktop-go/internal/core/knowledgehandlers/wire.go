@@ -86,6 +86,7 @@ type Bundle struct {
 	Conns         *connections.Service
 	Bots          *bots.Service
 	BotConnectors *connectors.Manager
+	Complete      deps.CompleteFunc
 	N             int
 	// ApplyWorktree：main 在编排器 / 桌面服务就绪后接上（tasks.applyWorktree）
 	ApplyWorktree func(iso tasks.CliIsolation, files []string, title string) tasks.WorktreeApply
@@ -100,6 +101,9 @@ type Bundle struct {
 	kbMu           sync.Mutex
 	kbListeners    map[int]func()
 	kbSeq          int
+	botMu          sync.Mutex
+	botListeners   map[int]func(string, any)
+	botSeq         int
 	deferBotsStart bool
 	botsStartOnce  sync.Once
 }
@@ -134,6 +138,39 @@ func (b *Bundle) kbChanged() {
 	}
 }
 
+// OnBotEvent registers an internal listener for bots.* / blackboards.* events.
+func (b *Bundle) OnBotEvent(fn func(event string, payload any)) func() {
+	b.botMu.Lock()
+	defer b.botMu.Unlock()
+	if b.botListeners == nil {
+		b.botListeners = map[int]func(string, any){}
+	}
+	b.botSeq++
+	id := b.botSeq
+	b.botListeners[id] = fn
+	return func() {
+		b.botMu.Lock()
+		delete(b.botListeners, id)
+		b.botMu.Unlock()
+	}
+}
+
+func (b *Bundle) botEvent(ev string, payload any) {
+	b.botMu.Lock()
+	fns := make([]func(string, any), 0, len(b.botListeners))
+	for _, fn := range b.botListeners {
+		fns = append(fns, fn)
+	}
+	b.botMu.Unlock()
+	for _, fn := range fns {
+		f := fn
+		go func() {
+			defer func() { _ = recover() }()
+			f(ev, payload)
+		}()
+	}
+}
+
 // Wire：装配这些服务；返回后调用 Start 开启后台任务。
 func Wire(d WireDeps) *Bundle {
 	if d.Desktop == nil {
@@ -152,7 +189,7 @@ func Wire(d WireDeps) *Bundle {
 	ev := deps.EventsFunc(d.Router.Emit)
 	extensions.SetTranslator(d.T)
 	local.SetTranslator(d.T)
-	b := &Bundle{deferBotsStart: d.DeferBotsStart}
+	b := &Bundle{Complete: d.Complete, deferBotsStart: d.DeferBotsStart}
 	kbEv := deps.EventsFunc(func(event string, payload any) {
 		d.Router.Emit(event, payload)
 		if event == "kb.changed" {
@@ -234,11 +271,15 @@ func Wire(d WireDeps) *Bundle {
 			return bots.LLMResponse{Output: out}, nil
 		}
 	}
+	botsEv := func(event string, payload any) {
+		d.Router.Emit(event, payload)
+		b.botEvent(event, payload)
+	}
 	botSvc, botErr := bots.NewService(bots.ServiceDeps{
 		DBFile:    ud("bots.db"),
 		LLM:       llmRunner,
 		Connector: connRunner,
-		Emit:      d.Router.Emit,
+		Emit:      botsEv,
 	})
 	if botErr != nil {
 		log.Printf("[bots] bots service init failed: %v", botErr)

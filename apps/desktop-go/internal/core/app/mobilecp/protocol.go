@@ -179,6 +179,26 @@ var methods = []struct {
 	{"tasks.detail", StatusReady, "查看指定任务的运行日志轨迹与详情"},
 	{"tasks.create", StatusReady, "新建 Nomi 后台 / 定时持续任务（仅绑定已授权项目）"},
 	{"tasks.command", StatusReady, "对持续任务执行运行 / 暂停 / 恢复 / 取消 / 验收 / 审批 / 归档"},
+	{"bots.list", StatusReady, "列出 Bot 摘要、触发器、工作流列表与待审批 / 死信计数"},
+	{"bots.timeline", StatusReady, "读取单个 Bot 的对话轮次、运行记录与待审批时间线"},
+	{"bots.chat", StatusReady, "与 Bot 对话或自动识别建议工作流"},
+	{"bots.trigger", StatusReady, "手动触发 Bot 或指定任务流"},
+	{"bots.cancelRun", StatusReady, "中止正在排队或运行中的 Bot Run"},
+	{"bots.runDetail", StatusReady, "读取 Bot Run 的 X-Ray 检查点步骤详情"},
+	{"bots.inboxList", StatusReady, "列出待处理 HITL 人工审批请求"},
+	{"bots.resolveInbox", StatusReady, "批准、按修改参数批准、带意见打回或中止 HITL 请求"},
+	{"bots.setEnabled", StatusReady, "启用或停用 Bot（服务端校验连接器绑定）"},
+	{"bots.draftFromChat", StatusReady, "多轮纯对话生成轻量级 Bot 草案"},
+	{"bots.createSimple", StatusReady, "按草案创建服务端受限的 2 节点轻量对话 Bot"},
+	{"bots.replayStep", StatusReady, "从指定检查点节点重放 Bot Run"},
+	{"bots.dlqList", StatusReady, "列出未处理的 Bot 死信任务"},
+	{"bots.replayDlq", StatusReady, "重放指定死信任务（支持载荷覆盖）"},
+	{"bots.dismissDlq", StatusReady, "归档忽略指定死信任务"},
+	{"bots.ledgerList", StatusReady, "只读检索 Bot 实体账本"},
+	{"bots.example", StatusReady, "生成工作流只读示例预览"},
+	{"blackboards.list", StatusReady, "列出多 Bot 共享黑板及条目/租约计数"},
+	{"blackboards.entries", StatusReady, "查看指定共享黑板的条目与活跃租约"},
+	{"blackboards.releaseLease", StatusReady, "强制释放卡死的共享黑板租约"},
 	{"voice.transcribe", StatusReady, "将手机端录制的 WAV 语音转写为文字"},
 	{"relay.info", StatusReady, "可选自托管中继的地址（手机在局域网 / 自建通道上连着时记下，离开后经中继连回来）"},
 	{"push.get", StatusReady, "读取后台 ntfy 推送设置与状态（不含令牌）"},
@@ -388,6 +408,46 @@ func (s *Service) dispatch(ctx context.Context, c *conn, method string, params j
 		return s.doTasksCreate(ctx, params)
 	case "tasks.command":
 		return s.doTasksCommand(ctx, params)
+	case "bots.list":
+		return s.doBotsList(ctx)
+	case "bots.timeline":
+		return s.doBotsTimeline(ctx, params)
+	case "bots.chat":
+		return s.doBotsChat(ctx, params)
+	case "bots.trigger":
+		return s.doBotsTrigger(ctx, params)
+	case "bots.cancelRun":
+		return s.doBotsCancelRun(ctx, params)
+	case "bots.runDetail":
+		return s.doBotsRunDetail(ctx, params)
+	case "bots.inboxList":
+		return s.doBotsInboxList(ctx, params)
+	case "bots.resolveInbox":
+		return s.doBotsResolveInbox(ctx, params)
+	case "bots.setEnabled":
+		return s.doBotsSetEnabled(ctx, params)
+	case "bots.draftFromChat":
+		return s.doBotsDraftFromChat(ctx, params)
+	case "bots.createSimple":
+		return s.doBotsCreateSimple(ctx, params)
+	case "bots.replayStep":
+		return s.doBotsReplayStep(ctx, params)
+	case "bots.dlqList":
+		return s.doBotsDLQList(ctx, params)
+	case "bots.replayDlq":
+		return s.doBotsReplayDLQ(ctx, params)
+	case "bots.dismissDlq":
+		return s.doBotsDismissDLQ(ctx, params)
+	case "bots.ledgerList":
+		return s.doBotsLedgerList(ctx, params)
+	case "bots.example":
+		return s.doBotsExample(ctx, params)
+	case "blackboards.list":
+		return s.doBlackboardsList(ctx)
+	case "blackboards.entries":
+		return s.doBlackboardsEntries(ctx, params)
+	case "blackboards.releaseLease":
+		return s.doBlackboardsReleaseLease(ctx, params)
 	case "voice.transcribe":
 		return s.doVoiceTranscribe(ctx, c, params)
 	case "relay.info":

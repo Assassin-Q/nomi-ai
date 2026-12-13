@@ -338,6 +338,7 @@ func (a *bootstrapApp) initHandlers() {
 	sessions.SetModelsAndQuota(a.gatewaySvc, func() *usage.UsageService { return usageRef.Load() }, func() *accounts.AccountService { return accountsRef.Load() })
 	sessions.SetAskAndWorkspaceGuard(askBroker, a.desktopSvc.Broker.CheckProtectedDir, a.desktopSvc.Broker.CheckProjectFolder)
 	sessions.SetBoardServices(a.b8.Tasks)
+	sessions.SetBots(a.b8.Bots, a.b8.Complete)
 	sessions.SetVoice(voiceSvc)
 	phoneCtl := mobilecp.New(mobilecp.Options{
 		UserData:     a.userData,
@@ -350,6 +351,9 @@ func (a *bootstrapApp) initHandlers() {
 		a.router.EmitTo("mobileCp.changed", phoneCtl.State(), "settings")
 	})
 	wireMobilecpSessions(sessions, phoneCtl, a.bundle.RuntimeListeners, harnessOrch)
+	if unsubBots := wireMobilecpBots(a.b8, phoneCtl); unsubBots != nil {
+		a.addCleanup("mobilecp-bots", unsubBots)
+	}
 	sessions.AddConversationListeners(a.bundle.ConvListeners)
 	if a.chatHandlers != nil {
 		sessions.SetUnmanagedChatAborter(a.chatHandlers.AbortConversation)

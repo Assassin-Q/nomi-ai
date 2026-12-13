@@ -6,6 +6,9 @@ import '../core/client.dart';
 import '../core/models.dart';
 import '../core/store.dart';
 import 'agents_board_screen.dart';
+import 'bot_approval_card.dart';
+import 'bot_chat_screen.dart';
+import 'bots_screen.dart';
 import 'chrome.dart';
 import 'devices_screen.dart';
 import 'features_screen.dart';
@@ -33,14 +36,17 @@ Future<void> refreshAll(NomiClient c, {bool quiet = false}) async {
     return;
   }
   try {
-    await c.refreshSessions();
+    await Future.wait([
+      c.refreshSessions(),
+      if (c.supportsBots) c.refreshBots(),
+    ]);
   } on Object {
     // The status line already says what went wrong.
   }
 }
 
-/// Three tabs: Chats (with 4-state filter), Workbench (host overview & cross-device tools),
-/// and Settings. Secondary screens push full-screen without bottom tabs.
+/// Three tabs on legacy hosts (Sessions / Workbench / Settings), or four tabs when the host
+/// supports Bots (Sessions / Bots / Workbench / Settings). Secondary screens push full-screen.
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key});
   @override
@@ -49,6 +55,7 @@ class HomeShell extends StatefulWidget {
 
 class _HomeShellState extends State<HomeShell> {
   int _tab = 0;
+  bool? _lastSupportsBots;
   AgentFilter _filter = AgentFilter.all;
   Timer? _poll;
 
@@ -77,25 +84,42 @@ class _HomeShellState extends State<HomeShell> {
   Widget build(BuildContext context) {
     final s = S.of(context);
     final client = AppScope.of(context).client;
-    return WarmScaffold(
-      key: const Key('home'),
-      body: IndexedStack(
-        index: _tab,
-        children: [
-          SessionsTab(
-            filter: _filter,
-            onFilterChanged: (f) => setState(() => _filter = f),
+    return SignalBuilder(
+      signal: client.changed,
+      builder: (context) {
+        final hasBots = client.supportsBots;
+        if (_lastSupportsBots != null && _lastSupportsBots != hasBots) {
+          if (hasBots && _tab >= 1) {
+            _tab += 1;
+          } else if (!hasBots) {
+            if (_tab == 1) {
+              _tab = 0;
+            } else if (_tab >= 2) {
+              _tab -= 1;
+            }
+          }
+        }
+        _lastSupportsBots = hasBots;
+        final safeIndex = _tab.clamp(0, hasBots ? 3 : 2);
+        final hasPendingSessions = client.sessions.any((x) => x.needsYou);
+        final hasPendingBots = client.pendingBotInboxCount > 0 || client.openBotDlqCount > 0;
+
+        return WarmScaffold(
+          key: const Key('home'),
+          body: IndexedStack(
+            index: safeIndex,
+            children: [
+              SessionsTab(
+                filter: _filter,
+                onFilterChanged: (f) => setState(() => _filter = f),
+              ),
+              if (hasBots) const BotsTab(),
+              WorkbenchTab(onOpenSessions: _openSessions),
+              const SettingsTab(),
+            ],
           ),
-          WorkbenchTab(onOpenSessions: _openSessions),
-          const SettingsTab(),
-        ],
-      ),
-      bottom: SignalBuilder(
-        signal: client.changed,
-        builder: (context) {
-          final hasPending = client.sessions.any((x) => x.needsYou);
-          return BottomTabs(
-            index: _tab,
+          bottom: BottomTabs(
+            index: safeIndex,
             onTap: _go,
             items: [
               (
@@ -103,8 +127,16 @@ class _HomeShellState extends State<HomeShell> {
                 label: s.tabSessions,
                 icon: NomiIconData.messageCircle,
                 selected: NomiIconData.messageCircle,
-                badge: hasPending,
+                badge: hasPendingSessions,
               ),
+              if (hasBots)
+                (
+                  key: 'tab-bots',
+                  label: s.tabBots,
+                  icon: NomiIconData.robot,
+                  selected: NomiIconData.robot,
+                  badge: hasPendingBots,
+                ),
               (
                 key: 'tab-workbench',
                 label: s.tabWorkbench,
@@ -120,9 +152,9 @@ class _HomeShellState extends State<HomeShell> {
                 badge: false,
               ),
             ],
-          );
-        },
-      ),
+          ),
+        );
+      },
     );
   }
 }
@@ -148,6 +180,8 @@ class WorkbenchTab extends StatelessWidget {
           final running = sessions.where((x) => x.status == SessionStatus.running && !x.needsYou).length;
           final waitingList = sessions.where((x) => x.needsYou).toList();
           final waiting = waitingList.length;
+          final botWaiting = client.supportsBots ? client.pendingBotInboxCount : 0;
+          final totalWaiting = waiting + botWaiting;
           final total = sessions.length;
           final hid = client.conn == null ? '' : hostId(client.conn!);
           final lastSync = hid.isEmpty ? null : syncStore?.of(hid);
@@ -181,11 +215,23 @@ class WorkbenchTab extends StatelessWidget {
                         const _WorkbenchMascot(),
                         const SizedBox(height: Space.x3),
                       ],
-                      if (waiting > 0) ...[
+                      if (totalWaiting > 0) ...[
                         _PendingApprovalsBanner(
-                          count: waiting,
+                          count: totalWaiting,
                           onTap: () {
-                            if (waitingList.length == 1) {
+                            if (waiting > 0 && botWaiting > 0) {
+                              unawaited(_showApprovalChooser(context, waitingList));
+                            } else if (botWaiting > 0) {
+                              push(
+                                context,
+                                BotInboxScreen(
+                                  onOpenBot: (botId) {
+                                    final match = client.bots.where((b) => b.id == botId).firstOrNull;
+                                    push(context, BotChatScreen(botId: botId, initialBot: match));
+                                  },
+                                ),
+                              );
+                            } else if (waitingList.length == 1) {
                               push(context, SessionScreen(summary: waitingList.first));
                             } else {
                               onOpenSessions(AgentFilter.confirm);
@@ -211,6 +257,26 @@ class WorkbenchTab extends StatelessWidget {
                       ],
                       const SizedBox(height: Space.x4),
                       SectionHeader(title: s.quickActionsGrid),
+                      if (client.supportsBots) ...[
+                        _ToolCard(
+                          key: const Key('quick-bot-inbox'),
+                          icon: NomiIconData.inbox,
+                          title: s.botsInboxTitle,
+                          subtitle: client.pendingBotInboxCount > 0
+                              ? s.botsPendingCount(client.pendingBotInboxCount)
+                              : s.botsInboxEmpty,
+                          onTap: () => push(
+                            context,
+                            BotInboxScreen(
+                              onOpenBot: (botId) {
+                                final match = client.bots.where((b) => b.id == botId).firstOrNull;
+                                push(context, BotChatScreen(botId: botId, initialBot: match));
+                              },
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: Space.x2),
+                      ],
                       _ToolCard(
                         key: const Key('quick-agents-board'),
                         icon: NomiIconData.binaryTree2,
@@ -272,6 +338,61 @@ class WorkbenchTab extends StatelessWidget {
           );
         },
       ),
+    );
+  }
+  Future<void> _showApprovalChooser(BuildContext context, List<SessionSummary> waitingList) {
+    final client = AppScope.of(context).client;
+    final s = S.of(context);
+    return showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) {
+        final c = ctx.colors;
+        final t = ctx.type;
+        return Container(
+          padding: const EdgeInsets.fromLTRB(Space.page, Space.x4, Space.page, Space.x6),
+          decoration: BoxDecoration(
+            color: c.surface,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(Radii.lg)),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(s.botsDualApprovalsTitle, style: t.headline),
+              const SizedBox(height: Space.x2_5),
+              ListTile(
+                leading: NomiIcon(NomiIconData.messageCircle, color: c.accentText),
+                title: Text(s.botsSessionApprovalsCount(waitingList.length)),
+                onTap: () {
+                  Navigator.of(ctx).pop();
+                  if (waitingList.length == 1) {
+                    push(context, SessionScreen(summary: waitingList.first));
+                  } else {
+                    onOpenSessions(AgentFilter.confirm);
+                  }
+                },
+              ),
+              ListTile(
+                leading: NomiIcon(NomiIconData.robot, color: c.accentText),
+                title: Text(s.botsBotApprovalsCount(client.pendingBotInboxCount)),
+                onTap: () {
+                  Navigator.of(ctx).pop();
+                  push(
+                    context,
+                    BotInboxScreen(
+                      onOpenBot: (botId) {
+                        final match = client.bots.where((b) => b.id == botId).firstOrNull;
+                        push(context, BotChatScreen(botId: botId, initialBot: match));
+                      },
+                    ),
+                  );
+                },
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

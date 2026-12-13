@@ -34,11 +34,10 @@ func mapBotErr(err error) error {
 	}
 }
 
-// Generate a hypothetical exchange without running the playbook or exposing node configs, history or grants.
-func botExample(ctx context.Context, bot bots.BotSpec, language string, complete deps.CompleteFunc) (gen.BotsExampleOutput, error) {
-	var out gen.BotsExampleOutput
+// GenerateBotExample generates a hypothetical exchange without running the playbook or exposing node configs, history or grants.
+func GenerateBotExample(ctx context.Context, bot bots.BotSpec, language string, complete deps.CompleteFunc) (string, string, error) {
 	if complete == nil {
-		return out, &contract.Error{Code: "UNAVAILABLE", Message: "example generation unavailable"}
+		return "", "", &contract.Error{Code: "UNAVAILABLE", Message: "example generation unavailable"}
 	}
 	steps := make([]string, 0, len(bot.Playbook.Nodes))
 	for _, n := range bot.Playbook.Nodes {
@@ -46,7 +45,7 @@ func botExample(ctx context.Context, bot bots.BotSpec, language string, complete
 	}
 	data, err := json.Marshal(map[string]any{"name": bot.Name, "description": bot.Description, "steps": steps})
 	if err != nil {
-		return out, err
+		return "", "", err
 	}
 	lang := "Simplified Chinese"
 	if language == "en" {
@@ -59,12 +58,27 @@ func botExample(ctx context.Context, bot bots.BotSpec, language string, complete
 		{Role: "user", Content: string(data)},
 	})
 	if err != nil {
-		return out, err
+		return "", "", err
 	}
 	raw = trimBotJSON(raw)
-	if json.Unmarshal([]byte(raw), &out) != nil || strings.TrimSpace(out.Input) == "" || strings.TrimSpace(out.Result) == "" || len(out.Input) > 4096 || len(out.Result) > 8192 {
-		return gen.BotsExampleOutput{}, &contract.Error{Code: "INVALID_EXAMPLE", Message: "invalid workflow example"}
+	var out struct {
+		Input  string `json:"input"`
+		Result string `json:"result"`
 	}
+	if json.Unmarshal([]byte(raw), &out) != nil || strings.TrimSpace(out.Input) == "" || strings.TrimSpace(out.Result) == "" || len(out.Input) > 4096 || len(out.Result) > 8192 {
+		return "", "", &contract.Error{Code: "INVALID_EXAMPLE", Message: "invalid workflow example"}
+	}
+	return out.Input, out.Result, nil
+}
+
+func botExample(ctx context.Context, bot bots.BotSpec, language string, complete deps.CompleteFunc) (gen.BotsExampleOutput, error) {
+	var out gen.BotsExampleOutput
+	inp, res, err := GenerateBotExample(ctx, bot, language, complete)
+	if err != nil {
+		return out, err
+	}
+	out.Input = inp
+	out.Result = res
 	return out, nil
 }
 

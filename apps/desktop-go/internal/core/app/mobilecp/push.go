@@ -369,6 +369,50 @@ func (s *Service) pushFromEvent(sessionID string, ev SourceEvent) {
 	}()
 }
 
+// NotifyBotApproval：Bot 产生新的待处理 HITL 审批项时，向在线手机发应用内提醒并在开启 ntfy 时发零内容推送。
+func (s *Service) NotifyBotApproval(botID, itemID string) {
+	if s == nil || itemID == "" || !s.Enabled() {
+		return
+	}
+	p := s.pushes()
+	key := "bot:" + botID + "\x00" + itemID
+	p.mu.Lock()
+	if _, seen := p.approvals[key]; seen {
+		p.mu.Unlock()
+		return
+	}
+	p.approvals[key] = struct{}{}
+	if len(p.approvals) > 4096 {
+		p.approvals = map[string]struct{}{key: {}}
+	}
+	cfg := p.cfg
+	p.mu.Unlock()
+
+	s.BroadcastBotEvent(EventReminder, map[string]any{
+		"kind":   PushApproval,
+		"botId":  botID,
+		"itemId": itemID,
+	})
+	if !cfg.Enabled || cfg.URL == "" || len(s.devices.list()) == 0 {
+		return
+	}
+	now := s.now()
+	p.mu.Lock()
+	if !p.lastSent.IsZero() && now.Sub(p.lastSent) < pushMinGap {
+		p.mu.Unlock()
+		return
+	}
+	p.lastSent = now
+	p.wg.Add(1)
+	p.mu.Unlock()
+	go func() {
+		defer p.wg.Done()
+		ctx, cancel := context.WithTimeout(p.ctx, pushTimeout)
+		defer cancel()
+		_ = s.sendPush(ctx, cfg, PushApproval)
+	}()
+}
+
 func (p *pusher) pruneTurnAtLocked(now time.Time) {
 	for id, ts := range p.turnAt {
 		if now.Sub(ts) >= pushTurnGap {

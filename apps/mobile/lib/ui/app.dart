@@ -9,6 +9,8 @@ import '../platform/background_keep_alive.dart';
 import '../platform/live_activity.dart';
 import '../platform/network_monitor.dart';
 import '../platform/speech.dart';
+import 'bot_approval_card.dart';
+import 'bot_chat_screen.dart';
 import 'format.dart';
 import 'haptics.dart';
 import 'home_screen.dart';
@@ -170,6 +172,8 @@ class _NomiAppState extends State<NomiApp> {
         u.host == 'open' ||
         u.host == 'pair' ||
         u.host == 'session' ||
+        u.host == 'bot' ||
+        u.host == 'bot-inbox' ||
         u.host == 'quick-approve' ||
         u.host == 'quick-reject') {
       return true;
@@ -236,7 +240,30 @@ class _NomiAppState extends State<NomiApp> {
       if (!mounted) return;
       needs = widget.client.sessions.where((s) => s.needsYou).toList();
     }
-    if (needs.isEmpty) return;
+    if (needs.isEmpty) {
+      if (widget.client.supportsBots) {
+        if (widget.client.botInbox.isEmpty) {
+          await widget.client.refreshBots();
+          if (!mounted) return;
+        }
+        final botInbox = widget.client.botInbox;
+        if (botInbox.isNotEmpty) {
+          if (botInbox.length == 1) {
+            await _openBotById(botInbox.first.botId);
+          } else {
+            await nav.push(
+              MaterialPageRoute<void>(
+                builder: (_) => BotInboxScreen(
+                  onOpenBot: (id) => unawaited(_openBotById(id)),
+                ),
+              ),
+            );
+          }
+          return;
+        }
+      }
+      return;
+    }
     final ctx = _nav.currentContext;
     if (ctx == null) return;
     await nav.push(
@@ -261,13 +288,35 @@ class _NomiAppState extends State<NomiApp> {
         action: SnackBarAction(
           key: const Key('live-reminder-view'),
           label: s.viewAction,
-          onPressed: () => unawaited(_openSessionById(notice.sessionId)),
+          onPressed: () {
+            if (notice.botId.isNotEmpty) {
+              unawaited(_openBotById(notice.botId));
+            } else {
+              unawaited(_openSessionById(notice.sessionId));
+            }
+          },
         ),
       ),
     );
   }
 
+  Future<void> _openBotById(String botId) async {
+    final nav = _nav.currentState;
+    if (nav == null || botId.isEmpty) return;
+    final match = widget.client.bots.where((b) => b.id == botId).firstOrNull;
+    nav.popUntil((r) => r.isFirst);
+    await nav.push(
+      MaterialPageRoute<void>(
+        builder: (_) => BotChatScreen(botId: botId, initialBot: match),
+      ),
+    );
+  }
+
   Future<void> _openSessionById(String sessionId) async {
+    if (sessionId.startsWith('bot:')) {
+      await _openBotById(sessionId.substring(4));
+      return;
+    }
     final nav = _nav.currentState;
     if (nav == null) return;
     var match = widget.client.sessions.where((s) => s.id == sessionId).firstOrNull;
@@ -356,6 +405,30 @@ class _NomiAppState extends State<NomiApp> {
         uri.scheme == 'nomi-phone' &&
         (uri.host == 'needs-you' || uri.host == 'open')) {
       await _onReminder(uri.host);
+      return;
+    }
+    if (uri != null &&
+        uri.scheme == 'nomi-phone' &&
+        (uri.host == 'bot' || uri.host == 'bot-inbox')) {
+      widget.client.resume();
+      final nav = _nav.currentState;
+      if (nav != null) {
+        if (uri.host == 'bot-inbox') {
+          nav.popUntil((r) => r.isFirst);
+          await nav.push(
+            MaterialPageRoute<void>(
+              builder: (_) => BotInboxScreen(
+                onOpenBot: (id) => unawaited(_openBotById(id)),
+              ),
+            ),
+          );
+        } else {
+          final id = uri.pathSegments.isNotEmpty
+              ? uri.pathSegments.first
+              : (uri.queryParameters['botId'] ?? '');
+          await _openBotById(id);
+        }
+      }
       return;
     }
     if (uri != null &&
