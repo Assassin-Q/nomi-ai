@@ -351,6 +351,8 @@
   "ui.session-workspace.switch-to-unified-view": "切换为单列",
   "ui.session-workspace.switch-worktree": "切换 worktree",
   "ui.session-workspace.system-prompt": "系统提示",
+  "ui.session-workspace.unclassified-context": "未分类（估算）",
+  "ui.session-workspace.unclassified-context-note": "分项按文本估算。未分类部分可能包含系统指令、工具定义、图片和未展示的工具结果。",
   "ui.session-workspace.system-prompt-tool-defs-memory": "系统提示 / 工具定义 / 记忆",
   "ui.session-workspace.terminal-change-dir": "切换目录",
   "ui.session-workspace.terminal-clear": "清屏",

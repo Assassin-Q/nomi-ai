@@ -185,6 +185,8 @@ function splitMessage(m: ConvMessage): Record<'user' | 'assistant' | 'tools' | '
   const r = { user: 0, assistant: 0, tools: 0, thinking: 0 };
   if (m.role === 'user') r.user += estimateTokens(m.text);
   else r.assistant += estimateTokens(m.text);
+  // 托管会话一条记录同时带参数与结果，旧 CLI 轨迹则拆成 start / done 两条。
+  const started = new Set<string>();
   for (const ev of m.trace ?? []) {
     if (ev.type === 'thinking') r.thinking += estimateTokens(ev.text);
     else if (ev.type === 'interject') r.user += estimateTokens(ev.text);
@@ -195,9 +197,19 @@ function splitMessage(m: ConvMessage): Record<'user' | 'assistant' | 'tools' | '
     // 子代理的正文：算在工具（它是一次子代理调用的产出）
     else if (ev.type === 'agent-text' || ev.type === 'agent-input')
       r.tools += estimateTokens(ev.text);
-    else if (ev.status === 'start')
-      r.tools += estimateTokens(`${ev.name} ${ev.input ?? ev.detail ?? ''}`);
-    else r.tools += estimateTokens(ev.output ?? '');
+    else {
+      const id = ev.id || ev.detail;
+      if (ev.status === 'start' || !id || !started.delete(id)) {
+        if (ev.status === 'start' && id) started.add(id);
+        const input = ev.input ?? ev.detail ?? '';
+        r.tools +=
+          ev.inputTokenEstimate != null
+            ? estimateTokens(ev.name + ' ') + ev.inputTokenEstimate
+            : estimateTokens(`${ev.name} ${input}`);
+      }
+      if (ev.status !== 'start')
+        r.tools += ev.outputTokenEstimate ?? estimateTokens(ev.output ?? '');
+    }
   }
   return r;
 }
@@ -223,7 +235,7 @@ export function reportedModel(messages: readonly ConvMessage[]): string | undefi
 /**
  * 用量 = 最近一条带 usage.contextTokens 的助手消息的上下文占用 + 之后新增消息的估算；
  * 没有时全部估算（只有整轮累计用量的旧记录 / 不给逐请求用量的 CLI 也走估算，不冒充「真实」）。
- * 分类始终是估算，真实总量比分类之和大的部分记为「系统提示 / 工具定义 / 记忆」。
+ * 仅凭总量无法区分系统指令、图片、未展示的工具结果等，差额单列为未分类。
  * 兜底：真实总量仍比窗口与估算大一个数量级时（错单位等）回退估算，避免环被撑满（见单测）。
  */
 export function estimateContext(
@@ -234,6 +246,7 @@ export function estimateContext(
     tools: string;
     thinking: string;
     system: string;
+    unclassified: string;
     /** 分项里分开计了工具定义 / 记忆时（Nomi 对话）用这三个标签；没给就合成一项 system */
     systemPrompt?: string;
     toolDefs?: string;
@@ -283,16 +296,19 @@ export function estimateContext(
     { key: 'thinking', label: labels.thinking, tokens: sums.thinking },
   ].filter((c) => c.tokens > 0);
   if (lastActualIdx < 0) return { used: est, basis: 'estimate', categories };
-  let after = 0;
+  const added = { user: 0, assistant: 0, tools: 0, thinking: 0 };
   for (let i = lastActualIdx + 1; i < messages.length; i++) {
     const s = splitMessage(messages[i]!);
-    after += s.user + s.assistant + s.tools + s.thinking;
+    added.user += s.user;
+    added.assistant += s.assistant;
+    added.tools += s.tools;
+    added.thinking += s.thinking;
   }
-  const used = actual + after;
+  const used = actual + added.user + added.assistant + added.tools + added.thinking;
   // 给了分项（CLI 会话记录 / Nomi 内核按实际请求拆、按真实用量校准，总和 = 真实占用）：直接用，
-  // 比按落盘的消息估算准（本地估算对代码 / JSON 偏低，差额会全堆到「系统提示」上）
+  // 后续新消息仍按文本累加，保留已知的系统、工具定义与记忆分项。
   const bd = messages[lastActualIdx]!.usage?.breakdown;
-  if (bd && !after) {
+  if (bd) {
     const split =
       (bd.toolDefs !== undefined || bd.memory !== undefined) &&
       !!labels.systemPrompt &&
@@ -316,10 +332,11 @@ export function estimateContext(
       basis: 'actual',
       categories: [
         ...head,
-        { key: 'user', label: labels.user, tokens: bd.user },
-        { key: 'assistant', label: labels.assistant, tokens: bd.assistant },
-        { key: 'tools', label: labels.tools, tokens: bd.tools },
-        { key: 'thinking', label: labels.thinking, tokens: bd.thinking },
+        { key: 'unclassified', label: labels.unclassified, tokens: bd.unclassified ?? 0 },
+        { key: 'user', label: labels.user, tokens: bd.user + added.user },
+        { key: 'assistant', label: labels.assistant, tokens: bd.assistant + added.assistant },
+        { key: 'tools', label: labels.tools, tokens: bd.tools + added.tools },
+        { key: 'thinking', label: labels.thinking, tokens: bd.thinking + added.thinking },
       ].filter((c) => c.tokens > 0),
     };
   }
@@ -336,7 +353,8 @@ export function estimateContext(
     return { used, basis: 'actual', categories: recentCategories(messages, used, labels) };
   }
   const rest = used - est;
-  if (rest > 0) categories.unshift({ key: 'system', label: labels.system, tokens: rest });
+  if (rest > 0)
+    categories.unshift({ key: 'unclassified', label: labels.unclassified, tokens: rest });
   return { used, basis: 'actual', categories };
 }
 

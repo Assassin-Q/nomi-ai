@@ -51,6 +51,7 @@ const VIAL_SIM_OPTS = { x: INNER_X, width: INNER_W, topY: INNER_TOP, bottomY: IN
 
 const CAT_DOT_COLORS: Record<string, string> = {
   system: '#60a5fa',
+  unclassified: 'var(--cd-color-text-subtle)',
   user: '#38bdf8',
   assistant: '#a78bfa',
   tools: '#34d399',

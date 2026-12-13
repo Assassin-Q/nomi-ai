@@ -64,6 +64,7 @@ const labels = {
   tools: '工具',
   thinking: '思考',
   system: '系统',
+  unclassified: '未分类',
 };
 
 describe('estimateContext：只认 contextTokens', () => {
@@ -122,6 +123,50 @@ describe('estimateContext：只认 contextTokens', () => {
     expect(est.basis).toBe('estimate');
     expect(est.used).toBeLessThan(256_000);
     expect(est.used).toBeGreaterThan(0);
+  });
+  it('托管 Codex：用完整轨迹估算，新增消息只算一次，差额不归入系统或记忆', () => {
+    const msgs: ConvMessage[] = [
+      { id: 'u', role: 'user', text: '问'.repeat(70), at: 1 },
+      {
+        id: 'a',
+        role: 'assistant',
+        text: '答'.repeat(913),
+        at: 2,
+        usage: { contextTokens: 103_730 },
+        trace: [
+          { type: 'interject', text: '补'.repeat(6) },
+          {
+            type: 'tool',
+            name: 'run',
+            id: 'x',
+            status: 'done',
+            input: 'cmd…',
+            output: 'out…',
+            inputTokenEstimate: 5_999,
+            outputTokenEstimate: 22_759,
+          },
+        ],
+      },
+      { id: 'u2', role: 'user', text: '问'.repeat(370), at: 3 },
+    ];
+    const result = estimateContext(msgs, labels);
+    expect(result.used).toBe(104_100);
+    expect(Object.fromEntries(result.categories.map((c) => [c.key, c.tokens]))).toEqual({
+      unclassified: 73_982,
+      user: 446,
+      assistant: 913,
+      tools: 28_759,
+    });
+  });
+  it('合并调用和分开的 start / done 只计一次参数和结果', () => {
+    const base = { type: 'tool', name: 'run', input: 'x'.repeat(40), id: 'id' } as const;
+    const done = { ...base, status: 'done', output: 'y'.repeat(80) } as const;
+    const start = { ...base, status: 'start' } as const;
+    for (const trace of [[start, done], [done], [{ ...done, status: 'error' as const }]]) {
+      expect(
+        estimateContext([{ id: 'a', role: 'assistant', text: '', at: 1, trace }], labels).used,
+      ).toBe(31);
+    }
   });
   it('正常真实用量保留 actual', () => {
     const msgs: ConvMessage[] = [
@@ -253,7 +298,8 @@ describe('压缩摘要之后（重启后没有实时值）', () => {
 
   it('CLI 会话记录给了分项时直接用（总和 = 总量），不再凑「系统提示」', () => {
     const breakdown = {
-      system: 58_805,
+      system: 0,
+      unclassified: 58_805,
       user: 12_613,
       assistant: 8_058,
       tools: 175_156,
@@ -263,7 +309,13 @@ describe('压缩摘要之后（重启后没有实时值）', () => {
       windowSize: 1_000_000,
     });
     expect(est.used).toBe(255_124);
-    expect(Object.fromEntries(est.categories.map((c) => [c.key, c.tokens]))).toEqual(breakdown);
+    expect(Object.fromEntries(est.categories.map((c) => [c.key, c.tokens]))).toEqual({
+      unclassified: 58_805,
+      user: 12_613,
+      assistant: 8_058,
+      tools: 175_156,
+      thinking: 492,
+    });
   });
 
   it('Nomi 内核分开计了工具定义与记忆：分三项显示；没给这三个标签时合成一项', () => {
@@ -303,6 +355,13 @@ describe('压缩摘要之后（重启后没有实时值）', () => {
       [labels.assistant, 1_200],
       [labels.tools, 41_000],
     ]);
+    const followup = estimateContext(
+      [...(msgsBd as ConvMessage[]), { id: '3', role: 'user', text: '继续', at: 3 }],
+      { ...labels, systemPrompt: 'SP', toolDefs: 'TD', memory: 'MEM' },
+    );
+    expect(followup.used).toBe(54_402);
+    expect(followup.categories.find((c) => c.key === 'memory')?.tokens).toBe(1_000);
+    expect(followup.categories.find((c) => c.key === 'user')?.tokens).toBe(202);
     const merged = estimateContext(msgsBd, labels);
     expect(merged.categories[0]).toEqual({ key: 'system', label: labels.system, tokens: 12_000 });
   });

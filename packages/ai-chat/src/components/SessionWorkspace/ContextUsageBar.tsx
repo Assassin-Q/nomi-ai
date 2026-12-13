@@ -3,8 +3,8 @@
  * - 空会话（0 条消息）也常驻展示 0% 空试管，点击即可随时展开查询任意底座/CLI 模型额度；
  * - 兼容悬停预览上下文与点击锁定展开双区浮窗（点击外部或 Esc 收起）。
  */
-import { isBuiltinCliId } from '@nomi-ai/cli-catalog';
-import { formatContext, t } from '@nomi-ai/ui';
+import { BUILTIN_MANIFESTS, isBuiltinCliId } from '@nomi-ai/cli-catalog';
+import { t } from '@nomi-ai/ui';
 import React, { useContext, useEffect, useMemo, useRef, useState } from 'react';
 
 import { AiChatStoreContext } from '../../contexts/aiChatStore';
@@ -78,6 +78,12 @@ function useNomiContextWindow(
 
 function estimateCacheHitRate(messages: readonly ConvMessage[], backend?: string): number | null {
   const targetBackend = backend ? normalizeSwitchBackend(backend) : undefined;
+  // app-server 和 Nomi 的输入已含缓存读写，stream-json 等沿用分开上报的口径。
+  const inclusive =
+    targetBackend === 'nomi' ||
+    (targetBackend &&
+      isBuiltinCliId(targetBackend) &&
+      BUILTIN_MANIFESTS[targetBackend].transport === 'app-server');
   let cacheRead = 0;
   let totalInput = 0;
   for (let i = messages.length - 1; i >= 0; i--) {
@@ -91,10 +97,9 @@ function estimateCacheHitRate(messages: readonly ConvMessage[], backend?: string
     const r = m.usage.cacheReadTokens ?? 0;
     const w = m.usage.cacheWriteTokens ?? 0;
     const inp = m.usage.inputTokens ?? 0;
-    if (r > 0 || w > 0 || inp > 0) {
-      cacheRead += r;
-      totalInput += inp + r + w;
-    }
+    if (inclusive && inp <= 0) continue;
+    cacheRead += r;
+    totalInput += inclusive ? inp : inp + r + w;
   }
   if (totalInput <= 0 || cacheRead <= 0) return null;
   return Math.min(100, Math.round((cacheRead / totalInput) * 100));
@@ -284,6 +289,7 @@ export const ContextUsageBar: React.FC<{
           tools: t('ui.foundation.tool'),
           thinking: t('ui.voice-mascot.think'),
           system: t('ui.session-workspace.system-prompt-tool-defs-memory'),
+          unclassified: t('ui.session-workspace.unclassified-context'),
           systemPrompt: t('ui.session-workspace.system-prompt'),
           toolDefs: t('ui.session-workspace.tool-definitions'),
           memory: t('ui.knowledge-local.long-term-memory'),
@@ -303,6 +309,9 @@ export const ContextUsageBar: React.FC<{
   );
 
   const basisRows = [
+    est.categories.some((c) => c.key === 'unclassified')
+      ? t('ui.session-workspace.unclassified-context-note')
+      : null,
     est.basis === 'estimate' && messages.length > 0
       ? t('ui.session-workspace.estimate-no-real-usage-reported-for-this-session')
       : null,

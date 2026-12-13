@@ -668,7 +668,8 @@ describe('/status /context /cost', () => {
     expect(c.used).toBeGreaterThanOrEqual(10_500);
     expect(c.windowSize).toBe(200_000);
     expect(c.windowSource).toBe('table');
-    expect(c.categories.some((x) => x.key === 'system')).toBe(true);
+    expect(c.categories.some((x) => x.key === 'system')).toBe(false);
+    expect(c.categories.some((x) => x.key === 'unclassified')).toBe(true);
     expect(c.notes.length).toBeGreaterThan(1);
   });
   it('/context：无用量时全部估算，未知模型用默认窗口', async () => {
