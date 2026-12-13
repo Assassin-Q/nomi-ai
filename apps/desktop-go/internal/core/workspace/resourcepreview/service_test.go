@@ -5,6 +5,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -33,6 +34,49 @@ func TestPreviewFileCapabilitiesAndRange(t *testing.T) {
 		t.Fatal("revoked capability remained valid")
 	}
 }
+func TestPreviewDirectoryLinkCreatesReadOnlyScopedCapability(t *testing.T) {
+	root := t.TempDir()
+	workspace := filepath.Join(root, "workspace")
+	target := filepath.Join(workspace, "generated", "reports")
+	child := filepath.Join(target, "batch-00")
+	if err := os.MkdirAll(child, 0700); err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(target, "report.html")
+	if err := os.WriteFile(file, []byte("<h1>report</h1>"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	outside := filepath.Join(root, "outside")
+	if err := os.Mkdir(outside, 0700); err != nil {
+		t.Fatal(err)
+	}
+
+	s := New()
+	opened := s.Open(workspace, target+string(filepath.Separator), "/nonexistent-home", false)
+	if !opened.OK || opened.Kind != "directory" || opened.Content != "" || opened.Editable || opened.URL == "" {
+		t.Fatalf("directory open: %+v", opened)
+	}
+	listing := s.ListDirectory(opened.URL, target)
+	if !listing.OK || len(listing.Entries) != 2 {
+		t.Fatalf("root listing: %+v", listing)
+	}
+	if nested := s.ListDirectory(opened.URL, child); !nested.OK || len(nested.Entries) != 0 {
+		t.Fatalf("nested listing: %+v", nested)
+	}
+	if r := s.ListDirectory(opened.URL, outside); r.Code != "denied" {
+		t.Fatalf("outside directory leaked through capability: %+v", r)
+	}
+	if saved := s.Save(opened.URL, "revision", "overwrite"); saved.Code != "readonly" {
+		t.Fatalf("directory capability was writable: %+v", saved)
+	}
+	if r := s.Open(workspace, outside, "/nonexistent-home", false); r.Code != "authorization" || r.Kind != "directory" {
+		t.Fatalf("outside directory must request folder consent: %+v", r)
+	}
+	if r := s.Open(workspace, outside, "/nonexistent-home", true); !r.OK || r.Kind != "directory" {
+		t.Fatalf("explicitly approved outside directory: %+v", r)
+	}
+}
+
 func TestPreviewOutsideRequiresFileConsentAndAllowsSensitiveFiles(t *testing.T) {
 	dir := t.TempDir()
 	inside := filepath.Join(dir, "project")
@@ -270,5 +314,54 @@ func TestPreviewElidedPathMissingVsAmbiguous(t *testing.T) {
 	// 2. 跳过嵌套 git worktree 副本后，主仓唯一文件能唯一命中
 	if r := s.Open(work, ".../internal/handler.go", home, false); !r.OK || r.Content != "package internal\n" {
 		t.Fatalf("expected unique main repo file skipping worktree, got %+v", r)
+	}
+}
+
+func TestPreviewWindowsDriveAndLeadingSlashPaths(t *testing.T) {
+	home := t.TempDir()
+	work := filepath.Join(home, "repo")
+	target := filepath.Join(work, "apps", "computer_use.go")
+	if err := os.MkdirAll(filepath.Dir(target), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(target, []byte("package codexrt\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	s := New()
+	if runtime.GOOS == "windows" {
+		slashed := "/" + filepath.ToSlash(target)
+		if r := s.Open(work, slashed, home, false); !r.OK || r.Content != "package codexrt\n" {
+			t.Fatalf("expected leading-slash Windows drive path %q to open, got %+v", slashed, r)
+		}
+		backslashed := "/" + target
+		if r := s.Open(work, backslashed, home, false); !r.OK || r.Content != "package codexrt\n" {
+			t.Fatalf("expected leading-slash backslash Windows path %q to open, got %+v", backslashed, r)
+		}
+		vol := filepath.VolumeName(target)
+		if len(vol) == 2 && vol[1] == ':' {
+			rest := target[len(vol):]
+			msys := "/" + strings.ToLower(vol[:1]) + filepath.ToSlash(rest)
+			if r := s.Open(work, msys, home, false); !r.OK || r.Content != "package codexrt\n" {
+				t.Fatalf("expected MSYS drive path %q to open, got %+v", msys, r)
+			}
+			// Existing workspace-relative file under <work>/<drive-letter>/... must still take precedence.
+			relOverride := filepath.Join(work, strings.ToLower(vol[:1]), filepath.FromSlash(rest))
+			if err := os.MkdirAll(filepath.Dir(relOverride), 0755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(relOverride, []byte("package localrel\n"), 0644); err != nil {
+				t.Fatal(err)
+			}
+			if r := s.Open(work, msys, home, false); !r.OK || r.Content != "package localrel\n" {
+				t.Fatalf("expected workspace-relative path to take precedence over MSYS fallback, got %+v", r)
+			}
+		}
+		return
+	}
+
+	// Non-Windows: repo-root-relative leading-slash path should resolve inside cwd when absent at OS root.
+	if r := s.Open(work, "/apps/computer_use.go", home, false); !r.OK || r.Content != "package codexrt\n" {
+		t.Fatalf("expected repo-root-relative leading-slash path to open on Unix, got %+v", r)
 	}
 }

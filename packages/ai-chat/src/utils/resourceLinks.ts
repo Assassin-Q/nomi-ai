@@ -42,13 +42,12 @@ export function resourceTarget(raw: string): ResourceTarget | null {
       // Keep both the encoded pathname and source fragment until location
       // parsing, then decode the pathname exactly once below.
       value = u.pathname + u.hash;
-      if (/^\/[A-Za-z]:\//.test(value)) value = value.slice(1);
     } catch {
       return null;
     }
   } else if (
     /^[a-z][a-z\d+.-]*:/i.test(value) &&
-    !/^[A-Za-z]:[\\/]/.test(value) &&
+    !/^[A-Za-z]:(?:[\\/]|%5[cC])/.test(value) &&
     !BASENAME_LOCATION.test(value)
   )
     return null;
@@ -86,9 +85,11 @@ export function resourceTarget(raw: string): ResourceTarget | null {
   } catch {
     return null;
   }
+  if (/^\/[A-Za-z]:[\\/]/.test(value)) value = value.slice(1);
   if (
     !/^(?:\/|~[\\/]|\.{1,3}[\\/]|…[\\/]|[A-Za-z]:[\\/])/.test(value) &&
-    !/^[^<>\n"|?*]+\.[A-Za-z][A-Za-z\d]{0,11}$/.test(value)
+    !/^[^<>\n"|?*]+\.[A-Za-z][A-Za-z\d]{0,11}$/.test(value) &&
+    !/[\\/]$/.test(value)
   )
     return null;
   if (/[<>]/.test(value) || Array.from(value + (fragment ?? '')).some((c) => c.charCodeAt(0) < 32))
@@ -101,7 +102,7 @@ export function dirname(path: string): string {
 }
 export function resolveDocumentPath(base: string, target: string): string {
   if (/^(?:https?:|data:|blob:|chat-asset:|file:)/i.test(target)) return target;
-  if (/^(?:\/|~[\\/]|[A-Za-z]:[\\/])/.test(target)) return target;
+  if (/^(?:\/|~(?:[\\/]|%5[cC])|[A-Za-z]:(?:[\\/]|%5[cC]))/.test(target)) return target;
   const parts = `${base}/${target}`.replace(/\\/g, '/').split('/');
   const out: string[] = [];
   for (const p of parts) {
