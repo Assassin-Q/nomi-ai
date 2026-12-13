@@ -5,6 +5,12 @@ All notable changes to Nomi. Generated from [changesets](.changeset/) by
 
 ## Unreleased
 
+### Maintenance
+
+- **release:** empty changeset after archiving 2.6.1
+
+## 2.6.1 — 2026-12-13
+
 ### Fixes
 
 - **chat:** Keep the animated border from covering the message input on macOS when WebKit fails to combine the masks. (`@nomi-ai/ai-chat` patch)
