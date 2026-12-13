@@ -272,6 +272,7 @@ class _SessionContextSheetState extends State<SessionContextSheet> {
         : (widget.model.isNotEmpty ? widget.model : backendName(ctx.backend.isNotEmpty ? ctx.backend : widget.backend));
 
     final basisNotes = <String>[
+      if (ctx.categories.any((cat) => cat.key == 'unclassified')) s.contextUnclassifiedNote,
       if (ctx.basis != 'actual' && ctx.messageCount > 0) s.contextEstimateNote,
       if (ctx.windowWidened) s.contextWidenedNote else if (ctx.windowSource == 'default') s.contextDefaultWindowNote,
     ];

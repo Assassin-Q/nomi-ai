@@ -587,6 +587,10 @@ class S {
     '当前会话暂无模型上报的真实上下文用量，以下为估算值。',
     'No reported context usage yet; showing an estimate.',
   );
+  String get contextUnclassifiedNote => _t(
+    '未分类部分可能包含系统指令、工具定义、图片和未展示的工具结果。',
+    'Unclassified context may include instructions, tool definitions, images and hidden tool results.',
+  );
   String get contextWidenedNote => _t(
     '当前上下文窗口已按实际用量自动扩档估算。',
     'Window size was widened automatically to fit usage.',
@@ -598,6 +602,7 @@ class S {
   String get contextCompactAction => _t('压缩上下文 (/compact)', 'Compact context (/compact)');
   String get contextViewQuota => _t('查看底座额度', 'View quota');
   String contextCategoryLabel(String key) => switch (key) {
+    'unclassified' => _t('未分类（估算）', 'Unclassified (estimated)'),
     'system' => _t('系统提示 / 工具 / 记忆', 'System / tools / memory'),
     'systemPrompt' => _t('系统提示', 'System prompt'),
     'toolDefs' => _t('工具定义', 'Tool definitions'),
