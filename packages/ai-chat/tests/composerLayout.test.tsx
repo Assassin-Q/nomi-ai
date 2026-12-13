@@ -74,6 +74,17 @@ describe('输入框工具栏结构', () => {
 });
 
 describe('输入框工具栏 CSS 契约', () => {
+  it('流光只画边框，旧版 macOS WebView 不依赖双层遮罩挖空输入区', () => {
+    expect(rule('.inputWrapper::before')).not.toMatch(/\bcontent:|mask-composite:/);
+    expect(css).toMatch(
+      /@supports \(background-clip: border-area\)\s*\{[^}]*background-clip: border-area/,
+    );
+    const legacy = rule("  :global(html[data-platform='darwin']) .inputWrapper::before");
+    expect(legacy).toContain('background: none');
+    expect(legacy).toContain('solid var(--cd-prism-flow-1)');
+    expect(legacy).toContain('animation: none');
+  });
+
   it('工具栏不换行；右侧只有模型选择器可收缩（语音 / 发送不收缩）；左侧区可收缩（min-width:0）', () => {
     const bar = rule('.composerBar');
     expect(bar).toMatch(/flex-wrap:\s*nowrap/);

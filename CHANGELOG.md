@@ -7,6 +7,7 @@ All notable changes to Nomi. Generated from [changesets](.changeset/) by
 
 ### Fixes
 
+- **chat:** Keep the animated border from covering the message input on macOS when WebKit fails to combine the masks. (`@nomi-ai/ai-chat` patch)
 - **chat:** Preserve active CLI sessions and gateway credentials when a switch fails, isolate MCP access by backend, and keep sessions that cannot safely resume alive during idle cleanup. Apply reasoning effort changes and show Claude and Codex retries and turn errors. (`@nomi-ai/desktop-go` patch, `@nomi-ai/ai-chat` patch)
 
 ### Maintenance
