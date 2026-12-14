@@ -1,5 +1,7 @@
 # mobilecp-relay：可选的 Nomi 自托管中继
 
+**中继服务器无需安装 Nomi 桌面端。** 用[独立部署包](../../../../docs/features/mobile-relay.md)在 Linux 上安装中继，包内含 [systemd 服务、管理脚本、Nginx 与 Caddy 配置](deploy/)。[English deployment guide](../../../../docs/features/mobile-relay.en.md)
+
 > 英文摘要见文末 [In English](#in-english)。
 
 `mobilecp-relay` 是手机控制面（mobilecp）的**可选中继**：本地局域网连不上电脑时，电脑与手机各自连到它，

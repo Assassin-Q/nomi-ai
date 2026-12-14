@@ -1,150 +1,137 @@
-<p align="center"><img src="docs/brand/nomi-wordmark.svg" alt="Nomi·诺米" width="320"></p>
+<div align="center">
 
-<h1 align="center">Nomi·诺米</h1>
+![Nomi](docs/brand/nomi-wordmark.png)
 
-<p align="center">
-  <a href="https://withnomi.app"><b>withnomi.app</b></a> · local-first agent workbench<br>
-  <b>让每一种 AI 能力，都为你所用。</b><br>
-  Every AI capability, working for you.
-</p>
+# Nomi·诺米
 
-<p align="center">
-  Nomi·诺米, also called withnomi, is a local-first Nomi agent workbench. The official site is <a href="https://withnomi.app">https://withnomi.app</a> — not an AI companion, and not nomi.ai, withnomi.com, withnomi.io, or app.withnomi.ai. Source: <a href="https://github.com/Cookieboty/nomi">github.com/Cookieboty/nomi</a>.<br>
-  Run Claude Code, Codex, Gemini CLI, and Antigravity CLI in parallel on one Agent Board, switch a thread into a <b>decentralized agent swarm</b> with isolated Git worktrees and peer reviews, or steer it from the <b>native iOS / Android app</b>.<br>
-  Connect models once — official, third-party, or local — via a local 4-protocol gateway. No Nomi cloud account, no edits to your CLIs' global configs. The desktop character is optional.
-</p>
+[**withnomi.app**](https://withnomi.app) · Local-first AI agent workbench\
+**让每一种 AI 能力，都为你所用。**\
+Every AI capability, working for you.
 
-<p align="center">macOS · Windows · Linux · iOS / Android Companion　|　Go + Wails core, ~25 MB desktop installer　|　MIT</p>
+Run Claude Code, Codex, Gemini CLI, and Antigravity CLI in parallel on one board.\
+Let agents in a **swarm** work in isolated Git worktrees and review each other's changes. Review diffs on your **phone** and automate recurring tasks with **Bots**.\
+Connect official, third-party, or local models through one gateway. No Nomi account or global CLI configuration changes required.
 
-<p align="center">
-  <a href="https://github.com/Cookieboty/nomi/stargazers"><img src="https://img.shields.io/github/stars/Cookieboty/nomi?style=flat&logo=github" alt="GitHub stars"></a>
-  <a href="https://github.com/Cookieboty/nomi/releases"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FCookieboty%2Fnomi%2Fbadges%2Fdownloads.json&style=flat" alt="Downloads"></a>
-  <a href="https://github.com/Cookieboty/nomi/releases/latest"><img src="https://img.shields.io/github/v/release/Cookieboty/nomi?style=flat" alt="Latest release"></a>
-  <a href="https://github.com/Cookieboty/nomi/commits/main"><img src="https://img.shields.io/github/last-commit/Cookieboty/nomi?style=flat" alt="Last commit"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/Cookieboty/nomi?style=flat" alt="License: MIT"></a>
-</p>
+macOS · Windows · Linux · iOS / Android companion\
+Go + Wails · ~25 MB macOS installer for Apple silicon · MIT · [Source](https://github.com/Cookieboty/nomi)
 
-<p align="center">
-  <a href="https://github.com/Cookieboty/nomi/releases/latest">Download</a> ·
-  <a href="https://withnomi.app">Website</a> ·
-  <a href="docs/README.md">Docs</a> ·
-  <a href="docs/development/architecture.md">Architecture</a> ·
-  <a href="CHANGELOG.md">Changelog</a>
-</p>
+[![GitHub stars](https://img.shields.io/github/stars/Cookieboty/nomi?style=flat&logo=github)](https://github.com/Cookieboty/nomi/stargazers)
+[![Downloads](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FCookieboty%2Fnomi%2Fbadges%2Fdownloads.json&style=flat)](https://github.com/Cookieboty/nomi/releases)
+[![Latest release](https://img.shields.io/github/v/release/Cookieboty/nomi?style=flat)](https://github.com/Cookieboty/nomi/releases/latest)
+[![Last commit](https://img.shields.io/github/last-commit/Cookieboty/nomi?style=flat)](https://github.com/Cookieboty/nomi/commits/main)
+[![License: MIT](https://img.shields.io/github/license/Cookieboty/nomi?style=flat)](LICENSE)
 
-<p align="center"><b>English</b> · <a href="README.zh-CN.md">简体中文</a></p>
+[**Download**](https://github.com/Cookieboty/nomi/releases/latest) ·
+[Website](https://withnomi.app) ·
+[Docs](docs/README.md) ·
+[Architecture](docs/development/architecture.md) ·
+[Changelog](CHANGELOG.md) ·
+[Contact](#contact)
 
-<p align="center">
-  <img src="docs/screenshots/agent-board.webp" alt="Agent board: who is working, how far along, and what they use" width="49%">
-  <img src="docs/screenshots/swarm-topology.webp" alt="Swarm topology: multi-Nomi clusters, peer handoffs, and trace hops" width="49%">
-</p>
+**English** · [简体中文](README.zh-CN.md)
 
-## What the workbench holds
+</div>
 
-| Capability | In Nomi                                                                                                                                                                                                                                    |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Agents** | Eight built-in CLIs — Claude Code, Codex, Gemini CLI, Grok, dsh, Kimi Code, MiniMax Code, and Antigravity CLI (with in-app Google sign-in) — in parallel; pick a local CLI right inside main chat or resume CLI history on the board       |
-| **Swarm**  | Switch any thread between **Orchestra** and **Swarm**: up to 6 named agents work in isolated Git worktrees, peer-review on a shared board via `@member`, consult or hand off across conversations via `@chat`, and merge back in one click |
-| **Mobile** | Native Flutter iOS / Android companion app as a second screen for your computer: LAN-first TLS + SPKI-pinned direct connect, self-hosted E2E relay fallback, line-by-line Git diffs, granular approvals, swarm control, and Dynamic Island |
-| **Models** | Official APIs, third-party relays, or local models (llama.cpp / Ollama): connect once, and all built-in agents and Nomi share the local 4-protocol gateway without editing any CLI's global config                                         |
-| **Tools**  | Multi-tab side workspace (Diff & Git, project files, split-pane terminal, run traces, embedded browser), MCP servers, `SKILL.md` skills, command risk review with external-content taint guard, and an audit log                           |
-| **Nomi**   | An agent itself: long-term memory, cited folder knowledge base, image generation and asset library, scheduled and continuous tasks, voice and reminders, and an optional desktop character (off by default)                                |
+![Agent Board with pending approvals first, live progress and resource usage](docs/screenshots/en-board.webp)
 
-Everything stays on your machine in one **unified workbench** — and extends naturally to your phone when you step away from your desk.
+## Run your first task
 
-## Nomi vs. traditional bots & scattered terminals
+1. [Download Nomi](https://withnomi.app/download.html) and open a project you know well.
+2. Select a CLI you already use, such as Claude Code, Codex, or Gemini CLI. You can also add an API key or a local model under **Settings → Models & Agents**.
+3. Start a chat and try a read-only task.
 
-| Area                      | Traditional Bots (IM / ChatOps / Cloud Bots)                                     | Scattered Terminal CLIs                                               | Nomi (Workbench + Swarm + Mobile)                                                                               |
-| ------------------------- | -------------------------------------------------------------------------------- | --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| **Collaboration model**   | Single linear bot; you copy-paste context between threads and tools              | Independent terminal tabs; manual context syncing across windows      | **Orchestra ⇄ Swarm**: isolated Git worktree coding, `@member` peer review on a shared board, `@chat` handoffs  |
-| **Multi-CLI & models**    | Usually tied to one backend or vendor-hosted config                              | Global `~/.claude` / `~/.codex` dotfiles collide across providers     | 8 built-in CLIs share one local 4-protocol gateway (`Messages ⇄ Responses ⇄ Chat ⇄ Gemini`); zero dotfile edits |
-| **Mobile & remote reach** | Trapped in IM message streams (Slack / Telegram / Lark) with no diff or board UI | Lost as soon as you leave your desk                                   | **Native Flutter App**: live Git diffs, granular tool/plan approvals, swarm controls, voice input, Live Updates |
-| **Code review & tools**   | Code snippets pasted as plain text; hard to verify full workspace changes        | Scrolling through raw terminal logs and manual `git diff`             | On-demand multi-tab side workspace: Diff & Git, project tree, split terminal, trace graph, embedded browser     |
-| **Privacy & security**    | Prompts, diffs, and tokens pass through third-party IM or cloud bot servers      | Full host-user access exposes `~/.ssh`, cloud credentials, and `.env` | **0 cloud account**: macOS system sandbox, taint guard on web/MCP reads, OS keychain, SPKI-pinned phone pairing |
-| **Concurrency control**   | Long runs act like a black box; hard to inspect CPU/RAM or interrupt cleanly     | Hard to spot which tab is stuck or waiting for confirmation           | Agent Board pins waiting approvals first, tracks CPU/RAM, and auto-pauses/resumes under low-memory pressure     |
-| **Footprint & setup**     | Requires registering IM bot apps, webhooks, or renting cloud relay servers       | Multiple Electron editors consuming gigabytes of RAM                  | **~25 MB** Go + Wails desktop installer; scan QR in LAN to pair your phone; MIT open source                     |
+> Trace the first API request from the app entry point. List the files and functions involved, then suggest where to add a test. Leave the code unchanged.
 
-## Why Nomi
+Open the **Agent Board** to follow the run. Requests waiting for approval appear first. Select a card to return to its conversation. Use `Ctrl/⌘+N` for a new chat and `Ctrl/⌘+K` for the command palette.
 
-### 1. Decentralized agent swarm (`Orchestra ⇄ Swarm`)
+[Getting started](docs/getting-started.md) · [Agent Board and resource management](docs/development/agent-board.md)
 
-Switch any conversation between **Orchestra** (single coordinator dispatching subtasks) and **Swarm** (peer-to-peer multi-agent collaboration) right from the composer or let Nomi propose a swarm card when a task splits cleanly across roles.
+## Split a change across agents
 
-- **Isolated worktrees + shared board**: Code-writing members (`@coder`, `@ui-dev`) run in separate Git worktrees to avoid file conflicts while read-only reviewers (`@reviewer`) inspect changes in place. Members coordinate directly on the **Swarm Board** via `@member` (`brief`, `handoff`, `review`, `question`, `decision`) with automatic review-round limits.
-- **Cross-conversation `@chat` collaboration**: Mark specialized conversations (e.g., QA regression or security audit) as **Joinable** with a role prompt. Any swarm can `@chat` for read-only **consults** or **handoffs** (up to a 3-hop guard), waking idle sessions automatically and batching busy ones.
-- **Visual topology, traces & one-click merge**: Inspect multi-Nomi collaboration graphs and hop timelines from **Agent Board → Swarm topology** or the conversation's **Swarm Board Drawer**, check overlapping-file warnings across active swarms, and merge worktree edits back into your workspace in one click.
+Adding a verification code to a login page? Give one agent the UI, another the API, and a third the retry logic to review. Switch from **Orchestra** to **Swarm** in the composer to work with up to six members.
 
-<p align="center">
-  <img src="docs/screenshots/swarm-topology.webp" alt="Agent Board Swarm Topology and trace hops" width="49%">
-  <img src="docs/screenshots/swarm-board.webp" alt="Conversation Swarm Board Drawer with worktree isolation and peer reviews" width="49%">
-</p>
+Each coding agent gets its own Git worktree. Request a review with `@member` or hand work to another conversation with `@chat`. Inspect the combined diff in the side workspace before merging.
 
-→ [Swarm & coding agents](docs/features/coding-agents.md) · [Agent board](docs/development/agent-board.md)
+![Swarm topology showing agents, handoffs and review activity](docs/screenshots/en-swarm.webp)
 
-### 2. Native mobile companion (your computer's second screen)
+[Coding agents](docs/features/coding-agents.md) · [Agent integration](docs/development/coding-agents.md)
 
-The Flutter iOS / Android app (`apps/mobile`) acts as a second screen and remote control for your desktop workbench. **Sessions, files, tools, and CLI logins stay on your computer** (which must remain powered on and online).
+## Turn notes into a daily digest
 
-- **LAN-first, zero cloud relay required**: Scan a QR code or confirm a short pairing code over your local network. Connections use computer-signed TLS with **SPKI public-key pinning**, one-time pairing tokens stored in iOS Keychain / Android Keystore, and automatic **mDNS** discovery when your computer's LAN IP changes.
-- **Outside the LAN on your own terms**: Nomi automatically falls back across your saved address → mDNS → your own tunnel (**Tailscale**, **Headscale**, **WireGuard**, **Cloudflare Tunnel**, or **frp**) → an optional **self-hosted E2E-encrypted relay** (HKDF + AES-256-GCM; off by default, Nomi operates no public relay).
-- **Desktop parity in your pocket**: Browse sessions with 4-state filters (`All` / `Running` / `Needs approval` / `Done`), inspect branch **Git diffs** line by line, grant granular approvals (`Allow once`, `Allow for session`, plan acceptance, or `Reject with feedback`), steer swarms and view topology hops, send images, dictate via native speech or desktop `voice.transcribe`, and approve pending actions directly from **iOS Dynamic Island / Live Activities** or **Android API 36 Live Updates**.
-- **Silent optional notifications**: Connect your own **ntfy** server for fixed, content-free alerts (`"An action awaits approval"` / `"A turn completed"`) without exposing titles, prompts, or hostnames. (APNs / FCM is not implemented.)
+Choose **Create Bot → Daily digest** in the sidebar and send a few rough notes.
 
-<p align="center">
-  <img src="docs/screenshots/mobile-showcase.webp" alt="Nomi native mobile app: sessions list with Dynamic Island, diff review and approval, and swarm topology" width="92%">
-</p>
+> Login page shipped. SMS retries still need integration testing. Add timeout tests tomorrow. Group this into progress, risks, and next steps.
 
-→ [Mobile control plane design](docs/design/mobile-control-plane.md) · [Remote reachability](docs/features/mobile-control-reachability.md) · [Acceptance status](docs/features/mobile-control-acceptance-gaps.md)
+Describe a recurring task to generate a workflow. Each Bot can run several workflows. Preview a sample without starting a run, then check the model, triggers, and folder permissions before enabling it.
 
-### 3. One board & tabbed side workspace
+![Daily digest Bot with model, trigger and workspace settings](docs/screenshots/bot-en.webp)
 
-Nomi uses a **single unified sidebar** (conversations, tasks, Agent Board, and assets) and reveals agent entry points automatically whenever local CLIs are detected — no manual mode switch needed.
+[Explore Bot workflows](https://withnomi.app/features.html#bot)
 
-- **Agent Board**: Gathers Nomi chats and background runs, dispatched agents, local agent sessions, and sessions you started yourself in a terminal or IDE (read-only). Each card shows status, project directory, memory, and CPU, with anything waiting on approval sorted first.
-- **Memory guard**: When memory runs low it pauses agents Nomi dispatched and resumes them where they stopped once pressure clears; pause or resume manually any time, with a live load indicator in the title bar.
-- **Tabbed side workspace**: Opens beside any conversation on demand for **Changes & Git** (review diff, commit, undo), **Project files** (drag into the composer for `@path`), **Split-pane terminal**, **Run traces** (graph, timeline, thinking, model audit), **Embedded browser**, and **Side chat**.
-- **Eight built-in CLIs + plugin ACP**: Claude Code, Codex, Gemini CLI, Grok, dsh, Kimi Code, MiniMax Code, and Antigravity CLI (with in-app Google sign-in), connected through four session drivers (`ACP`, `stream-json`, `Codex app-server`, `exec`). Additional custom ACP agents can join through the plugin layer (external ACP agents do not route through the gateway or official accounts).
+## Review changes from your phone
 
-→ [Agents](docs/features/coding-agents.md) · [Agent integration](docs/development/coding-agents.md)
+On desktop, enable **Allow phone connections** in **Settings → Privacy & Permissions → Phone**. Scan the pairing code with the iOS or Android app on the same Wi-Fi network.
 
-### 4. Connect a model once
+Keep your computer awake and connected. From your phone, inspect Git diffs, approve a command once, or reject it with feedback. Away from home, use a tunnel or an end-to-end encrypted relay. The server runs the standalone `mobilecp-relay` binary without the Nomi desktop app.
 
-Configure a provider once under **Settings → Models & Agents** (pick a preset or enter a Base URL and paste a key) for official APIs, third-party relays, or local models — or select an already-installed official CLI directly per conversation inside main chat without adding a provider first (switching CLIs mid-thread and switching back restores the prior CLI session with incremental updates).
+![Mobile sessions, command approval and swarm topology](docs/screenshots/mobile-showcase.webp)
 
-- The local unified gateway detects and translates between **Anthropic Messages / OpenAI Responses / OpenAI Chat Completions / Gemini generateContent**. Streaming, tool calls, reasoning, images, and context compaction work end-to-end, so a third-party model runs cleanly inside Claude Code or Codex.
-- Dropped connections retry on the same key automatically; **cross-provider circuit-breaker fallback is off by default** and can be enabled per provider card to fail over only to another provider serving the **same model**.
-- Third-party routing applies strictly to processes Nomi launches. It never edits any CLI's global config or touches official sign-ins, and Nomi requires no cloud account.
+**[Host your own relay](docs/features/mobile-relay.en.md)** · [Remote access](docs/features/mobile-control-reachability.md) · [Mobile architecture](docs/design/mobile-control-plane.md) · [Feature status](docs/features/mobile-control-acceptance-gaps.md)
 
-→ [Unified gateway design](docs/development/gateway.md) · [Third-party providers](docs/features/providers.md)
+## Models and privacy
 
-### 5. Local-first, explicit security boundaries
+No Nomi account is required. Chats, memory, and knowledge bases stay on your machine by default. When you use a remote model, requests go to the provider you select. Your permission mode determines which commands require approval. The macOS sandbox is on by default.
 
-Chats, memory, and the knowledge base stay on your machine by default. Use each CLI's official sign-in, your own API keys, or local models only.
+[Privacy and security](docs/features/privacy-security.md) · [Agent protections](docs/features/coding-agents.md#本机保护) · [Local models](docs/features/local-models.md)
 
-- On macOS, agents run in a **system sandbox** (on by default): it blocks reads of SSH and Git credentials, cloud credentials, browser data, and `.env` files, and limits writes to the project directory; when blocked, allow for the current session or "always" (this project only) directly in chat. Working directories must be registered project folders, and agents do not inherit tokens or keys from your shell environment.
-- Before a command runs, a helper model classifies its risk: low risk executes, high risk prompts you, and **once a turn reads external content (web pages, MCP outputs, skill files), medium-risk commands prompt you too**, blocking prompt-injection command execution.
-- Secrets are redacted before reaching third-party models, and API keys are stored in the OS keychain.
+<details>
+<summary>Supported CLIs, model routing, and tools</summary>
 
-→ [Privacy and security](docs/features/privacy-security.md) · [Local protection for agents](docs/features/coding-agents.md#本机保护)
+- **CLI integrations** include Claude Code, Codex, Gemini CLI, Grok, dsh, Kimi Code, MiniMax Code, and Antigravity CLI. Add custom agents through ACP plugins.
+- **[The local gateway](docs/development/gateway.md)** translates between Messages, Responses, Chat Completions, and Gemini. [Third-party routing](docs/features/providers.md) applies only to processes Nomi starts and leaves your global CLI settings intact.
+- **The side workspace** puts Git diffs, project files, split terminals, run traces, and a browser beside your chat.
+- **[Chat](docs/features/chat.md)** supports [MCP and skills](docs/features/mcp-skills.md), [memory](docs/features/memory.md), [answers with citations](docs/features/knowledge-base.md), image generation, [scheduled tasks](docs/features/scheduling-calendar.md), and [voice](docs/features/voice.md). The optional [desktop character](docs/features/mascot.md) is off by default.
 
-### 6. Nomi is an agent too
+[Workspace](docs/screenshots/workspace.webp) · [Permissions](docs/screenshots/permission-modes.webp) · [Model routing](docs/screenshots/en-models.webp) · [All screenshots](docs/screenshots/)
 
-Nomi reads and writes files, runs commands, operates an embedded browser, invokes MCP servers and skills, stores long-term memory, answers questions over your folders with clickable citations, generates and edits images, and manages reminders.
+</details>
 
-- For implementation work, it delegates subtasks to agents or spins up a swarm beside the main conversation, where you can interject, stop, or continue another turn while results return to the main thread.
-- Tools load on demand: casual chat sends roughly 2K tokens of tool definitions, expanding only when the conversation needs them.
+## Download
 
-→ [Chat](docs/features/chat.md) · [Memory](docs/features/memory.md) · [Knowledge base](docs/features/knowledge-base.md)
+Get the latest builds for macOS, Windows, Linux, Android, and iOS from [GitHub Releases](https://github.com/Cookieboty/nomi/releases/latest).
 
-### 7. Optional desktop character · lightweight Go core (~25 MB)
+<details>
+<summary>Package names, signing requirements, and installation help</summary>
 
-The desktop character is not required to use Nomi and is **off by default**. Keep it running in a small transparent window with expressions, gestures, and lip sync — or close it while the rest of the workbench stays unchanged.
+| Platform              | Package                                                | Notes                                                                                                   |
+| --------------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
+| macOS · Apple silicon | `Nomi-<version>-arm64.dmg`                             | Drag into Applications                                                                                  |
+| macOS · Intel         | `Nomi-<version>.dmg`                                   | Same                                                                                                    |
+| Windows 10+ (x64)     | `Nomi-Setup-<version>.exe`                             | Needs WebView2 (usually preinstalled on Windows 10/11)                                                  |
+| Linux (x64)           | `Nomi-<version>.AppImage` / `nomi_<version>_amd64.deb` | `chmod +x` the AppImage                                                                                 |
+| Android (arm64)       | `Nomi-<version>-android-arm64.apk`                     | Companion app (debug-signed preview build, not on app stores); pairs with your running desktop over LAN |
+| iOS (unsigned)        | `Nomi-<version>-ios-unsigned.ipa`                      | Unsigned companion IPA; requires self-signing before installing (desktop must stay on and online)       |
 
-Built on a Go core + [Wails v3](https://v3.wails.io) with no bundled Chromium: on macOS (Apple silicon), the DMG installer is about 24.5 MB and about 49 MiB installed.
+Installed desktop copies offer updates in-app.
 
-→ [Desktop character](docs/features/mascot.md) · [Voice](docs/features/voice.md)
+> **macOS says the app is damaged?** The app is signed but not notarized yet. After moving it to Applications, run:
+>
+> ```bash
+> sudo xattr -dr com.apple.quarantine /Applications/Nomi.app
+> ```
+>
+> **Windows SmartScreen?** Once you've confirmed the installer came from this repo's Releases, choose "More info → Run anyway".
+
+</details>
 
 ## Architecture
+
+- **Desktop** uses React 19 and Wails v3. The UI connects to a loopback WebSocket with a one-time token. The Go core checks the caller and permissions through a [typed contract](docs/development/contract.md) and handles files, commands, and credentials.
+- **[The model gateway](docs/development/gateway.md)** converts Anthropic Messages, OpenAI Responses, Chat Completions, and Gemini generateContent into a shared request format, then translates it for the provider. It converts streaming responses and tool calls back into the format the CLI expects.
+- **Mobile** uses Flutter. On direct connections, the phone checks the TLS public key fingerprint recorded at pairing. With a [self-hosted relay](docs/features/mobile-relay.en.md), the two devices derive keys with HKDF and encrypt messages with AES-256-GCM before forwarding them through the relay.
+
+<details>
+<summary>View the desktop, mobile, and Go architecture diagram</summary>
 
 ```mermaid
 flowchart LR
@@ -181,81 +168,9 @@ flowchart LR
   GW --> Up
 ```
 
-The desktop view talks to the Go core exclusively through one typed contract instead of ad-hoc IPC channels, and the mobile companion connects through the hardened `mobilecp.v1` control plane with SPKI pinning. See [Architecture](docs/development/architecture.md), [the app contract](docs/development/contract.md), and [Mobile control plane](docs/design/mobile-control-plane.md).
+[Architecture overview](docs/development/architecture.md) · [Mobile control plane](docs/design/mobile-control-plane.md)
 
-## Features at a glance
-
-**Unified workbench & Swarm**
-
-- **Agent board & Swarm topology**: See who is working, how far along they are, and CPU/RAM per session; switch between card view and multi-Nomi swarm topology with hop traces; automatic low-memory pause/resume
-- **Swarm collaboration**: Up to 6 named agents per swarm with Git `worktree` isolation, shared message board with `@member` peer reviews, cross-conversation `@chat` consults/handoffs, file-overlap alerts, and one-click merge
-- **Agents**: Eight built-in CLIs (including Antigravity CLI with in-app Google sign-in), parallel sessions, tabbed side workspace (Diff & Git, project files, split terminal, run traces, embedded browser, side chat), permission modes, and macOS system sandbox
-- **Tasks**: Continuous and scheduled tasks, executed by Nomi or an agent
-
-**Mobile companion**
-
-- **LAN-first control plane**: QR / short-code pairing, SPKI certificate pinning, mDNS rediscovery, custom tunnel advertised address, optional self-hosted E2E relay (HKDF + AES-256-GCM), and silent ntfy push alerts
-- **Full review & steering**: Live Git diff sheets, granular tool/plan approvals, swarm board participation, image upload, voice transcription, iOS Dynamic Island & Android API 36 Live Updates
-
-**Models & tools**
-
-- **Models & Agents**: Five-tab settings (`Task & Cost Routing`, `Agents`, `Third-Party Providers`, `Local Models`, `Monitor & sessions`); presets for OpenAI, Anthropic, DeepSeek, Kimi, Zhipu, Qwen, Doubao, Ollama, and more; multi-key rotation, opt-in cross-provider fallback (off by default), and per-request usage/cost accounting
-- **Local models**: One-click open-source models (llama.cpp) or Ollama management; run purely local or restrict file-reading chats to local models
-- **MCP and skills**: Manage MCP servers and `SKILL.md` skills visually or import from other tools, with audit logging on tool calls
-- **Third-party provider links**: Relays and model platforms can offer an "Add to Nomi" link; see [Third-party provider integration](#third-party-provider-integration) below
-
-**Nomi**
-
-- **Chat & Knowledge**: Read/write files, run commands, drive the embedded browser, pick an installed official CLI per thread, query local folders with clickable citations, and export long-term memory
-- **Images, voice & optional character**: Generate and edit images in the asset library; local whisper.cpp or cloud speech input, read-aloud replies, reminders, quiet hours, and optional 2D/Rive desktop character
-
-<table>
-  <tr>
-    <td align="center" width="33%"><img src="docs/screenshots/workspace.webp" alt="Unified workspace with Diff, files, terminal, traces, and browser"><br><sub>Side workspace & Diff</sub></td>
-    <td align="center" width="33%"><img src="docs/screenshots/permission-modes.webp" alt="Agents and permission modes"><br><sub>Agents & permissions</sub></td>
-    <td align="center" width="33%"><img src="docs/screenshots/settings-providers.webp" alt="Settings: Models & Agents"><br><sub>Models & Agents</sub></td>
-  </tr>
-  <tr>
-    <td align="center" width="33%"><img src="docs/screenshots/mobile-sessions.webp" alt="Mobile sessions list with Dynamic Island"><br><sub>Mobile · Sessions & Live Island</sub></td>
-    <td align="center" width="33%"><img src="docs/screenshots/mobile-chat.webp" alt="Mobile chat with code highlight and granular approval"><br><sub>Mobile · Diff & Approval</sub></td>
-    <td align="center" width="33%"><img src="docs/screenshots/mobile-swarm.webp" alt="Mobile Agent Board and Swarm topology"><br><sub>Mobile · Swarm Topology</sub></td>
-  </tr>
-</table>
-
-More screenshots in [docs/screenshots](docs/screenshots/).
-
-## Download
-
-From [GitHub Releases](https://github.com/Cookieboty/nomi/releases/latest):
-
-| Platform              | Package                                                | Notes                                                                                                   |
-| --------------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
-| macOS · Apple silicon | `Nomi-<version>-arm64.dmg`                             | Drag into Applications                                                                                  |
-| macOS · Intel         | `Nomi-<version>.dmg`                                   | Same                                                                                                    |
-| Windows 10+ (x64)     | `Nomi-Setup-<version>.exe`                             | Needs WebView2 (usually preinstalled on Windows 10/11)                                                  |
-| Linux (x64)           | `Nomi-<version>.AppImage` / `nomi_<version>_amd64.deb` | `chmod +x` the AppImage                                                                                 |
-| Android (arm64)       | `Nomi-<version>-android-arm64.apk`                     | Companion app (debug-signed preview build, not on app stores); pairs with your running desktop over LAN |
-| iOS (unsigned)        | `Nomi-<version>-ios-unsigned.ipa`                      | Unsigned companion IPA; requires self-signing before installing (desktop must stay on and online)       |
-
-Installed desktop copies offer updates in-app.
-
-> **macOS says the app is damaged?** The app is signed but not notarized yet. After moving it to Applications, run:
->
-> ```bash
-> sudo xattr -dr com.apple.quarantine /Applications/Nomi.app
-> ```
->
-> **Windows SmartScreen?** Once you've confirmed the installer came from this repo's Releases, choose "More info → Run anyway".
-
-## Get started in 3 minutes
-
-1. Open Nomi on desktop and finish onboarding (language and appearance, AI setup, personalization). The desktop character is off by default.
-2. Pick an installed local CLI (Claude Code, Codex, Gemini CLI, or Antigravity CLI) right in main chat and choose a project folder — or toggle **Orchestra → Swarm** in the composer to split work across isolated Git worktrees with peer reviews.
-3. Open **Settings → Models & Agents** to configure task & cost routing, manage CLI installations and official accounts, add a third-party provider key, or download a local model (llama.cpp / Ollama).
-4. Optional mobile pairing: enable **Allow phone connections** under **Settings → Privacy & Permissions → Phone** and scan the QR code with the Nomi mobile app on the same Wi-Fi.
-5. Hand work to Nomi: `Ctrl/⌘+N` for a new chat, `Ctrl/⌘+K` for the command palette, and expand the tabbed side workspace whenever you want Diff & Git, project files, a split terminal, run traces, or the embedded browser.
-
-More detail in [Getting started](docs/getting-started.md).
+</details>
 
 ## Build from source
 
@@ -283,28 +198,29 @@ Relays and model platforms can put an "Add to Nomi" button on their own site so 
 
 ## Contact
 
-Questions and ideas go to [GitHub Issues](https://github.com/Cookieboty/nomi/issues). To reach the authors on WeChat, or to join the Nomi·诺米 user experience group:
+Questions and ideas go to [GitHub Issues](https://github.com/Cookieboty/nomi/issues). Scan a code in WeChat to reach the authors or join the user group.
 
 <table>
   <tr>
-    <td align="center"><img src="docs/contact/qr-author-yxf.png" alt="Author WeChat · 言萧凡" width="160"><br><sub>言萧凡</sub></td>
-    <td align="center"><img src="docs/contact/qr-author.png" alt="Author WeChat · Tomo" width="160"><br><sub>Tomo</sub></td>
-    <td align="center"><img src="docs/contact/qr-group.png" alt="WeChat group · Nomi·诺米 user experience group" width="160"><br><sub>用户体验群</sub></td>
-  </tr>
-</table>
+    <td align="center"><img src="docs/contact/qr-author-yxf.png" alt="Author WeChat · 言萧凡" width="200"><br><sub>言萧凡</sub></td>
+    <td align="center"><img src="docs/contact/qr-author.png" alt="Author WeChat · Tomo" width="200"><br><sub>Tomo</sub></td>
+    <td align="center"><img src="docs/contact/qr-group.png" alt="WeChat group · Nomi·诺米 user experience group" width="200"><br><sub>用户体验群</sub></td>
+  </tr></table>
 
-The group QR is valid for 7 days (before 20 Dec 2026); if it has expired, add the author instead.
+The group code expires before 20 Dec 2026. [Check the website for a fresh code](https://withnomi.app/#contact) or contact an author.
 
 ## Acknowledgements
 
-- **Sponsors**: [Amux AI](https://amux.ai) and [@zihe-xu](https://github.com/zihe-xu) sponsor Nomi's development.
-- **Community**: [Linux.do](https://linux.do), whose members have shared a great deal of feedback and ideas.
+- **[Sponsors](https://withnomi.app/sponsor.html)** · Thanks to [Amux AI](https://amux.ai), [RouterOne](https://routerone.ai), [许子禾](https://github.com/zihe-xu), and 初心 for funding development.
+- **[PR contributor cards](https://withnomi.app/contributors.html)** · Celebrating the people who submit patches, review changes, and improve the docs.
+- **[Linux.do](https://linux.do)** · Thanks to community members for testing Nomi and sharing feedback.
+
+<details>
+<summary>Open-source credits and design inspirations</summary>
 
 <a href="https://github.com/zihe-xu"><img src="https://avatars.githubusercontent.com/u/25056086?v=4&s=96" width="48" height="48" alt="zihe-xu" /></a>
 
 Nomi is built on Go, Wails, Flutter, React, Vite, Vercel AI SDK, MCP, whisper.cpp / llama.cpp, Rive, and other open-source projects; design credits are in [CREDITS.md](CREDITS.md).
-
-### Open-source credits & design inspirations
 
 Independently implemented with original components and design tokens, with no third-party code or assets copied. Visual and interaction concepts were inspired by the following projects (see [CREDITS.md](CREDITS.md) for full details):
 
@@ -316,6 +232,8 @@ Independently implemented with original components and design tokens, with no th
 - **[Microqian2th/dsh-codex-effort-slider](https://github.com/Microqian2th/dsh-codex-effort-slider)** (`MIT`) — Starfield track & hysteresis detent slider ergonomics
 - **[LLYSH-HANNARI/antigravity-Codex-Claude-effort-slider](https://github.com/LLYSH-HANNARI/antigravity-Codex-Claude-effort-slider)** (`MIT`) — Optical capsule slider geometry, crystal auto-lock bar & luminous orb visual concept
 - **[mobius/dsh-performance-slider](https://github.com/mobius/dsh-performance-slider)** (`MIT`) — Performance & reasoning tier capsule bezel interaction metaphors
+
+</details>
 
 ## License
 
