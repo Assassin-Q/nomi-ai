@@ -260,6 +260,16 @@
   border-top: 0;
 }
 /* Diff 标签选中时文件视图只隐藏（display:flex 会盖过 [hidden]） */
+.toolbar:has(.directoryTrail) {
+  height: auto;
+  align-items: center;
+  border-bottom: 1px solid var(--cd-color-border-subtle);
+}
+.directoryTrail {
+  flex: 1;
+  min-width: 0;
+  pointer-events: auto;
+}
 .toolbar[hidden],
 .previewContent[hidden] {
   display: none;
@@ -302,9 +312,9 @@
 }
 .panel
   button:where(
-    :not([data-preview-picker-control]):not([data-preview-find-control]):not([role='combobox']):not(
-        :global(.cd-btn)
-      ):not([data-preview-diff] button)
+    :not([data-preview-picker-control]):not([data-preview-find-control]):not(
+        [data-directory-control]
+      ):not([role='combobox']):not(:global(.cd-btn)):not([data-preview-diff] button)
   ),
 .toolbar a {
   display: inline-flex;

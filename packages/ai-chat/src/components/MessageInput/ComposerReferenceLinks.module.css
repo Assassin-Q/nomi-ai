@@ -62,6 +62,26 @@
   opacity: 0.5;
   cursor: not-allowed;
 }
+.reference[data-directory] a {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--cd-space-1);
+  text-decoration: none;
+}
+.reference[data-directory] a svg {
+  flex: none;
+  color: var(--cd-color-text-muted);
+}
+.reference[data-directory] a span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+@media (hover: hover) {
+  .reference[data-directory]:not(:hover):not(:focus-within) button {
+    opacity: 0;
+  }
+}
 .reference a:focus-visible,
 .reference button:focus-visible {
   outline: 2px solid var(--cd-color-accent-strong);

@@ -13,6 +13,7 @@ import {
   IconRobot as Bot,
   IconColumns2 as Columns2,
   IconFileText as FileText,
+  IconFolder as Folder,
   IconFolderOpen as FolderOpen,
   IconLayoutBoard as LayoutBoard,
   IconListTree as ListTree,
@@ -78,7 +79,12 @@ const TabIcon: React.FC<{
   if (item.kind === 'terminal') return <Icon icon={TerminalIcon} size={14} />;
   if (item.target?.kind === 'side-chat') return <Icon icon={MessageCirclePlus} size={14} />;
   if (item.kind === 'file')
-    return <Icon icon={entry?.diff ? GitCompareArrows : FileText} size={14} />;
+    return (
+      <Icon
+        icon={entry?.diff ? GitCompareArrows : entry?.href.endsWith('/') ? Folder : FileText}
+        size={14}
+      />
+    );
   const backend = item.target ? backendOf(item.target) : null;
   if (backend && backend in ENDPOINT_NAME)
     return <EndpointIcon backend={backend as keyof typeof ENDPOINT_NAME} size={14} decorative />;

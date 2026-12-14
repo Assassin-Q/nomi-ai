@@ -28,6 +28,7 @@ import { ChangeFileTree } from '../src/components/SessionWorkspace/ChangeFileTre
 import { SideTabStrip, type SideWorkspaceModel } from '../src/components/SideWorkspace';
 import { TitlebarPanelsProvider } from '../src/components/TitleBar/panels';
 import { HarnessTabsProvider } from '../src/contexts/HarnessTabsContext';
+import { ResourceScopeProvider } from '../src/contexts/ResourceContext';
 import type { HostDroppedFile } from '../src/services/api';
 import { harnessClient } from '../src/services/harnessClient';
 import { resourcePreviewClient } from '../src/services/resourcePreviewClient';
@@ -553,8 +554,14 @@ describe('chatview drop target and isolation', () => {
     );
   };
 
-  it('inserts native folder paths at the selection and keeps file references separate', async () => {
-    render(<ChatViewHarness showHiddenPeer />);
+  it('opens native folder references in the current preview without replacing draft text', async () => {
+    const open = vi.fn();
+    const scope = { id: 'chat:test', cwd: '/work/proj' };
+    render(
+      <ResourceScopeProvider value={{ scope, open }}>
+        <ChatViewHarness showHiddenPeer />
+      </ResourceScopeProvider>,
+    );
     const [main, hidden] = screen.getAllByTestId('chat-input') as HTMLTextAreaElement[];
     fireEvent.change(main!, { target: { value: 'check old now' } });
     main!.focus();
@@ -567,10 +574,15 @@ describe('chatview drop target and isolation', () => {
           { path: '/work/proj/test.ts', name: 'test.ts', url: '/__nomi/drop/a' },
         ]);
     });
-    expect(main!.value).toBe('check @src/ @/Users/me/项目 A/ now');
+    expect(main!.value).toBe('check old now');
     expect(hidden!.value).toBe('');
     expect(document.querySelector('[data-composer-references]')?.textContent).toContain('test.ts');
-    expect(document.querySelector('[data-composer-references]')?.textContent).not.toContain('src');
+    const folder = screen.getByRole('link', { name: '项目 A' });
+    expect(folder.querySelector('svg')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'src' }).getAttribute('href')).toBe('/work/proj/src/');
+    fireEvent.click(folder);
+    expect(open).toHaveBeenCalledWith('/Users/me/%E9%A1%B9%E7%9B%AE%20A/', scope);
+    expect(open).toHaveBeenCalledTimes(1);
   });
 
   it('highlights chatview and drops a file as a reference card (not @path) on message list or textarea', async () => {

@@ -3,6 +3,7 @@ import {
   IconMaximize as Expand,
   IconFileCode2 as FileCode2,
   IconFileText as FileText,
+  IconFolder as Folder,
   IconGitCompare as GitCompareArrows,
   IconLayoutSidebarRightCollapse as SidebarCollapse,
   IconLayoutSidebarRightExpand as SidebarExpand,
@@ -200,6 +201,7 @@ export const ResourcePreview: React.FC<{
   const [reloadNonce, setReloadNonce] = useState(0);
   const sourceRef = useRef<HTMLElement>(null);
   const root = useRef<HTMLElement>(null);
+  const [directoryTrail, setDirectoryTrail] = useState<HTMLDivElement | null>(null);
   const fileMenu = useFileMenu();
   const markdownReplaceRef = useRef<MarkdownReplaceHandle | null>(null);
   const findControlRef = useRef<PreviewFindHandle | null>(null);
@@ -718,7 +720,11 @@ export const ResourcePreview: React.FC<{
                   {entry.diff ? (
                     <Icon icon={GitCompareArrows} size={13} className={styles.tabFileIcon} />
                   ) : embedded ? (
-                    <Icon icon={FileText} size={13} className={styles.tabFileIcon} />
+                    <Icon
+                      icon={entry.href.endsWith('/') ? Folder : FileText}
+                      size={13}
+                      className={styles.tabFileIcon}
+                    />
                   ) : null}
                   <span className={styles.tabName}>
                     {basename(entry.diff?.path ?? resourceTarget(entry.href)?.path ?? entry.href)}
@@ -831,7 +837,9 @@ export const ResourcePreview: React.FC<{
           );
         }}
       >
-        {result?.kind !== 'directory' && (
+        {result?.kind === 'directory' ? (
+          <div className={styles.directoryTrail} ref={setDirectoryTrail} />
+        ) : (
           <PreviewFilePicker
             key={active.key}
             url={result?.url}
@@ -1068,6 +1076,7 @@ export const ResourcePreview: React.FC<{
             />
           ) : result.kind === 'directory' ? (
             <DirectoryDocument
+              trailTarget={directoryTrail}
               key={active.key + ':' + reloadNonce}
               path={result.path ?? active.href}
               url={result.url}

@@ -52,8 +52,6 @@ import type { ModelArgOption, SlashCommand } from '../../slash/types';
 import { useAtPathOptions } from '../../slash/useAtPathOptions';
 import { useAtPeerOptions } from '../../slash/useAtPeerOptions';
 import {
-  formatDroppedFilePath,
-  insertPathToken,
   isInsideWorkspace,
   resolveDragPath,
   type FilePathDragPayload,
@@ -441,65 +439,25 @@ const MessageInputImpl: React.FC<MessageInputProps> = ({
   const appendRef = linkedDraft.append;
 
   const insertDroppedFilePath = (payload: FilePathDragPayload) => {
-    /*
-     * 拖到对话框 = 「添加到当前对话」（文件菜单里那一项）：
-     * 文件一律变成引用卡片（`[AGENTS.md](/abs/…)`），不是 `@路径` 文本。
-     * 目录仍然用 `@目录`：目录当上下文时模型要的是路径，不需要卡片。
-     */
-    if (payload.kind === 'file') {
-      const abs = resolveDragPath(payload.path, cwd);
-      if (!abs) return;
-      appendRef(`${fileReferenceMarkdown(abs)}\n\n`);
-      requestAnimationFrame(() => textareaRef.current?.focus());
-      return;
-    }
-    insertDirectoryToken(formatDroppedFilePath(payload, cwd));
+    const abs = resolveDragPath(payload.path, cwd);
+    if (!abs) return;
+    appendRef(fileReferenceMarkdown(abs, payload.kind));
+    requestAnimationFrame(() => textareaRef.current?.focus());
   };
-
-  function insertDirectoryToken(token: string) {
-    if (!token) return;
-    const el = textareaRef.current;
-    const current = el ? el.value : message;
-    const useCursor = !!el && (document.activeElement === el || userCaretTouchedRef.current);
-    const start = useCursor ? (el.selectionStart ?? current.length) : current.length;
-    const end = useCursor ? (el.selectionEnd ?? start) : current.length;
-    const next = insertPathToken(current, token, start, end);
-    if (el) clearComposing(el);
-    userCaretTouchedRef.current = true;
-    newlineCaret.current = next.caret;
-    setMessage(next.text);
-    setCaret(next.caret);
-    setAtIdx(0);
-    setAtClosed(next.text);
-    requestAnimationFrame(() => {
-      const ta = textareaRef.current;
-      if (!ta) return;
-      ta.focus();
-      ta.setSelectionRange(next.caret, next.caret);
-      if (next.caret === ta.value.length) ta.scrollTop = ta.scrollHeight;
-    });
-  }
 
   async function takeHostFiles(list: Parameters<typeof processHostDroppedFiles>[0]) {
     if (isDisabled || containerRef.current?.closest('[hidden]')) return;
-    /*
-     * 从本应用拖进输入框的文件（现在走原生拖拽，落回来就是一次「外部文件投放」）：
-     * 工作区内的文件与「添加到当前对话」一致 → 变成**引用胶囊**，不当附件。
-     * 工作区外的（用户从访达拖进来的）仍然按附件处理。
-     */
-    const inside: string[] = [];
-    const directories: string[] = [];
+    // 目录和工作区文件引用原路径，工作区外的普通文件仍作为附件。
+    const references: string[] = [];
     const outside: typeof list = [];
     for (const f of list) {
-      const abs = f.path ? resolveDragPath(f.path, cwd) : null;
-      if (f.isDir) {
-        if (abs) directories.push(formatDroppedFilePath({ path: abs, kind: 'dir' }, cwd));
-      } else if (abs && isInsideWorkspace(abs, cwd)) inside.push(abs);
-      else outside.push(f);
+      const abs = resolveDragPath(f.path, cwd);
+      if (abs && (f.isDir || isInsideWorkspace(abs, cwd))) {
+        references.push(fileReferenceMarkdown(abs, f.isDir ? 'dir' : 'file'));
+      } else if (!f.isDir) outside.push(f);
     }
-    if (directories.length) insertDirectoryToken(directories.join(' '));
-    if (inside.length) {
-      linkedDraft.append(inside.map((p) => `${fileReferenceMarkdown(p)}\n\n`).join(''));
+    if (references.length) {
+      appendRef(references.join('\n'));
       requestAnimationFrame(() => textareaRef.current?.focus());
     }
     if (!outside.length) return;
@@ -527,8 +485,8 @@ const MessageInputImpl: React.FC<MessageInputProps> = ({
   useEffect(() => {
     const onRef = (e: Event) => {
       const detail = (e as CustomEvent<FileReferenceRequest>).detail;
-      if (!detail?.path || detail.kind !== 'file') return;
-      appendRef(`${fileReferenceMarkdown(detail.path)}\n\n`);
+      if (!detail?.path || (detail.kind !== 'file' && detail.kind !== 'dir')) return;
+      appendRef(fileReferenceMarkdown(detail.path, detail.kind));
       requestAnimationFrame(() => textareaRef.current?.focus());
     };
     window.addEventListener(CHAT_REFERENCE_FILE_EVENT, onRef);

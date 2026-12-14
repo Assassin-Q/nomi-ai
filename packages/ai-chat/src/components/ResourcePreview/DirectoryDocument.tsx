@@ -1,10 +1,18 @@
 import { Icon, t } from '@nomi-ai/ui';
 import {
-  IconChevronUp as ChevronUp,
+  IconChevronRight as ChevronRight,
+  IconCode as Code,
   IconFile as File,
+  IconFileText as FileText,
   IconFolder as Folder,
+  IconBrandGit as Git,
+  IconBraces as Braces,
+  IconBrandNodejs as Node,
+  IconMarkdown as Markdown,
+  IconPhoto as Photo,
 } from '@tabler/icons-react';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 import type { ResourceContextValue, ResourceScope } from '../../contexts/ResourceContext';
 import {
@@ -14,23 +22,27 @@ import {
 import { workspaceFileHref } from '../../utils/resourceLinks';
 
 import styles from './DirectoryDocument.module.css';
+import { previewPathCrumbs } from './previewPath';
 
-function parentDirectory(path: string): string {
-  const normalized = path.replace(/\\/g, '/');
-  const withoutTrailingSlash = normalized.replace(/\/+$/, '');
-  const separator = withoutTrailingSlash.lastIndexOf('/');
-  if (separator < 0) return path;
-  const parent = withoutTrailingSlash.slice(0, separator) || '/';
-  // Keep Windows drive roots absolute. `D:` is drive-relative in Win32 APIs.
-  return /^[A-Za-z]:$/.test(parent) ? `${parent}/` : parent;
+function entryIcon(name: string, folder: boolean) {
+  if (folder) return Folder;
+  if (/^package(-lock)?\.json$/i.test(name)) return Node;
+  if (/^\.git/i.test(name)) return Git;
+  if (/\.mdx?$/i.test(name)) return Markdown;
+  if (/\.jsonc?$/i.test(name)) return Braces;
+  if (/\.(png|jpe?g|svg|webp|gif)$/i.test(name)) return Photo;
+  if (/\.(html?|[cm]?[jt]sx?|css|go|py|rs|vue)$/i.test(name)) return Code;
+  return /\.txt$/i.test(name) ? FileText : File;
 }
 
 export function DirectoryDocument({
+  trailTarget,
   path,
   url,
   scope,
   onOpen,
 }: {
+  trailTarget?: HTMLDivElement | null;
   path: string;
   url?: string;
   scope: ResourceScope;
@@ -61,24 +73,53 @@ export function DirectoryDocument({
     };
   }, [url, directory, queryKey]);
 
-  const atRoot = directory.replace(/\\/g, '/') === path.replace(/\\/g, '/');
-  const parent = parentDirectory(directory);
+  const crumbs = previewPathCrumbs(directory);
+  const rootIndex = previewPathCrumbs(path).length - 1;
+  const trail = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    if (trail.current) trail.current.scrollLeft = trail.current.scrollWidth;
+  }, [directory, trailTarget]);
 
+  const navigation = (
+    <nav
+      ref={trail}
+      className={styles.header}
+      aria-label={t('ui.session-workspace.preview-directory-title')}
+    >
+      {rootIndex < 0 && (
+        <button data-directory-control type="button" onClick={() => setDirectory(path)}>
+          /
+        </button>
+      )}
+      {crumbs.map((crumb, index) => (
+        <React.Fragment key={crumb.path}>
+          {(index > 0 || rootIndex < 0) && <Icon icon={ChevronRight} size={12} />}
+          {index === crumbs.length - 1 ? (
+            <span aria-current="location" className={styles.current}>
+              <Icon icon={Folder} size={15} />
+              {crumb.name}
+            </span>
+          ) : index >= rootIndex ? (
+            <button
+              data-directory-control
+              type="button"
+              onClick={() => setDirectory(crumb.directory)}
+            >
+              {crumb.name}
+            </button>
+          ) : (
+            <span>{crumb.name}</span>
+          )}
+        </React.Fragment>
+      ))}
+    </nav>
+  );
   return (
     <section
       className={styles.directory}
       aria-label={t('ui.session-workspace.preview-directory-title')}
     >
-      <header className={styles.header}>
-        <strong>{t('ui.session-workspace.preview-directory-title')}</strong>
-        <code className={styles.path}>{directory}</code>
-        {!atRoot && (
-          <button className={styles.up} type="button" onClick={() => setDirectory(parent)}>
-            <Icon icon={ChevronUp} size={16} />
-            <span>{t('ui.session-workspace.preview-directory-up')}</span>
-          </button>
-        )}
-      </header>
+      {trailTarget ? createPortal(navigation, trailTarget) : navigation}
       {!result ? (
         <p className={styles.notice} role="status">
           {t('ui.session-workspace.preview-files-loading')}
@@ -94,10 +135,12 @@ export function DirectoryDocument({
         >
           {result.entries.map((entry) => {
             const folder = entry.kind === 'dir';
+            const icon = entryIcon(entry.name, folder);
             return (
               <li key={entry.path}>
                 <button
                   className={styles.entry}
+                  data-directory-control
                   type="button"
                   onClick={() =>
                     folder
@@ -105,7 +148,19 @@ export function DirectoryDocument({
                       : onOpen(workspaceFileHref('', entry.path), { ...scope })
                   }
                 >
-                  <Icon icon={folder ? Folder : File} size={18} />
+                  <Icon
+                    icon={icon}
+                    size={16}
+                    className={
+                      icon === Node || icon === Photo
+                        ? styles.green
+                        : icon === Code || icon === Braces
+                          ? styles.amber
+                          : icon === Markdown
+                            ? styles.blue
+                            : undefined
+                    }
+                  />
                   <span>{entry.name}</span>
                 </button>
               </li>
