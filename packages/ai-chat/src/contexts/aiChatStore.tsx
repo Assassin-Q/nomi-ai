@@ -48,6 +48,11 @@ export function useAiChatActions(): AiChatActionsValue & { store: AiChatStore } 
   return useStoreContext();
 }
 
+/** Direct store handle for imperative event listeners without subscribing to state slices. */
+export function useAiChatStore(): AiChatStore {
+  return useStoreContext().store;
+}
+
 /** getSnapshot for useSyncExternalStore: same state → same value; equal value → previous one. */
 function memoizedSnapshot<T>(
   store: AiChatStore,

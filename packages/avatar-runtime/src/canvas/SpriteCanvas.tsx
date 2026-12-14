@@ -5,6 +5,7 @@ import { useAvatarContext } from '../host';
 import {
   drawRig,
   paintRigFrame,
+  releaseScratchCanvases,
   RigAnimator,
   RIG_LAYERS,
   rigBodyBox,
@@ -65,6 +66,7 @@ export const SpriteCanvas: React.FC<SpriteCanvasProps> = ({
     let cancelled = false;
     let detach: (() => void) | null = null;
     let raf = 0;
+    let gapTimer = 0;
     // 切换 manifestPath 时重置就绪态与错误；外部数据同步模式，豁免 set-state-in-effect
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setReady(false);
@@ -180,6 +182,7 @@ export const SpriteCanvas: React.FC<SpriteCanvasProps> = ({
     const idleBehavior = new IdleBehavior();
     // e2e / perf probes: current action id + smoothed frame cost (ms), published every ~30 frames
     let probeAction = '';
+    let lastSpriteSig = '';
     let frameMs = 0;
     let frameN = 0;
     // canvas 视口矩形缓存：窗口缩放时失效（位置移动不影响 client 坐标）
@@ -191,6 +194,19 @@ export const SpriteCanvas: React.FC<SpriteCanvasProps> = ({
       cachedViewport = viewport;
       cachedRect = null;
     };
+    const scheduleNext = (delayMs: number) => {
+      if (cancelled || document.hidden || raf || gapTimer) return;
+      if (delayMs > 16) {
+        gapTimer = window.setTimeout(() => {
+          gapTimer = 0;
+          if (!cancelled && !document.hidden && !raf) {
+            raf = requestAnimationFrame(tick);
+          }
+        }, delayMs);
+      } else {
+        raf = requestAnimationFrame(tick);
+      }
+    };
     /**
      * 这一帧至少隔多久（ms，0 = 每帧都画）。说话 / 口型 / 动作 / 表情刚变（2 s 内）满帧；
      * 只是视线跟着光标动 ≈20 fps；空闲 ≈30 fps（与以前一样）；10 s 没有任何变化 ≈10 fps，
@@ -199,33 +215,37 @@ export const SpriteCanvas: React.FC<SpriteCanvasProps> = ({
     const frameGap = (now: number, reduced: boolean): number => {
       if (reduced) return 30;
       const anim = animRef.current;
-      if (!rigRef.current || !anim) return 0;
-      if (lastHot || now - coreAt < 2000 || anim.actions.busy()) return 0;
-      const quick = anim.quickMotionNear(now / 1000);
+      if (lastHot || now - coreAt < 2000 || anim?.actions.busy()) return 0;
+      const quick = anim?.quickMotionNear(now / 1000) ?? false;
       if (now - lookAt < 2000) return quick ? 0 : 50;
       if (quick) return 30;
       if (now - Math.max(coreAt, lookAt, userAt) > 10_000) return 90;
       return 30;
     };
     const tick = (now: number) => {
+      raf = 0;
       // pause entirely while the window is hidden / minimised (resumed by visibilitychange)
-      if (document.hidden) {
-        raf = 0;
-        return;
-      }
-      raf = requestAnimationFrame(tick);
+      if (document.hidden || cancelled) return;
       const reduced = !!reduceMq?.matches;
       const minGap = frameGap(now, reduced);
-      if (minGap && now - last < minGap) return;
+      if (minGap && now - last < minGap) {
+        scheduleNext(minGap - (now - last));
+        return;
+      }
       // 降帧时一步走得更长：放宽 dt 上限，慢动作（呼吸、噪声）速度不变
       const dt = Math.min(Math.max(0.05, (minGap + 20) / 1000), (now - last) / 1000);
       last = now;
       const backend = backendRef.current;
       const canvas = canvasRef.current;
-      if (!backend || !canvas) return;
+      if (!backend || !canvas) {
+        scheduleNext(minGap);
+        return;
+      }
       backend.update(dt, now / 1000);
       const frame = backend.snapshot();
-      const userSig = `${frame.talking}|${frame.expression}|${frame.thinking}|${frame.lookX.toFixed(2)}|${frame.lookY.toFixed(2)}`;
+      const lxQ = Math.round(frame.lookX * 100);
+      const lyQ = Math.round(frame.lookY * 100);
+      const userSig = `${frame.talking}|${frame.expression}|${frame.thinking}|${lxQ}|${lyQ}`;
       if (userSig !== lastUserSig || frame.mouth > 0.02) {
         lastUserSig = userSig;
         userAt = now;
@@ -235,14 +255,17 @@ export const SpriteCanvas: React.FC<SpriteCanvasProps> = ({
         lastCoreSig = coreSig;
         coreAt = now;
       }
-      const lookSig = `${frame.lookX.toFixed(2)}|${frame.lookY.toFixed(2)}`;
+      const lookSig = `${lxQ}|${lyQ}`;
       if (lookSig !== lastLookSig) {
         lastLookSig = lookSig;
         lookAt = now;
       }
       lastHot = frame.talking || frame.mouth > 0.02 || !!animRef.current?.actions.busy();
       const ctx = canvas.getContext('2d');
-      if (!ctx) return;
+      if (!ctx) {
+        scheduleNext(minGap);
+        return;
+      }
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const w = canvas.clientWidth;
       const h = canvas.clientHeight;
@@ -254,10 +277,6 @@ export const SpriteCanvas: React.FC<SpriteCanvasProps> = ({
       }
       const rig = rigRef.current;
       const anim = animRef.current;
-      if (!rig || !anim) {
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        ctx.clearRect(0, 0, w, h);
-      }
       if (rig && anim) {
         // random idle behaviours (look around, hum, yawn, stretch …) — never while busy / reduced
         const pick = idleBehavior.update(now, {
@@ -294,6 +313,7 @@ export const SpriteCanvas: React.FC<SpriteCanvasProps> = ({
             probeAction = cur;
             document.documentElement.dataset.mascotAction = cur;
           }
+          scheduleNext(frameGap(now, reduced));
           return;
         }
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -305,7 +325,7 @@ export const SpriteCanvas: React.FC<SpriteCanvasProps> = ({
           probeAction = cur;
           const ds = document.documentElement.dataset;
           ds.mascotAction = cur;
-          ds.mascotPaintMs = frameMs.toFixed(2);
+          ds.mascotPaintMs = String(Math.round(frameMs * 100) / 100);
         }
         // canvas 固定铺满窗口，位置只在窗口移动/缩放时变；缓存避免每帧强制布局
         cachedRect ??= canvas.getBoundingClientRect();
@@ -330,10 +350,24 @@ export const SpriteCanvas: React.FC<SpriteCanvasProps> = ({
           box: char,
           paintSeq: ++paintSeq,
         };
+        scheduleNext(frameGap(now, reduced));
         return;
       }
       const img = imgs.current.get(frame.expressionUrl);
-      if (!img) return;
+      if (!img) {
+        scheduleNext(frameGap(now, reduced));
+        return;
+      }
+      const blinkQ = frame.blinkOpacity > 0.01 ? Math.round(frame.blinkOpacity * 100) : 0;
+      const mouthQ = frame.mouthOpacity > 0.02 ? Math.round(frame.mouthOpacity * 100) : 0;
+      const spriteSig = `${w}x${h}@${dpr}|${frame.expressionUrl}|${lxQ}|${lyQ}|${Math.round(frame.bobY * 10)}|${blinkQ}|${mouthQ ? frame.mouthUrl : ''}|${mouthQ}`;
+      if (!resized && spriteSig === lastSpriteSig) {
+        scheduleNext(frameGap(now, reduced));
+        return;
+      }
+      lastSpriteSig = spriteSig;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, w, h);
       const cb = characterBox(w, h);
       const scale = Math.min((cb.w * 0.85) / img.width, (cb.h * 0.9) / img.height);
       const dw = img.width * scale;
@@ -353,6 +387,7 @@ export const SpriteCanvas: React.FC<SpriteCanvasProps> = ({
           top: sr.top + cb.y,
           bottom: sr.top + cb.y + cb.h,
         },
+        paintSeq: ++paintSeq,
       };
       if (styleKindRef.current === 'pixel') {
         ctx.imageSmoothingEnabled = false;
@@ -382,8 +417,9 @@ export const SpriteCanvas: React.FC<SpriteCanvasProps> = ({
           ctx.globalAlpha = 1;
         }
       }
+      scheduleNext(frameGap(now, reduced));
     };
-    raf = requestAnimationFrame(tick);
+    raf = document.hidden ? 0 : requestAnimationFrame(tick);
     let greeted = false;
     const tryGreet = () => {
       const b = backendRef.current;
@@ -396,7 +432,18 @@ export const SpriteCanvas: React.FC<SpriteCanvasProps> = ({
     const greetTimer = window.setTimeout(tryGreet, 900);
     let visTimer = 0;
     const onVis = () => {
-      if (!document.hidden && !raf && !cancelled) {
+      if (document.hidden) {
+        if (gapTimer) {
+          window.clearTimeout(gapTimer);
+          gapTimer = 0;
+        }
+        return;
+      }
+      if (!raf && !cancelled) {
+        if (gapTimer) {
+          window.clearTimeout(gapTimer);
+          gapTimer = 0;
+        }
         last = performance.now();
         raf = requestAnimationFrame(tick);
         // re-arm a greet when returning from a long hide
@@ -415,6 +462,7 @@ export const SpriteCanvas: React.FC<SpriteCanvasProps> = ({
       cancelled = true;
       window.clearTimeout(greetTimer);
       window.clearTimeout(visTimer);
+      window.clearTimeout(gapTimer);
       document.removeEventListener('visibilitychange', onVis);
       window.removeEventListener('resize', onResize);
       cancelAnimationFrame(raf);
@@ -423,6 +471,7 @@ export const SpriteCanvas: React.FC<SpriteCanvasProps> = ({
       backendRef.current = null;
       releaseImages(loadedImgs);
       releaseImages(loadedRigImgs);
+      releaseScratchCanvases();
       runtime.flag('mascotRig');
     };
     // mark / debugHandles are stable per stage; the rig only reloads when its manifest changes

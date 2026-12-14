@@ -608,13 +608,16 @@ func (w *Wails) create(k shell.WindowKind, at *shell.Rect) *application.WebviewW
 			w.notify(k, "user-closed")
 		}
 	})
-	for _, ev := range []events.WindowEventType{events.Common.WindowShow, events.Common.WindowRestore} {
+	for _, ev := range []events.WindowEventType{events.Common.WindowShow, events.Common.WindowRestore, events.Common.WindowUnMinimise} {
 		win.OnWindowEvent(ev, func(*application.WindowEvent) { w.notify(k, "shown") })
 	}
+	win.OnWindowEvent(events.Common.WindowHide, func(*application.WindowEvent) { w.notify(k, "hidden") })
+	win.OnWindowEvent(events.Common.WindowMinimise, func(*application.WindowEvent) { w.notify(k, "minimized") })
 	switch k {
 	case shell.Mascot:
 		// = setupMainWindowEvents onGeometryChange → 防抖保存 windowPosition（mascothandlers）
 		win.OnWindowEvent(events.Common.WindowDidMove, func(*application.WindowEvent) { w.notify(k, "moved") })
+		win.OnWindowEvent(events.Common.WindowDidResize, func(*application.WindowEvent) { w.notify(k, "resized") })
 	case shell.Chat:
 		w.trackChatBounds(win)
 		// 内置浏览器窗口跟着对话窗口挪 / 缩放 / 最小化（browserwindow.go）

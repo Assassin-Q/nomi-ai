@@ -85,6 +85,7 @@ export const KbState = z.looseObject({
   stats: z.looseObject({ docs: num, chunks: num, vectors: num }),
   progress: KbProgress,
   embedStatus: z.looseObject({ active: bool, reason: str.optional() }),
+  rerankStatus: z.looseObject({ active: bool, reason: str.optional() }).optional(),
   localOnly: bool,
   providers: z.array(z.looseObject({ id: str, name: str, baseURL: str, local: bool })),
   ocr: z.array(KbOcrAsset),

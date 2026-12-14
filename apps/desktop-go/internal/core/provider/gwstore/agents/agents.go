@@ -2,7 +2,6 @@
 package agents
 
 import (
-	"encoding/json"
 	"fmt"
 	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/cliplugins/builtin"
 	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/clisdk"
@@ -83,7 +82,7 @@ var STRIP = map[string][]string{
 		"CLAUDE_CONFIG_DIR",
 	},
 	"codex":  {"OPENAI_API_KEY", "OPENAI_BASE_URL", "CODEX_API_KEY"},
-	"gemini": {"GOOGLE_API_KEY", "GOOGLE_GENAI_USE_VERTEXAI", "GOOGLE_CLOUD_PROJECT", "GOOGLE_APPLICATION_CREDENTIALS", "GEMINI_CLI_SYSTEM_SETTINGS_PATH"},
+	"gemini": {"GOOGLE_API_KEY", "GOOGLE_GENAI_USE_VERTEXAI", "GOOGLE_CLOUD_PROJECT", "GOOGLE_APPLICATION_CREDENTIALS", "GEMINI_CLI_SYSTEM_SETTINGS_PATH", "GEMINI_CLI_SYSTEM_DEFAULTS_PATH"},
 	"grok":   {"XAI_API_KEY", "GROK_API_KEY"},
 	"dsh":    {},
 }
@@ -212,9 +211,72 @@ func q(s string) string {
 }
 
 var (
-	codexTagRe  = regexp.MustCompile(`:[\w.-]+$`)
-	codexDateRe = regexp.MustCompile(`-\d{8}$|-latest$`)
+	codexTagRe       = regexp.MustCompile(`:[\w.-]+$`)
+	codexDateRe      = regexp.MustCompile(`-\d{8}$|-latest$`)
+	codexValidEffort = map[string]bool{
+		"none": true, "minimal": true, "low": true, "medium": true, "high": true, "xhigh": true,
+	}
+	codexEffortRank = []string{"none", "minimal", "low", "medium", "high", "xhigh"}
 )
+
+// sanitizeCodexReasoning 过滤掉本机 Codex CLI 不认识的推理强度枚举（例如 'max'、'ultra'），
+// 避免通过 -c model_catalog_json=... 传入后在反序列化阶段直接退出。
+func sanitizeCodexReasoning(o *u.Obj) {
+	if o == nil {
+		return
+	}
+	keptSet := map[string]bool{}
+	hasLevels := false
+	if levels, ok := o.Get("supported_reasoning_levels").([]any); ok {
+		hasLevels = true
+		filtered := make([]any, 0, len(levels))
+		for _, raw := range levels {
+			switch item := raw.(type) {
+			case *u.Obj:
+				if item == nil {
+					continue
+				}
+				if eff, ok := item.Get("effort").(string); ok && codexValidEffort[eff] {
+					keptSet[eff] = true
+					filtered = append(filtered, item.Clone())
+				}
+			case string:
+				if codexValidEffort[item] {
+					keptSet[item] = true
+					filtered = append(filtered, item)
+				}
+			}
+		}
+		o.Set("supported_reasoning_levels", filtered)
+	}
+	def, _ := o.Get("default_reasoning_level").(string)
+	if hasLevels {
+		if def != "" && (!codexValidEffort[def] || (len(keptSet) > 0 && !keptSet[def])) {
+			if len(keptSet) == 0 {
+				o.Set("default_reasoning_level", nil)
+			} else {
+				best := ""
+				for i := len(codexEffortRank) - 1; i >= 0; i-- {
+					if keptSet[codexEffortRank[i]] {
+						best = codexEffortRank[i]
+						break
+					}
+				}
+				if best != "" {
+					o.Set("default_reasoning_level", best)
+				} else {
+					o.Set("default_reasoning_level", nil)
+				}
+			}
+		} else if def != "" && !codexValidEffort[def] {
+			o.Set("default_reasoning_level", nil)
+		}
+		return
+	}
+	if def != "" && !codexValidEffort[def] {
+		o.Set("default_reasoning_level", "xhigh")
+	}
+}
 
 func codexCatalog(c *LaunchContext) (string, error) {
 	home := envTrim("CODEX_HOME")
@@ -286,6 +348,7 @@ func codexCatalog(c *LaunchContext) (string, error) {
 		ctx := ctxOf(m)
 		tpl := pickTemplate(ref, m)
 		o := tpl.Clone()
+		sanitizeCodexReasoning(o)
 		o.Set("slug", ref)
 		disp := ref
 		if m != nil && m.Label != nil && *m.Label != "" {
@@ -363,24 +426,115 @@ func codex(c *LaunchContext) (*AgentLaunch, error) {
 
 func bp(b bool) *bool { return &b }
 
-// geminiSettings：Gemini CLI 没有单独的上下文环境变量。系统设置里的
-// contextManagement.historyWindow.maxTokens 是文档里的绝对压缩上限（默认 150000）。
-// 写成有效窗口，避免它按模型注册表里的 1M 等到很晚才压缩。已知 Gemini 模型名仍可能按
-// 注册表 tokenLimit × compressionThreshold 再压一次；这个文件是能传过去的绝对上限。
-func geminiSettings(dir string, window float64) (string, error) {
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return "", err
+func stripJSONComments(src string) string {
+	var out strings.Builder
+	i, inStr := 0, false
+	for i < len(src) {
+		c := src[i]
+		var n byte
+		hasN := i+1 < len(src)
+		if hasN {
+			n = src[i+1]
+		}
+		if inStr {
+			if c == '\\' && hasN {
+				out.WriteByte(c)
+				out.WriteByte(n)
+				i += 2
+				continue
+			}
+			out.WriteByte(c)
+			if c == '"' {
+				inStr = false
+			}
+			i++
+			continue
+		}
+		switch {
+		case c == '"':
+			inStr = true
+			out.WriteByte(c)
+			i++
+		case c == '/' && n == '/':
+			for i < len(src) && src[i] != '\n' {
+				i++
+			}
+		case c == '/' && n == '*':
+			end := strings.Index(src[i+2:], "*/")
+			if end < 0 {
+				i = len(src)
+			} else {
+				i = i + 2 + end + 2
+			}
+		default:
+			out.WriteByte(c)
+			i++
+		}
 	}
-	body, err := json.Marshal(map[string]any{
-		"contextManagement": map[string]any{
-			"historyWindow": map[string]any{"maxTokens": window},
-		},
-	})
+	return out.String()
+}
+
+func sharedGeminiDir(c *LaunchContext) string {
+	if c.Home != "" {
+		return filepath.Join(c.Home, ".gemini")
+	}
+	if ch := envTrim("GEMINI_CLI_HOME"); ch != "" {
+		if ch == "~" {
+			return filepath.Join(usage.Homedir(), ".gemini")
+		}
+		if strings.HasPrefix(ch, "~/") || strings.HasPrefix(ch, `~\`) {
+			return filepath.Join(usage.Homedir(), ch[2:], ".gemini")
+		}
+		if abs, err := filepath.Abs(ch); err == nil {
+			return filepath.Join(abs, ".gemini")
+		}
+		return filepath.Join(ch, ".gemini")
+	}
+	return filepath.Join(usage.Homedir(), ".gemini")
+}
+
+func readJSONObjWithComments(file string) *u.Obj {
+	raw, err := os.ReadFile(file)
 	if err != nil {
+		return u.NewObj()
+	}
+	clean := stripJSONComments(string(raw))
+	v, err := u.ParseString(clean)
+	if err != nil {
+		return u.NewObj()
+	}
+	if o, ok := v.(*u.Obj); ok && o != nil {
+		return o.Clone()
+	}
+	return u.NewObj()
+}
+
+// geminiSettings：Gemini CLI >=0.60 会校验 GEMINI_CLI_SYSTEM_SETTINGS_PATH 父目录必须为 root (uid 0) 所有，
+// 在用户目录下传入会被跳过并打印安全警告。改为私有 GEMINI_CLI_HOME（$dir/.gemini/settings.json），
+// 无损合并用户 settings.json 并写入 contextManagement.historyWindow.maxTokens。
+func geminiSettings(privGemini, sharedGemini string, window float64) (string, error) {
+	if err := os.MkdirAll(privGemini, 0o700); err != nil {
 		return "", err
 	}
-	file := filepath.Join(dir, "gemini-system-settings.json")
-	if err := os.WriteFile(file, append(body, '\n'), 0o600); err != nil {
+	root := readJSONObjWithComments(filepath.Join(sharedGemini, "settings.json"))
+	var cm *u.Obj
+	if existing, ok := root.Get("contextManagement").(*u.Obj); ok && existing != nil {
+		cm = existing.Clone()
+	} else {
+		cm = u.NewObj()
+	}
+	var hw *u.Obj
+	if existing, ok := cm.Get("historyWindow").(*u.Obj); ok && existing != nil {
+		hw = existing.Clone()
+	} else {
+		hw = u.NewObj()
+	}
+	hw.Set("maxTokens", window)
+	cm.Set("historyWindow", hw)
+	root.Set("contextManagement", cm)
+	body := u.StringifyIndent(root, "  ")
+	file := filepath.Join(privGemini, "settings.json")
+	if err := os.WriteFile(file, []byte(body+"\n"), 0o600); err != nil {
 		return "", err
 	}
 	return file, nil
@@ -388,9 +542,31 @@ func geminiSettings(dir string, window float64) (string, error) {
 
 func gemini(c *LaunchContext) (*AgentLaunch, error) {
 	window := ctxOf(c.meta(c.Model))
-	settings, err := geminiSettings(c.Dir, window)
-	if err != nil {
+	sharedGemini := sharedGeminiDir(c)
+	privGemini := filepath.Join(c.Dir, ".gemini")
+	if err := os.MkdirAll(privGemini, 0o700); err != nil {
 		return nil, err
+	}
+	_ = os.Remove(filepath.Join(c.Dir, "gemini-system-settings.json"))
+	if st, err := os.Stat(sharedGemini); err == nil && st.IsDir() {
+		problems, err := launch.EnsurePrivateHome(privGemini, sharedGemini, ".*", []string{`^settings\.json$`, `\.lock$`}, c.platform())
+		if err != nil {
+			return nil, err
+		}
+		if len(problems) > 0 {
+			parts := make([]string, len(problems))
+			for i, p := range problems {
+				parts[i] = p.Entry + ": " + p.Reason
+			}
+			fmt.Fprintln(os.Stderr, "[gateway/agents] gemini private home softlink problems", strings.Join(parts, "; "))
+		}
+	}
+	if _, err := geminiSettings(privGemini, sharedGemini, window); err != nil {
+		return nil, err
+	}
+	trustedPath := envTrim("GEMINI_CLI_TRUSTED_FOLDERS_PATH")
+	if trustedPath == "" {
+		trustedPath = filepath.Join(sharedGemini, "trustedFolders.json")
 	}
 	return &AgentLaunch{
 		Env: u.NewObj(
@@ -398,7 +574,8 @@ func gemini(c *LaunchContext) (*AgentLaunch, error) {
 			"GOOGLE_GEMINI_BASE_URL", c.URL,
 			"GEMINI_API_KEY", c.Token,
 			"GEMINI_MODEL", c.Model,
-			"GEMINI_CLI_SYSTEM_SETTINGS_PATH", settings,
+			"GEMINI_CLI_HOME", c.Dir,
+			"GEMINI_CLI_TRUSTED_FOLDERS_PATH", trustedPath,
 		),
 		Args: []string{}, Strip: STRIP["gemini"], ModelInConfig: bp(true),
 	}, nil

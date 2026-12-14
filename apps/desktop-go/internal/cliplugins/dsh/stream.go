@@ -137,7 +137,7 @@ func agentStart(callID string, input any) Ev {
 
 // NewParser：带状态的逐行解析器。
 func NewParser() func(line string) []Ev {
-	names := map[string]string{}
+	names := sh.NewStringLRU(500)
 	var turn Ev
 	var stepContext *float64
 	takeStep := func(line string) {
@@ -204,16 +204,16 @@ func NewParser() func(line string) []Ev {
 			}
 			name := util.Str(ev.Get("name"))
 			if ev.Get("status") == "start" {
-				names[detail] = name
+				names.Set(detail, name)
 				out = append(out, ev)
 				if subagentTools[name] {
 					out = append(out, agentStart(detail, ev.Get("input")))
 				}
 				continue
 			}
-			prev := names[detail]
+			prev, _ := names.Get(detail)
 			if prev != "" {
-				delete(names, detail)
+				names.Delete(detail)
 			}
 			named := ev
 			if prev != "" {

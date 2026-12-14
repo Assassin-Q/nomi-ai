@@ -1,0 +1,16 @@
+[Unit]
+Description=Nomi mobile relay
+After=network.target
+
+[Service]
+DynamicUser=yes
+LoadCredential=access-secret:/etc/mobilecp-relay/access-secret
+ExecStart=/usr/local/bin/mobilecp-relay -listen 127.0.0.1:47910 -access-secret-file %d/access-secret
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+
+[Install]
+WantedBy=multi-user.target

@@ -142,7 +142,7 @@ func (c *Session) snapshotLocked() Checkpoint {
 	}
 	if a := c.active; a != nil {
 		out.Active = &AttemptState{Token: a.token, Request: a.request, ReplyID: a.replyID, Phase: a.phase, Recovery: a.recovery, BindingID: a.binding.ID,
-			Plan: clonePlan(a.plan), Delivered: a.delivered, Draft: a.text, Detail: a.detail}
+			Plan: clonePlan(a.plan), Delivered: a.delivered, Draft: a.text.String(), Detail: a.detail}
 		out.Active.Request.Attachments = append([]string(nil), a.request.Attachments...)
 		out.Active.Request.Images = append([]string(nil), a.request.Images...)
 		for id := range a.approvals {
@@ -319,7 +319,8 @@ func restoreCheckpoint(in Checkpoint, restart bool) (*Session, error) {
 		x := cp.Active
 		ctx, cancel := context.WithCancel(context.Background())
 		a := &activeAttempt{token: x.Token, request: x.Request, replyID: x.ReplyID, ctx: ctx, cancel: cancel, gate: make(chan struct{}, 1), target: c.target, caps: c.caps.clone(),
-			phase: x.Phase, recovery: x.Recovery, plan: x.Plan, delivered: x.Delivered, text: x.Draft, detail: x.Detail, approvals: map[string]bool{}, approvalDetails: map[string]ApprovalInfo{}}
+			phase: x.Phase, recovery: x.Recovery, plan: x.Plan, delivered: x.Delivered, detail: x.Detail, approvals: map[string]bool{}, approvalDetails: map[string]ApprovalInfo{}}
+		a.text.WriteString(x.Draft)
 		a.binding, _ = c.bindings.Get(x.BindingID)
 		if !restart {
 			for _, id := range x.Approvals {

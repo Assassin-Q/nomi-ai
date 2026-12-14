@@ -1,6 +1,7 @@
 // Plain data models for mobilecp.v1 (mirrors sessions.go / protocol.go on the desktop).
 
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'b64.dart';
 
@@ -533,7 +534,7 @@ class MessageImage {
   final int width;
   final int height;
   final String thumb;
-  final List<int>? localBytes;
+  final Uint8List? localBytes;
 
   static MessageImage? fromJson(Object? j) {
     if (j is! Map) return null;
@@ -856,7 +857,7 @@ class PendingImageAttachment {
   });
   final String name;
   final String mime;
-  final List<int> bytes;
+  final Uint8List bytes;
 }
 
 class ChangedFile {

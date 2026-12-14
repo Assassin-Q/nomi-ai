@@ -66,7 +66,7 @@ func (s *Service) PostMessage(swarmID, from string, kind BoardKind, content stri
 	var created BoardPost
 
 	s.mu.Lock()
-	sess := s.sessions[swarmID]
+	sess := s.sessionLocked(swarmID)
 	if sess == nil {
 		s.mu.Unlock()
 		return nil, ErrNotFound
@@ -228,7 +228,7 @@ func (s *Service) ReadBoard(swarmID string, sinceSeq, limit int) (map[string]any
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	sess := s.sessions[swarmID]
+	sess := s.sessionLocked(swarmID)
 	if sess == nil {
 		return nil, ErrNotFound
 	}

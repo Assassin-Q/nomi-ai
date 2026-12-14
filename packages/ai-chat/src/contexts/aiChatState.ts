@@ -160,12 +160,19 @@ export function aiChatReducer(state: AiChatState, action: AiChatAction): AiChatS
   switch (action.type) {
     case 'SET_MESSAGES': {
       const done = state.doneConvos ?? [];
-      const seen = action.convoId ? done.filter((id) => id !== action.convoId) : done;
-      const outcomes = state.convoOutcomes
-        ? setOutcome(state.convoOutcomes, action.convoId, undefined)
-        : undefined;
+      const seen =
+        action.convoId && done.includes(action.convoId)
+          ? done.filter((id) => id !== action.convoId)
+          : done;
+      const outcomes =
+        state.convoOutcomes && action.convoId && action.convoId in state.convoOutcomes
+          ? setOutcome(state.convoOutcomes, action.convoId, undefined)
+          : state.convoOutcomes;
       const manual = state.unreadConvos ?? [];
-      const unreadConvos = action.convoId ? manual.filter((id) => id !== action.convoId) : manual;
+      const unreadConvos =
+        action.convoId && manual.includes(action.convoId)
+          ? manual.filter((id) => id !== action.convoId)
+          : manual;
       // 切换 / 重载 / 向上翻页：只瘦身，不按会话窗口再裁（否则 load-earlier 刚拼上的更早消息会被立刻丢掉）
       const messages = slimChatMessagesForDisplay(action.payload);
       return {

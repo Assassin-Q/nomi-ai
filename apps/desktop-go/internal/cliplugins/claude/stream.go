@@ -479,56 +479,22 @@ func ParseLine(line string, state *StreamState) []Ev {
 	return out
 }
 
-type lru struct {
-	keys []string
-	m    map[string]string
-}
-
-func newLRU() *lru { return &lru{m: map[string]string{}} }
-
-func (l *lru) set(k, v string) {
-	if _, ok := l.m[k]; !ok {
-		l.keys = append(l.keys, k)
-	}
-	l.m[k] = v
-	if len(l.m) > 500 {
-		first := l.keys[0]
-		l.keys = l.keys[1:]
-		delete(l.m, first)
-	}
-}
-
-func (l *lru) get(k string) (string, bool) { v, ok := l.m[k]; return v, ok }
-
-func (l *lru) del(k string) {
-	if _, ok := l.m[k]; !ok {
-		return
-	}
-	delete(l.m, k)
-	for i, x := range l.keys {
-		if x == k {
-			l.keys = append(l.keys[:i:i], l.keys[i+1:]...)
-			break
-		}
-	}
-}
-
 var reAgentTool = regexp.MustCompile(`(?i)^(agent|task)$`)
 
 // NewParser：带状态的逐行解析器。
 func NewParser() func(line string) []Ev {
-	names := newLRU()
-	parents := newLRU()
-	agents := newLRU()
+	names := sh.NewStringLRU(500)
+	parents := sh.NewStringLRU(500)
+	agents := sh.NewStringLRU(500)
 	stream := &StreamState{}
 	return func(line string) []Ev {
 		evs := ParseLine(line, stream)
 		for i, ev := range evs {
 			typ := ev.Get("type")
 			if typ == "permission" && util.Truthy(ev.Get("toolUseId")) {
-				parent, ok := parents.get(util.Str(ev.Get("toolUseId")))
+				parent, ok := parents.Get(util.Str(ev.Get("toolUseId")))
 				if ok && parent != "" {
-					agent, _ := agents.get(parent)
+					agent, _ := agents.Get(parent)
 					if agent == "" {
 						agent = T("electron.common.subagent-label")
 					}
@@ -539,22 +505,22 @@ func NewParser() func(line string) []Ev {
 			detail := util.Str(ev.Get("detail"))
 			if typ == "tool" && ev.Get("status") == "start" && detail != "" {
 				if p := util.Str(ev.Get("parentId")); p != "" {
-					parents.set(detail, p)
+					parents.Set(detail, p)
 				}
 				if reAgentTool.MatchString(util.JSIText(util.Str(ev.Get("name")))) {
-					agents.set(detail, agentLabel(ev.Get("input")))
+					agents.Set(detail, agentLabel(ev.Get("input")))
 				}
 			}
 			if typ != "tool" || detail == "" {
 				continue
 			}
 			if ev.Get("status") == "start" {
-				names.m[detail] = util.Str(ev.Get("name"))
+				names.Set(detail, util.Str(ev.Get("name")))
 				continue
 			}
-			name, _ := names.m[detail]
+			name, _ := names.Get(detail)
 			if name != "" {
-				delete(names.m, detail)
+				names.Delete(detail)
 				evs[i] = ev.Clone().Set("name", name)
 			}
 		}

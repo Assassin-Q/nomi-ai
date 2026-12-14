@@ -57,8 +57,8 @@ CLI / Nomi 对话 ──(Messages | Responses | Chat | Gemini)──▶ 入口�
 
 ## 观测与排查
 
-- 诊断开关打开时，网关按请求写追踪文件（`userData/gateway/trace/*.json`：入口请求、上游原始响应、给客户端的输出差异），
-  响应头带 `x-nomi-trace-id`。
+- 启用正文追踪时，网关在响应头中返回 `x-nomi-trace-id`。请求完成后，默认仅为失败、中断、取消或重试的请求写入 `userData/gateway/trace/*.json`，包含入口请求、上游原始响应及客户端输出差异。只有写入成功后，用量记录才包含 `traceId`。
+- 诊断日志开启时，`NOMI_DIAG_BODY=1` 也会保留首次成功的请求，`NOMI_DIAG_BODY=0` 关闭网关正文追踪。本地拦截的请求不保存正文。
 - `GET /metrics`：路由质量与损失的实时快照。
 - 用量按入口协议从流里统计（`server/usagetap.go`），写进用量账本。
 

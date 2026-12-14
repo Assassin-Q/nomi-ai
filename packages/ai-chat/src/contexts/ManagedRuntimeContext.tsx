@@ -21,9 +21,12 @@ import { CONVERSATIONS_CHANGED_EVENT, type ConversationStore } from '../services
 import {
   buildManagedRuntimeInitFromPref,
   cancelManagedDefaultApply,
-  defaultManagedPermissionMode,
 } from '../services/managedDefaultRuntime';
-import { formatManagedRuntimeError, isAutoAbandonableState } from '../services/managedMainChat';
+import {
+  formatManagedRuntimeError,
+  isAutoAbandonableState,
+  isStaleRuntimeError,
+} from '../services/managedMainChat';
 import { isInteractiveOnly } from '../utils/cliCaps';
 
 import { selectIpcClient, selectMessageCount, useAiChatSelector } from './aiChatStore';
@@ -244,7 +247,10 @@ export const ManagedRuntimeProvider: React.FC<{
   );
 
   const act = useCallback(
-    async (fn: () => Promise<unknown>, targetConversationId?: string): Promise<boolean> => {
+    async (
+      fn: (isCurrent: () => boolean) => Promise<unknown>,
+      targetConversationId?: string,
+    ): Promise<boolean> => {
       const startedConvId = targetConversationId ?? conversationId;
       const startedEpoch = sessionEpochRef.current;
       const startedHidden = hidden;
@@ -264,7 +270,9 @@ export const ManagedRuntimeProvider: React.FC<{
       const isLatestOp = () => opSeqByConvRef.current.get(opKey) === opSeq;
 
       try {
-        const res = await fn();
+        const res = await fn(
+          () => isLatestOp() && isCurrentSession() && sessionEpochRef.current === startedEpoch,
+        );
         if (isRuntimeStateSnapshot(res)) {
           const targetId = res.id || startedConvId;
           if (!isLatestOp()) return true;
@@ -418,7 +426,7 @@ export const ManagedRuntimeProvider: React.FC<{
         if (!ok || activeConvIdRef.current !== capturedConvId) return false;
         confirmUnsafe = true;
       }
-      return act(async () => {
+      return act(async (isCurrent) => {
         let expectedGeneration = view.generation;
         if (autoAbandonable && typeof api.conversations.runtimeResolve === 'function') {
           const cleared = await api.conversations.runtimeResolve({
@@ -429,10 +437,10 @@ export const ManagedRuntimeProvider: React.FC<{
           });
           expectedGeneration = cleared.generation;
         }
-        const state = await api.conversations.runtimeSwitch({
+        const input = {
           id: capturedConvId,
           backend: view.backend,
-          confirm: true,
+          confirm: true as const,
           confirmUnsafe,
           expectedGeneration,
           ...(patch.source ? { source: patch.source } : {}),
@@ -442,7 +450,33 @@ export const ManagedRuntimeProvider: React.FC<{
           ...(patch.effort ? { effort: patch.effort } : {}),
           ...(patch.longContext ? { longContext: patch.longContext } : {}),
           ...(patch.contextLimit !== undefined ? { contextLimit: patch.contextLimit } : {}),
-        });
+        };
+        let state;
+        try {
+          state = await api.conversations.runtimeSwitch(input);
+        } catch (error) {
+          if (!isStaleRuntimeError(error) || !isCurrent()) throw error;
+          const latest = await api.conversations.runtimeState({ id: capturedConvId });
+          if (!isCurrent() || latest.id !== capturedConvId) throw error;
+          setView((cur) => applyRuntimeState(cur, latest, capturedConvId));
+          // 仅重放同一来源的模型选择，避免覆盖其他窗口的切换或重复执行权限变更。
+          if (
+            !patch.model ||
+            Object.keys(patch).some((key) => key !== 'model' && key !== 'effort') ||
+            latest.generation <= expectedGeneration ||
+            latest.backend !== view.backend ||
+            latest.source !== view.source ||
+            latest.accountId !== view.accountId ||
+            latest.model !== view.model ||
+            latest.pendingSwitch ||
+            !IDLE_PHASES.has(latest.phase)
+          )
+            throw error;
+          state = await api.conversations.runtimeSwitch({
+            ...input,
+            expectedGeneration: latest.generation,
+          });
+        }
         rememberManagedState(state);
         return state;
       }, capturedConvId);

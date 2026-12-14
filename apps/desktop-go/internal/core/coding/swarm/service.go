@@ -35,23 +35,25 @@ type joinableMeta struct {
 }
 
 type Service struct {
-	d             Deps
-	mu            sync.Mutex
+	d              Deps
+	mu             sync.Mutex
 	sessions       map[string]*Session
+	summaries      map[string]Summary
 	byConv         map[string]string
 	tabToSwarm     map[string]tabRef
 	pendingWakeups map[string][]pendingWakeup
 	proposals      map[string]*pendingProposal
-	notifications []Notification
-	joinables     map[string]joinableMeta
-	consults      []ConsultRecord
-	convHopDepth  map[string]int
+	notifications  []Notification
+	joinables      map[string]joinableMeta
+	consults       []ConsultRecord
+	convHopDepth   map[string]int
 }
 
 func New(d Deps) *Service {
 	s := &Service{
 		d:              d,
 		sessions:       map[string]*Session{},
+		summaries:      map[string]Summary{},
 		byConv:         map[string]string{},
 		tabToSwarm:     map[string]tabRef{},
 		pendingWakeups: map[string][]pendingWakeup{},
@@ -92,7 +94,7 @@ func (s *Service) Start(in StartInput) (*Session, error) {
 
 	s.mu.Lock()
 	if prevID := s.byConv[convID]; prevID != "" {
-		if prev := s.sessions[prevID]; prev != nil &&
+		if prev := s.sessionLocked(prevID); prev != nil &&
 			(prev.Status == StatusActive || prev.Status == StatusPaused || prev.Status == StatusMerging) {
 			s.mu.Unlock()
 			return nil, ErrAlreadyActive
@@ -163,6 +165,7 @@ func (s *Service) Start(in StartInput) (*Session, error) {
 	s.sessions[id] = sess
 	s.byConv[convID] = id
 	s.persistLocked(sess)
+	s.persistIndexLocked()
 	snap := cloneSession(sess)
 	s.mu.Unlock()
 
@@ -174,7 +177,7 @@ func (s *Service) Start(in StartInput) (*Session, error) {
 func (s *Service) Get(swarmID string) *Session {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.snapshotWithOverlapsLocked(s.sessions[swarmID])
+	return s.snapshotWithOverlapsLocked(s.sessionLocked(swarmID))
 }
 
 // GetByConversation 获取指定会话最近一次关联的蜂群快照。
@@ -185,7 +188,7 @@ func (s *Service) GetByConversation(conversationID string) *Session {
 	if id == "" {
 		return nil
 	}
-	return s.snapshotWithOverlapsLocked(s.sessions[id])
+	return s.snapshotWithOverlapsLocked(s.sessionLocked(id))
 }
 
 func sameScopeForOverlap(a, b *Session) bool {
@@ -291,9 +294,9 @@ func (s *Service) HasActiveForConversation(conversationID string) bool {
 // List 返回全部蜂群的紧凑摘要（按更新时间倒序）。
 func (s *Service) List() []Summary {
 	s.mu.Lock()
-	out := make([]Summary, 0, len(s.sessions))
-	for _, sess := range s.sessions {
-		out = append(out, summarizeSession(sess))
+	out := make([]Summary, 0, len(s.summaries))
+	for _, sum := range s.summaries {
+		out = append(out, sum)
 	}
 	s.mu.Unlock()
 	sortSummaries(out)
@@ -434,7 +437,7 @@ func (s *Service) RespondProposal(proposalID string, accept bool, preferredCLIs 
 // ReportDone 由成员通过 nomi-swarm MCP 调用，记录完成状态、改动文件并在消息板通知 @coordinator。
 func (s *Service) ReportDone(swarmID, workerName, summary string, changedFiles []string) (*BoardPost, error) {
 	s.mu.Lock()
-	sess := s.sessions[swarmID]
+	sess := s.sessionLocked(swarmID)
 	if sess == nil {
 		s.mu.Unlock()
 		return nil, ErrNotFound
@@ -476,7 +479,7 @@ func (s *Service) MergeWorktrees(ctx context.Context, swarmID string) (*MergeRes
 // MergeWorktreesWithOptions 支持按选项（如 Force）执行蜂群 worktree 合并与收口判定。
 func (s *Service) MergeWorktreesWithOptions(ctx context.Context, swarmID string, opts MergeOptions) (*MergeResult, error) {
 	s.mu.Lock()
-	sess := s.sessions[swarmID]
+	sess := s.sessionLocked(swarmID)
 	if sess == nil {
 		s.mu.Unlock()
 		return nil, ErrNotFound
@@ -633,7 +636,7 @@ func (s *Service) MergeWorktreesWithOptions(ctx context.Context, swarmID string,
 	}
 
 	s.mu.Lock()
-	sess = s.sessions[swarmID]
+	sess = s.sessionLocked(swarmID)
 	if sess == nil {
 		s.mu.Unlock()
 		return nil, ErrNotFound

@@ -16,12 +16,23 @@ type Bm25Index struct {
 	tf       *omap[termMap]
 	length   map[string]int
 	df       map[string]int
+	postings map[string]map[string]int
+	docSeq   map[string]int
+	nextSeq  int
 	totalLen int
 	k1, b    float64
 }
 
 func NewBm25() *Bm25Index {
-	return &Bm25Index{tf: newOmap[termMap](), length: map[string]int{}, df: map[string]int{}, k1: 1.2, b: 0.75}
+	return &Bm25Index{
+		tf:       newOmap[termMap](),
+		length:   map[string]int{},
+		df:       map[string]int{},
+		postings: map[string]map[string]int{},
+		docSeq:   map[string]int{},
+		k1:       1.2,
+		b:        0.75,
+	}
 }
 
 func (x *Bm25Index) Size() int { return len(x.length) }
@@ -40,10 +51,21 @@ func (x *Bm25Index) addTerms(id string, m termMap, n int) {
 	if _, ok := x.length[id]; ok {
 		x.Remove(id)
 	}
+	x.nextSeq++
+	x.docSeq[id] = x.nextSeq
 	x.tf.Set(id, m)
 	x.length[id] = n
 	x.totalLen += n
-	m.Each(func(t string, _ int) bool { x.df[t]++; return true })
+	m.Each(func(t string, cnt int) bool {
+		x.df[t]++
+		pm := x.postings[t]
+		if pm == nil {
+			pm = map[string]int{}
+			x.postings[t] = pm
+		}
+		pm[id] = cnt
+		return true
+	})
 }
 
 func (x *Bm25Index) Remove(id string) {
@@ -52,6 +74,12 @@ func (x *Bm25Index) Remove(id string) {
 		return
 	}
 	m.Each(func(t string, _ int) bool {
+		if pm := x.postings[t]; pm != nil {
+			delete(pm, id)
+			if len(pm) == 0 {
+				delete(x.postings, t)
+			}
+		}
 		d, ok := x.df[t]
 		if !ok {
 			d = 1
@@ -67,6 +95,7 @@ func (x *Bm25Index) Remove(id string) {
 	x.totalLen -= x.length[id]
 	x.tf.Delete(id)
 	delete(x.length, id)
+	delete(x.docSeq, id)
 }
 
 type Scored struct {
@@ -91,33 +120,38 @@ func (x *Bm25Index) Search(query string, limit int, filter func(string) bool) []
 	if avg == 0 || math.IsNaN(avg) {
 		avg = 1
 	}
-	scores := newOmap[float64]()
+	scores := map[string]float64{}
 	for _, term := range q {
-		dfi := x.df[term]
+		pm := x.postings[term]
+		dfi := len(pm)
 		if dfi == 0 {
 			continue
 		}
 		df := float64(dfi)
 		idf := math.Log(1 + (N-df+0.5)/(df+0.5))
-		x.tf.Each(func(id string, m termMap) bool {
-			fi, _ := m.Get(term)
+		for id, fi := range pm {
 			if fi == 0 {
-				return true
+				continue
 			}
 			if filter != nil && !filter(id) {
-				return true
+				continue
 			}
 			f := float64(fi)
 			dl := float64(x.length[id])
 			s := (idf * f * (x.k1 + 1)) / (f + float64(x.k1*(1-x.b+float64((x.b*dl)/avg))))
-			cur, _ := scores.Get(id)
-			scores.Set(id, cur+s)
-			return true
-		})
+			scores[id] += s
+		}
 	}
-	out := make([]Scored, 0, scores.Len())
-	scores.Each(func(id string, s float64) bool { out = append(out, Scored{id, s}); return true })
-	sort.SliceStable(out, func(i, j int) bool { return out[i].Score > out[j].Score })
+	out := make([]Scored, 0, len(scores))
+	for id, s := range scores {
+		out = append(out, Scored{id, s})
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Score != out[j].Score {
+			return out[i].Score > out[j].Score
+		}
+		return x.docSeq[out[i].ID] < x.docSeq[out[j].ID]
+	})
 	if len(out) > limit {
 		out = out[:limit]
 	}

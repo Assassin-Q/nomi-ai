@@ -171,6 +171,8 @@ export function resetTerminalStatuses(): void {
   exitedBeforeOpenReply.clear();
   pendingClose.clear();
   pendingCloseAll = null;
+  terminalEpoch.clear();
+  inputFailures.clear();
   offGlobalExit?.();
   offGlobalExit = null;
 }
@@ -192,6 +194,8 @@ export function createTerminalStreamCursor(): {
   let cursorOffset: number | null = null;
   let streamReady = false;
   const earlyChunks: SideTerminalDataChunk[] = [];
+  let earlyBytes = 0;
+  const MAX_EARLY_CHUNK_BYTES = 4 * 1024 * 1024;
 
   const acceptChunk = (chunk: SideTerminalDataChunk): Uint8Array | null => {
     if (!chunk.bytes.length) return null;
@@ -220,6 +224,11 @@ export function createTerminalStreamCursor(): {
       if (!chunk.bytes.length) return null;
       if (!streamReady) {
         earlyChunks.push(chunk);
+        earlyBytes += chunk.bytes.length;
+        while (earlyBytes > MAX_EARLY_CHUNK_BYTES && earlyChunks.length > 0) {
+          const dropped = earlyChunks.shift()!;
+          earlyBytes -= dropped.bytes.length;
+        }
         return null;
       }
       return acceptChunk(chunk);
@@ -227,6 +236,7 @@ export function createTerminalStreamCursor(): {
     applyOpen(replay, meta) {
       activeGen = meta.generation;
       const pending = earlyChunks.splice(0);
+      earlyBytes = 0;
       streamReady = true;
 
       if (typeof meta.replayOffset === 'number') {
@@ -342,9 +352,27 @@ export function takeSideTerminalInputError(id: string): void {
  * 终端代数：每次 close / open 都 +1（与 TerminalInputWriter 的代数同步换代）。内核按 id 复用同一个 PTY，
  * 上一代发出去、还没回执的写入不能再当成这一代的成功。
  */
+const MAX_TERMINAL_EPOCHS = 256;
 const terminalEpoch = new Map<string, number>();
 const bumpEpoch = (id: string): void => {
-  terminalEpoch.set(id, (terminalEpoch.get(id) ?? 0) + 1);
+  const next = (terminalEpoch.get(id) ?? 0) + 1;
+  terminalEpoch.delete(id);
+  terminalEpoch.set(id, next);
+  if (terminalEpoch.size > MAX_TERMINAL_EPOCHS) {
+    for (const oldId of terminalEpoch.keys()) {
+      if (terminalEpoch.size <= MAX_TERMINAL_EPOCHS) break;
+      if (
+        oldId === id ||
+        terminalStatusMap.has(oldId) ||
+        latestOpenEpoch.has(oldId) ||
+        pendingClose.has(oldId)
+      ) {
+        continue;
+      }
+      terminalEpoch.delete(oldId);
+      inputFailures.delete(oldId);
+    }
+  }
 };
 
 const writeTerminal: TerminalWriter = (id, data) => {
@@ -476,6 +504,7 @@ export const sideTerminalHost = {
   close(id: string, generation?: number): Promise<boolean> {
     if (!id) return Promise.resolve(false);
     bumpEpoch(id);
+    inputFailures.delete(id);
     terminalInput.close(id);
     deleteTerminalStatus(id);
     latestOpenEpoch.delete(id);
@@ -499,6 +528,7 @@ export const sideTerminalHost = {
   },
 
   closeAll(): void {
+    inputFailures.clear();
     for (const id of new Set([...terminalEpoch.keys(), ...terminalStatusMap.keys()])) {
       bumpEpoch(id);
       terminalInput.close(id);
@@ -535,6 +565,7 @@ export const sideTerminalHost = {
         latestOpenEpoch.delete(id);
         activeGenerations.delete(id);
         exitedBeforeOpenReply.delete(id);
+        inputFailures.delete(id);
       }
     }
     if (changed) notifyStatusListeners();

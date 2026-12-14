@@ -130,6 +130,33 @@ class NomiClient {
   String _lastConnectedRoute = '';
   final Map<String, Future<Uint8List?>> _imageInflight = {};
   final Map<String, Uint8List> _imageCache = {};
+  int _imageCacheBytes = 0;
+  static const int _maxSingleImageCacheBytes = 16 * 1024 * 1024;
+  static const int _maxTotalImageCacheBytes = 24 * 1024 * 1024;
+  static const int _maxImageCacheEntries = 24;
+
+  void _clearImageCache() {
+    _imageCache.clear();
+    _imageCacheBytes = 0;
+  }
+
+  void _putImageCache(String assetUrl, Uint8List bytes) {
+    if (bytes.length > _maxSingleImageCacheBytes) return;
+    final old = _imageCache.remove(assetUrl);
+    if (old != null) _imageCacheBytes -= old.length;
+    while (_imageCache.isNotEmpty &&
+        (_imageCache.length >= _maxImageCacheEntries ||
+            _imageCacheBytes + bytes.length > _maxTotalImageCacheBytes)) {
+      final evictKey = _imageCache.keys.first;
+      final evictVal = _imageCache.remove(evictKey);
+      if (evictVal != null) _imageCacheBytes -= evictVal.length;
+    }
+    _imageCache[assetUrl] = bytes;
+    _imageCacheBytes += bytes.length;
+  }
+  String? _lastSavedSessionsJson;
+  String? _lastSavedBotsJson;
+  String? _lastBotsInboxJson;
   HostBook _book = HostBook();
 
   Duration backoff(int attempt) {
@@ -145,8 +172,14 @@ class NomiClient {
     conn = _book.current;
     sessions = await cache.loadSessions();
     sessionsFromCache = sessions.isNotEmpty;
+    if (sessions.isNotEmpty) {
+      _lastSavedSessionsJson = jsonEncode(sessions.map((s) => s.toJson()).toList());
+    }
     bots = await cache.loadBots();
     botsFromCache = bots.isNotEmpty;
+    if (bots.isNotEmpty) {
+      _lastSavedBotsJson = jsonEncode(bots.map((b) => b.toJson()).toList());
+    }
     pendingBotInboxCount = bots.fold(0, (sum, b) => sum + b.pendingInboxCount);
     openBotDlqCount = bots.fold(0, (sum, b) => sum + b.openDlqCount);
     _suspended = false;
@@ -206,6 +239,8 @@ class NomiClient {
     _retry?.cancel();
     _upgradeDebounce?.cancel();
     _botRefreshTimer?.cancel();
+    _resetSavedListSnapshots();
+    _clearImageCache();
     await _drop();
     if (!reminders.isClosed) await reminders.close();
     if (!botEvents.isClosed) await botEvents.close();
@@ -397,6 +432,8 @@ class NomiClient {
     unpairedReason = '';
     if (switching || sessions.isNotEmpty || bots.isNotEmpty) {
       await cache.clear();
+      _resetSavedListSnapshots();
+      _clearImageCache();
       _pendingCacheClear = false;
       sessions = [];
       bots = [];
@@ -426,6 +463,8 @@ class NomiClient {
       lastError = '';
       await _drop();
       await cache.clear();
+      _resetSavedListSnapshots();
+      _clearImageCache();
       _pendingCacheClear = false;
       sessions = [];
       bots = [];
@@ -481,6 +520,8 @@ class NomiClient {
     lastError = '';
     await _drop();
     _pendingCacheClear = true;
+    _resetSavedListSnapshots();
+    _clearImageCache();
     sessions = [];
     sessionsFromCache = false;
     bots = [];
@@ -514,6 +555,7 @@ class NomiClient {
     lastError = '';
     await _drop();
     _pendingCacheClear = false;
+    _resetSavedListSnapshots();
     sessions = prevSessions;
     sessionsFromCache = prevFromCache;
     _book.select(prevId);
@@ -1039,6 +1081,8 @@ class NomiClient {
       }
       if (_pendingCacheClear) {
         _pendingCacheClear = false;
+        _resetSavedListSnapshots();
+        _clearImageCache();
         await cache.clear();
         if (_stale(gen) || !identical(_rpc, rpc)) {
           await _drop();
@@ -1311,18 +1355,46 @@ class NomiClient {
 
   // ---- lists ----
 
+  void _resetSavedListSnapshots() {
+    _lastSavedSessionsJson = null;
+    _lastSavedBotsJson = null;
+    _lastBotsInboxJson = null;
+  }
+
+  void _saveSessionsIfChanged() {
+    final encoded = jsonEncode(sessions.map((s) => s.toJson()).toList());
+    if (encoded == _lastSavedSessionsJson) return;
+    _lastSavedSessionsJson = encoded;
+    unawaited(cache.saveSessions(sessions));
+  }
+
+  void _saveBotsIfChanged() {
+    final encoded = jsonEncode(bots.map((b) => b.toJson()).toList());
+    if (encoded == _lastSavedBotsJson) return;
+    _lastSavedBotsJson = encoded;
+    unawaited(cache.saveBots(bots));
+  }
+
   Future<void> refreshSessions() async {
     final gen = _gen;
     try {
       final r = await _call('sessions.list');
       if (gen != _gen) return;
+      final prevEncoded = jsonEncode(sessions.map((s) => s.toJson()).toList());
+      final wasFromCache = sessionsFromCache;
       sessions = sortSessions((r['sessions'] as List? ?? const [])
           .map(SessionSummary.fromJson)
           .whereType<SessionSummary>()
           .toList());
       sessionsFromCache = false;
-      unawaited(cache.saveSessions(sessions));
-      changed.notify();
+      final nextEncoded = jsonEncode(sessions.map((s) => s.toJson()).toList());
+      if (nextEncoded != _lastSavedSessionsJson) {
+        _lastSavedSessionsJson = nextEncoded;
+        unawaited(cache.saveSessions(sessions));
+      }
+      if (nextEncoded != prevEncoded || wasFromCache) {
+        changed.notify();
+      }
     } on RpcError catch (e) {
       if (e.code == 'UNAVAILABLE') {
         if (gen != _gen) return;
@@ -1427,7 +1499,7 @@ class NomiClient {
         updatedAt: m.timestamp > cur.updatedAt ? m.timestamp : cur.updatedAt,
       );
       sortSessions(sessions);
-      unawaited(cache.saveSessions(sessions));
+      _saveSessionsIfChanged();
       changed.notify();
       return;
     }
@@ -1453,7 +1525,7 @@ class NomiClient {
           sessions.add(sum);
         }
         sortSessions(sessions);
-        unawaited(cache.saveSessions(sessions));
+        _saveSessionsIfChanged();
         changed.notify();
       }
     } else if (e.name == 'session.message' && sid is String) {
@@ -1472,7 +1544,7 @@ class NomiClient {
               updatedAt: m.timestamp > cur.updatedAt ? m.timestamp : cur.updatedAt,
             );
             sortSessions(sessions);
-            unawaited(cache.saveSessions(sessions));
+            _saveSessionsIfChanged();
             changed.notify();
           }
         }
@@ -1603,8 +1675,11 @@ class NomiClient {
   }
 
   Future<Uint8List?> fetchChatImage(String assetUrl) {
-    final cached = _imageCache[assetUrl];
-    if (cached != null) return Future.value(cached);
+    final cached = _imageCache.remove(assetUrl);
+    if (cached != null) {
+      _imageCache[assetUrl] = cached;
+      return Future.value(cached);
+    }
     return _imageInflight.putIfAbsent(assetUrl, () async {
       try {
         final out = BytesBuilder(copy: false);
@@ -1624,10 +1699,7 @@ class NomiClient {
           if (r['done'] == true || b64.isEmpty) break;
         }
         final bytes = out.takeBytes();
-        if (_imageCache.length >= 24) {
-          _imageCache.remove(_imageCache.keys.first);
-        }
-        _imageCache[assetUrl] = bytes;
+        _putImageCache(assetUrl, bytes);
         return bytes;
       } on Object {
         return null;
@@ -1856,7 +1928,7 @@ class NomiClient {
       sessions.add(sum);
     }
     sortSessions(sessions);
-    unawaited(cache.saveSessions(sessions));
+    _saveSessionsIfChanged();
     final cur = open;
     if (cur != null && cur.id == sum.id) {
       cur.summary = sum;
@@ -1907,7 +1979,7 @@ class NomiClient {
     final idx = sessions.indexWhere((x) => x.id == sessionId);
     if (idx >= 0) {
       sessions[idx] = sessions[idx].copyWith(joinable: joinable);
-      unawaited(cache.saveSessions(sessions));
+      _saveSessionsIfChanged();
       if (open != null && open!.id == sessionId) {
         open!.summary = sessions[idx];
         open!.changed.notify();
@@ -2083,13 +2155,30 @@ class NomiClient {
           .map(BotInboxItem.fromJson)
           .whereType<BotInboxItem>()
           .toList();
+      final prevBotsJson = jsonEncode(bots.map((b) => b.toJson()).toList());
+      final prevPending = pendingBotInboxCount;
+      final prevDlq = openBotDlqCount;
+      final wasFromCache = botsFromCache;
       bots = listData.bots;
       botInbox = inboxItems;
       pendingBotInboxCount = inboxItems.isNotEmpty ? inboxItems.length : listData.pendingInboxCount;
       openBotDlqCount = listData.openDlqCount;
       botsFromCache = false;
-      unawaited(cache.saveBots(bots));
-      changed.notify();
+      final nextBotsJson = jsonEncode(bots.map((b) => b.toJson()).toList());
+      final nextInboxJson = jsonEncode(inboxMap?['items'] ?? const []);
+      if (nextBotsJson != _lastSavedBotsJson) {
+        _lastSavedBotsJson = nextBotsJson;
+        unawaited(cache.saveBots(bots));
+      }
+      final changedAny = nextBotsJson != prevBotsJson ||
+          nextInboxJson != _lastBotsInboxJson ||
+          pendingBotInboxCount != prevPending ||
+          openBotDlqCount != prevDlq ||
+          wasFromCache;
+      _lastBotsInboxJson = nextInboxJson;
+      if (changedAny) {
+        changed.notify();
+      }
     } on Object {
       // keep cached or previous state on transient failure
     }
@@ -2212,7 +2301,7 @@ class NomiClient {
     final created = BotSummary.fromJson(res['bot']);
     if (created != null) {
       bots = [created, ...bots.where((b) => b.id != created.id)];
-      unawaited(cache.saveBots(bots));
+      _saveBotsIfChanged();
       changed.notify();
     }
     return created;

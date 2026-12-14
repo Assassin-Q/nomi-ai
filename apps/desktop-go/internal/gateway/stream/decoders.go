@@ -180,6 +180,7 @@ func chatFinish(r any) string {
 type chatDecoder struct {
 	baseDecoder
 	tools     map[string]string
+	toolSigs  map[string]string
 	toolOrder int
 	slot      map[string]string
 	// unnamed: calls still waiting for a tool name, key → held arguments
@@ -188,11 +189,15 @@ type chatDecoder struct {
 }
 
 func newChatDecoder(seed string) *chatDecoder {
-	d := &chatDecoder{tools: map[string]string{}, slot: map[string]string{}, unnamed: map[string]string{}}
+	d := &chatDecoder{tools: map[string]string{}, toolSigs: map[string]string{}, slot: map[string]string{}, unnamed: map[string]string{}}
 	d.seed = seed
 	d.handle = d.handleEv
 	d.beforeFinish = d.flushUnnamed
 	return d
+}
+
+func chatToolSig(tc *u.Obj) string {
+	return u.Str(u.AsObj(u.AsObj(tc.Get("extra_content")).Get("google")).Get("thought_signature"))
 }
 
 // flushUnnamed hands calls that never got a name to NamelessToolGuard (name "").
@@ -207,12 +212,13 @@ func (d *chatDecoder) flushUnnamed(out *[]ev) {
 		if tid == "" {
 			tid = d.fallbackID("call", key)
 		}
-		*out = append(*out, ev{Type: events.ToolStart, Key: key, ID: &tid, Name: ""})
+		*out = append(*out, ev{Type: events.ToolStart, Key: key, ID: &tid, Name: "", Signature: d.toolSigs[key]})
 		if args != "" {
 			*out = append(*out, ev{Type: events.ToolArgs, Key: key, Delta: args})
 		}
 	}
 	clear(d.unnamed)
+	clear(d.toolSigs)
 	d.unnamedOrder = nil
 }
 
@@ -265,6 +271,7 @@ func (d *chatDecoder) handleEv(e sse.Event, out *[]ev) {
 		tc := u.AsObj(tcv)
 		index := u.JSString(tc.Get("index"))
 		id := u.Str(tc.Get("id"))
+		sig := chatToolSig(tc)
 		fn := u.AsObj(tc.Get("function"))
 		key, hasKey := d.slot[index]
 		prev, hasPrev := "", false
@@ -283,8 +290,16 @@ func (d *chatDecoder) handleEv(e sse.Event, out *[]ev) {
 			d.tools[key] = id
 			d.unnamed[key] = ""
 			d.unnamedOrder = append(d.unnamedOrder, key)
-		} else if _, waiting := d.unnamed[key]; id != "" && d.tools[key] == "" && waiting {
-			d.tools[key] = id
+			if sig != "" {
+				d.toolSigs[key] = sig
+			}
+		} else if _, waiting := d.unnamed[key]; waiting {
+			if id != "" && d.tools[key] == "" {
+				d.tools[key] = id
+			}
+			if sig != "" {
+				d.toolSigs[key] = sig
+			}
 		}
 		name := jsStringOr(fn.Get("name"), "")
 		if held, waiting := d.unnamed[key]; waiting && name != "" {
@@ -295,17 +310,20 @@ func (d *chatDecoder) handleEv(e sse.Event, out *[]ev) {
 			if tid == "" {
 				tid = d.fallbackID("call", key)
 			}
-			*out = append(*out, ev{Type: events.ToolStart, Key: key, ID: &tid, Name: name})
+			startSig := d.toolSigs[key]
+			delete(d.toolSigs, key)
+			*out = append(*out, ev{Type: events.ToolStart, Key: key, ID: &tid, Name: name, Signature: startSig})
 			if held != "" {
 				*out = append(*out, ev{Type: events.ToolArgs, Key: key, Delta: held})
 			}
 		}
-		if a := u.Str(fn.Get("arguments")); a != "" {
-			if held, waiting := d.unnamed[key]; waiting {
+		a := u.Str(fn.Get("arguments"))
+		if held, waiting := d.unnamed[key]; waiting {
+			if a != "" {
 				d.unnamed[key] = held + a
-			} else {
-				*out = append(*out, ev{Type: events.ToolArgs, Key: key, Delta: a})
 			}
+		} else if a != "" || sig != "" {
+			*out = append(*out, ev{Type: events.ToolArgs, Key: key, Delta: a, Signature: sig})
 		}
 	}
 	if r := chatFinish(c.Get("finish_reason")); r != "" {
@@ -575,9 +593,6 @@ func (d *geminiDecoder) handleEv(e sse.Event, out *[]ev) {
 		if s := u.Str(p.Get("text")); s != "" {
 			*out = append(*out, ev{Type: events.Text, Text: s})
 		}
-		if sig != "" {
-			*out = append(*out, ev{Type: events.TextSig, Signature: sig})
-		}
 		if u.Truthy(p.Get("functionCall")) {
 			fc := u.AsObj(p.Get("functionCall"))
 			key := u.FormatNumber(float64(d.toolCount))
@@ -592,9 +607,11 @@ func (d *geminiDecoder) handleEv(e sse.Event, out *[]ev) {
 				args = u.NewObj()
 			}
 			*out = append(*out,
-				ev{Type: events.ToolStart, Key: key, ID: &id, Name: jsStringOr(fc.Get("name"), "")},
+				ev{Type: events.ToolStart, Key: key, ID: &id, Name: jsStringOr(fc.Get("name"), ""), Signature: sig},
 				ev{Type: events.ToolArgs, Key: key, Delta: u.Stringify(args)},
 				ev{Type: events.ToolEnd, Key: key})
+		} else if sig != "" {
+			*out = append(*out, ev{Type: events.TextSig, Signature: sig})
 		}
 	}
 	if r := geminiFinish(c.Get("finishReason")); r != "" {

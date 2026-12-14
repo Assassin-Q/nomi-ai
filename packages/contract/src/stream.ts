@@ -22,8 +22,10 @@ export class PushStream<T, R = void> implements ContractStream<T, R> {
   readonly result: Promise<R>;
   private resolveResult!: (value: R) => void;
   private rejectResult!: (err: unknown) => void;
-  private readonly queue: T[] = [];
-  private readonly waiters: Waiter<T>[] = [];
+  private readonly queue: Array<T | undefined> = [];
+  private qHead = 0;
+  private readonly waiters: Array<Waiter<T> | undefined> = [];
+  private wHead = 0;
   private state: 'open' | 'ended' | 'failed' = 'open';
   private failure: unknown;
   private iterated = false;
@@ -42,16 +44,33 @@ export class PushStream<T, R = void> implements ContractStream<T, R> {
 
   push(value: T): void {
     if (this.state !== 'open') return;
-    const waiter = this.waiters.shift();
-    if (waiter) waiter.resolve({ value, done: false });
-    else this.queue.push(value);
+    if (this.wHead < this.waiters.length) {
+      const waiter = this.waiters[this.wHead]!;
+      this.waiters[this.wHead] = undefined;
+      this.wHead += 1;
+      if (this.wHead === this.waiters.length) {
+        this.waiters.length = 0;
+        this.wHead = 0;
+      } else if (this.wHead >= 1024 && this.wHead * 2 >= this.waiters.length) {
+        this.waiters.splice(0, this.wHead);
+        this.wHead = 0;
+      }
+      waiter.resolve({ value, done: false });
+    } else {
+      this.queue.push(value);
+    }
   }
 
   end(result: R): void {
     if (this.state !== 'open') return;
     this.state = 'ended';
     this.resolveResult(result);
-    for (const w of this.waiters.splice(0)) w.resolve({ value: undefined, done: true });
+    const remaining = this.waiters.splice(this.wHead);
+    this.waiters.length = 0;
+    this.wHead = 0;
+    for (const w of remaining) {
+      if (w) w.resolve({ value: undefined, done: true });
+    }
   }
 
   fail(err: unknown): void {
@@ -59,7 +78,12 @@ export class PushStream<T, R = void> implements ContractStream<T, R> {
     this.state = 'failed';
     this.failure = err;
     this.rejectResult(err);
-    for (const w of this.waiters.splice(0)) w.reject(err);
+    const remaining = this.waiters.splice(this.wHead);
+    this.waiters.length = 0;
+    this.wHead = 0;
+    for (const w of remaining) {
+      if (w) w.reject(err);
+    }
   }
 
   [Symbol.asyncIterator](): AsyncIterator<T, undefined> {
@@ -67,8 +91,18 @@ export class PushStream<T, R = void> implements ContractStream<T, R> {
     this.iterated = true;
     return {
       next: () => {
-        if (this.queue.length > 0) {
-          return Promise.resolve({ value: this.queue.shift() as T, done: false });
+        if (this.qHead < this.queue.length) {
+          const value = this.queue[this.qHead] as T;
+          this.queue[this.qHead] = undefined;
+          this.qHead += 1;
+          if (this.qHead === this.queue.length) {
+            this.queue.length = 0;
+            this.qHead = 0;
+          } else if (this.qHead >= 1024 && this.qHead * 2 >= this.queue.length) {
+            this.queue.splice(0, this.qHead);
+            this.qHead = 0;
+          }
+          return Promise.resolve({ value, done: false });
         }
         if (this.state === 'ended') return Promise.resolve({ value: undefined, done: true });
         if (this.state === 'failed') return Promise.reject(this.failure);
@@ -76,6 +110,7 @@ export class PushStream<T, R = void> implements ContractStream<T, R> {
       },
       return: () => {
         this.queue.length = 0;
+        this.qHead = 0;
         if (this.state === 'open') {
           this.fail(abortedError('Stream cancelled by consumer'));
           this.onCancel?.();

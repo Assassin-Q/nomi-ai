@@ -29,9 +29,12 @@ describe('文件引用卡片', () => {
   });
 
   it('文件名里的方括号 / 路径里的圆括号不会把链接拆坏', () => {
-    expect(fileReferenceMarkdown('/Users/tanx/proj/weird[1].ts')).toBe(
-      '[weird\\[1\\].ts](/Users/tanx/proj/weird[1].ts)',
-    );
+    const bracketMd = fileReferenceMarkdown('/Users/tanx/proj/weird[1].ts');
+    expect(bracketMd).toBe('[weird\\[1\\].ts](/Users/tanx/proj/weird%5B1%5D.ts)');
+    const parsedBracket = parseReferenceDraft(bracketMd);
+    expect(parsedBracket.references).toHaveLength(1);
+    expect(parsedBracket.references[0]!.label).toBe('weird[1].ts');
+    expect(serializeReferenceDraft(parsedBracket)).toBe(bracketMd);
     expect(fileReferenceMarkdown('/Users/tanx/proj/a(1).ts')).toBe(
       '[a(1).ts](/Users/tanx/proj/a%281%29.ts)',
     );

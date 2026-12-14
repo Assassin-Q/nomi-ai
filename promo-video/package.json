@@ -1,0 +1,24 @@
+{
+  "name": "nomi-agents-promo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Promotional video for Nomi Agents built with Remotion",
+  "scripts": {
+    "studio": "remotion studio src/index.ts",
+    "render": "remotion render src/index.ts NomiAgentsPromo out/nomi-agents-promo-raw.mp4 --codec=h264 --pixel-format=yuv420p --crf=18",
+    "still": "remotion still src/index.ts NomiAgentsPromo"
+  },
+  "dependencies": {
+    "@remotion/cli": "^4.0.0",
+    "@remotion/media-utils": "^4.0.0",
+    "@remotion/transitions": "^4.0.0",
+    "@rive-app/canvas-lite": "2.44.2",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "remotion": "^4.0.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.0.0",
+    "typescript": "^5.8.0"
+  }
+}

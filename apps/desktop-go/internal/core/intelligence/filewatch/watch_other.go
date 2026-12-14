@@ -23,6 +23,7 @@ type Watcher struct {
 
 	mu          sync.Mutex
 	files       map[string]fileFP
+	prevFiles   map[string]fileFP
 	demand      DemandFunc
 	stop        chan struct{}
 	done        chan struct{}
@@ -43,6 +44,7 @@ func New(roots RootsFunc, fire FireFunc) *Watcher {
 		roots:      roots,
 		deb:        newDebounce(fire),
 		files:      map[string]fileFP{},
+		prevFiles:  map[string]fileFP{},
 		stop:       make(chan struct{}),
 		done:       make(chan struct{}),
 		resyncCh:   make(chan struct{}, 1),
@@ -191,6 +193,7 @@ func (w *Watcher) loop() {
 		w.deb.flush()
 		w.mu.Lock()
 		clear(w.files)
+		clear(w.prevFiles)
 		w.mu.Unlock()
 		active = false
 		idleTicks = 0
@@ -259,7 +262,8 @@ func (w *Watcher) loop() {
 
 func (w *Watcher) scanLocked(emit bool) bool {
 	w.scanCount.Add(1)
-	next := map[string]fileFP{}
+	next := w.prevFiles
+	clear(next)
 	dirs := 0
 	for _, root := range cleanRoots(w.roots()) {
 		w.walk(root, 1, &dirs, next)
@@ -282,7 +286,9 @@ func (w *Watcher) scanLocked(emit bool) bool {
 			}
 		}
 	}
+	w.prevFiles = w.files
 	w.files = next
+	clear(w.prevFiles)
 	return changed
 }
 
@@ -291,7 +297,7 @@ func (w *Watcher) walk(dir string, depth int, dirs *int, out map[string]fileFP) 
 		return
 	}
 	base := filepath.Base(dir)
-	if depth > 1 && skipName(base) {
+	if depth > 1 && skipDirName(base) {
 		return
 	}
 	ents, err := os.ReadDir(dir)
@@ -301,12 +307,15 @@ func (w *Watcher) walk(dir string, depth int, dirs *int, out map[string]fileFP) 
 	*dirs++
 	for _, e := range ents {
 		name := e.Name()
-		if skipName(name) {
-			continue
-		}
 		path := filepath.Join(dir, name)
 		if e.IsDir() {
+			if skipDirName(name) {
+				continue
+			}
 			w.walk(path, depth+1, dirs, out)
+			continue
+		}
+		if skipName(name) {
 			continue
 		}
 		if len(out) >= maxFiles {

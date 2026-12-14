@@ -134,6 +134,21 @@ func TestFingerprintOfJSONAndHeaders(t *testing.T) {
 		t.Fatalf("unexpected json fingerprint: %+v", fp)
 	}
 
+	// 验证 StripSealedReasoning 剥离 chat tool_calls 的 thought_signature 后不残留空 extra_content
+	chatReq := u.NewObj("messages", []any{
+		u.NewObj("role", "assistant", "tool_calls", []any{
+			u.NewObj("id", "call_3", "type", "function",
+				"function", u.NewObj("name", "read_file", "arguments", `{"path":"a.go"}`),
+				"extra_content", u.NewObj("google", u.NewObj("thought_signature", "sig_json_99")),
+			),
+		}),
+	})
+	stripped := u.AsObj(StripSealedReasoning("chat", chatReq))
+	raw := u.Stringify(stripped)
+	if strings.Contains(raw, "thought_signature") || strings.Contains(raw, "extra_content") {
+		t.Fatalf("StripSealedReasoning left empty extra_content or signature behind: %s", raw)
+	}
+
 	hdr := http.Header{}
 	hdr.Set("Authorization", "Bearer sk-secret-should-not-capture")
 	hdr.Set("Set-Cookie", "session=secret")

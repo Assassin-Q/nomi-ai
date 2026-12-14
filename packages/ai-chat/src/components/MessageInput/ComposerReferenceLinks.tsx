@@ -1,5 +1,5 @@
 import { Icon, t } from '@nomi-ai/ui';
-import { IconQuote as Quote, IconX as X } from '@tabler/icons-react';
+import { IconFolder as Folder, IconQuote as Quote, IconX as X } from '@tabler/icons-react';
 import React, { useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 
 import { useResourceContext } from '../../contexts/ResourceContext';
@@ -200,8 +200,9 @@ function ReferencePill({
   onOpen: (href: string) => void;
   onRemove: (id: string) => void;
 }) {
+  const directory = !reference.quote && reference.href.endsWith('/');
   return (
-    <span className={styles.reference}>
+    <span className={styles.reference} data-directory={directory || undefined}>
       {reference.quote ? (
         <span
           className={styles.quote}
@@ -223,7 +224,8 @@ function ReferencePill({
             onOpen(reference.href);
           }}
         >
-          {reference.label}
+          {directory && <Icon icon={Folder} size={16} />}
+          <span>{reference.label}</span>
         </a>
       )}
       <button

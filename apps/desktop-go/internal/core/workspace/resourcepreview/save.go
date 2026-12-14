@@ -8,8 +8,6 @@ import (
 	"strings"
 	"sync"
 	"unicode/utf8"
-
-	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/core/workspace/desktop"
 )
 
 type SaveResult struct {
@@ -35,7 +33,7 @@ func (s *Service) Save(url, revision, content string) SaveResult {
 	s.mu.Lock()
 	cap, ok := s.items[token]
 	s.mu.Unlock()
-	if !ok || s.stale(cap.at) {
+	if !ok || s.expired(cap) {
 		return saveFail("expired")
 	}
 	lock, _ := s.saveLocks.LoadOrStore(cap.path, &sync.Mutex{})
@@ -45,18 +43,17 @@ func (s *Service) Save(url, revision, content string) SaveResult {
 	s.mu.Lock()
 	cap, ok = s.items[token]
 	s.mu.Unlock()
-	if !ok || s.stale(cap.at) {
+	if !ok || s.expired(cap) {
 		return saveFail("expired")
 	}
-	if cap.editRoot == "" || cap.revision == "" {
+	if cap.revision == "" {
 		return saveFail("readonly")
 	}
 	if revision != cap.revision {
 		return saveFail("conflict")
 	}
-	root := desktop.CheckWorkspaceRoot(cap.editRoot, desktop.WorkspaceEnv{Home: cap.home, Platform: platform(), DenyRoots: s.DenyRoots})
 	real, err := filepath.EvalSymlinks(cap.path)
-	if !root.OK || err != nil || real != cap.path || !desktop.IsInside(real, root.Real, platform()) {
+	if err != nil || real != cap.path || !s.canSave(cap) {
 		return saveFail("denied")
 	}
 	info, err := os.Stat(real)

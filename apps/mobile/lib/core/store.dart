@@ -131,7 +131,7 @@ class MemoryCache implements Cache {
   Future<List<HistoryMessage>> loadTranscript(String id) async => _list(data['t:$id'], HistoryMessage.fromJson);
   @override
   Future<void> saveTranscript(String id, List<HistoryMessage> m) async =>
-      data['t:$id'] = jsonEncode(m.map((e) => e.toJson()).toList());
+      data['t:$id'] = jsonEncode(trimTranscriptForCache(m).map((e) => e.toJson()).toList());
   @override
   Future<List<BotSummary>> loadBots() async => _list(data['bots'], BotSummary.fromJson);
   @override
@@ -153,6 +153,14 @@ class MemoryCache implements Cache {
       data['bt:$botId'] = jsonEncode(timeline.toJson());
   @override
   Future<void> clear() async => data.clear();
+}
+
+const int maxCachedTranscriptMessages = 200;
+
+List<HistoryMessage> trimTranscriptForCache(List<HistoryMessage> messages) {
+  final settled = messages.where((m) => !m.pending).toList();
+  if (settled.length <= maxCachedTranscriptMessages) return settled;
+  return settled.sublist(settled.length - maxCachedTranscriptMessages);
 }
 
 List<T> decodeList<T>(String? raw, T? Function(Object?) f) => _list(raw, f);

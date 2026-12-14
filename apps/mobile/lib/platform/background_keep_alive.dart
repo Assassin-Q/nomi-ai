@@ -44,8 +44,14 @@ class BackgroundKeepAliveController {
   Timer? _graceTimer;
   bool _inBackground = false;
   bool _androidFgRunning = false;
+  bool _androidFgRequested = false;
+  bool _abortedByResume = false;
   bool _iosBgTaskActive = false;
   bool _disposed = false;
+  bool? _lastPolicyArmed;
+  bool? _lastPolicyHasActive;
+  Phase? _lastPolicyPhase;
+  Map<String, Object?>? _lastPolicyArgs;
 
   final Map<String, String> _lastStatuses = {};
   final Set<String> _lastNeedsYou = {};
@@ -100,18 +106,47 @@ class BackgroundKeepAliveController {
     };
   }
 
+  static bool _shallowMapEquals(Map<String, Object?>? a, Map<String, Object?> b) {
+    if (a == null || a.length != b.length) return false;
+    for (final e in b.entries) {
+      if (!a.containsKey(e.key) || a[e.key] != e.value) return false;
+    }
+    return true;
+  }
+
   Future<void> _syncAndroidPolicy() async {
     if (_disposed || !_isAndroid) return;
-    await _invokeBool('setKeepAlivePolicy', {
-      'armed': _canKeepAlive,
-      'hasActiveSession': _hasActiveSession,
-      'args': _currentForegroundArgs(),
+    final armed = _canKeepAlive;
+    final hasActive = _hasActiveSession;
+    final phase = client.phase;
+    final args = _currentForegroundArgs();
+    if (_lastPolicyArmed == armed &&
+        _lastPolicyHasActive == hasActive &&
+        _lastPolicyPhase == phase &&
+        _shallowMapEquals(_lastPolicyArgs, args)) {
+      return;
+    }
+    _lastPolicyArmed = armed;
+    _lastPolicyHasActive = hasActive;
+    _lastPolicyPhase = phase;
+    _lastPolicyArgs = Map<String, Object?>.unmodifiable(args);
+    final ok = await _invokeBool('setKeepAlivePolicy', {
+      'armed': armed,
+      'hasActiveSession': hasActive,
+      'args': args,
     });
+    if (!ok) {
+      _lastPolicyArmed = null;
+      _lastPolicyHasActive = null;
+      _lastPolicyPhase = null;
+      _lastPolicyArgs = null;
+    }
   }
 
   Future<void> onAppPause() async {
     if (_disposed || _inBackground) return;
     _inBackground = true;
+    _abortedByResume = false;
     _snapshotSessionStates();
     // Mark workbench hidden BEFORE syncing island so approvals can surface on
     // Dynamic Island / 流体云 while backgrounded (desktop ShouldShow).
@@ -186,7 +221,8 @@ class BackgroundKeepAliveController {
     if (_iosBgTaskActive) {
       await _endIosBackgroundTask();
     }
-    if (_androidFgRunning) {
+    if (_androidFgRunning || _androidFgRequested) {
+      if (!_androidFgRunning) _abortedByResume = true;
       await _stopAndroidForegroundService();
     }
     // Always re-apply island policy on resume (quiet while viewing current session).
@@ -267,6 +303,14 @@ class BackgroundKeepAliveController {
     }
 
     if (_isAndroid) {
+      if (!_canKeepAlive) {
+        _graceTimer?.cancel();
+        _graceTimer = null;
+        if (_androidFgRunning || _androidFgRequested) {
+          unawaited(_stopAndroidForegroundService());
+        }
+        return;
+      }
       if (_hasActiveSession) {
         if (_androidFgRunning) {
           _graceTimer?.cancel();
@@ -335,8 +379,12 @@ class BackgroundKeepAliveController {
     }));
   }
 
-  Future<bool> _startAndroidForegroundService() =>
-      _invokeBool('startForegroundService', _currentForegroundArgs());
+  Future<bool> _startAndroidForegroundService() async {
+    _androidFgRequested = true;
+    final ok = await _invokeBool('startForegroundService', _currentForegroundArgs());
+    if (!ok) _androidFgRequested = false;
+    return ok;
+  }
 
   /// True only when the native service has already called startForeground.
   Future<bool> _confirmAndroidForegroundRunning() async {
@@ -368,6 +416,7 @@ class BackgroundKeepAliveController {
 
   Future<void> _stopAndroidForegroundService() async {
     _androidFgRunning = false;
+    _androidFgRequested = false;
     await _invokeBool('stopForegroundService');
   }
 
@@ -390,15 +439,27 @@ class BackgroundKeepAliveController {
   Future<Object?> _handlePlatformCall(MethodCall call) async {
     if (_disposed) return null;
     if (call.method == 'onForegroundServiceStarted') {
+      if (!_inBackground && _abortedByResume) {
+        _abortedByResume = false;
+        unawaited(_stopAndroidForegroundService());
+        return null;
+      }
       _androidFgRunning = true;
+      _androidFgRequested = false;
       if (_inBackground && _canKeepAlive && (_hasActiveSession || _shouldPersistAndroidIdleKeepAlive)) {
         _graceTimer?.cancel();
         _graceTimer = null;
       }
       return null;
     }
+    if (call.method == 'onForegroundServiceStopped') {
+      _androidFgRunning = false;
+      _androidFgRequested = false;
+      return null;
+    }
     if (call.method == 'onForegroundServiceFailed') {
       _androidFgRunning = false;
+      _androidFgRequested = false;
       if (_inBackground && _canKeepAlive && _graceTimer == null) {
         // FGS failed to promote; fall back to the short grace window then pause cleanly.
         _startGraceTimer();

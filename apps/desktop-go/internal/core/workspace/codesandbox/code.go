@@ -252,7 +252,7 @@ func (s *CodeSandbox) Run(ctx context.Context, lang, code string, opts RunOpts) 
 		c := exec.Command(cmdName, args...)
 		c.Dir = tmp
 		c.Env = baseEnv
-		hideWindow(c)
+		configureChildProcess(c)
 		c.Stdout = chunkWriter{&mu, stdout}
 		c.Stderr = chunkWriter{&mu, stderr}
 		p, err := c.StdinPipe()
@@ -283,14 +283,11 @@ func (s *CodeSandbox) Run(ctx context.Context, lang, code string, opts RunOpts) 
 		killed = true
 		killMu.Unlock()
 		if runtime.GOOS == "windows" {
-			if err := box.Terminate(); err != nil && cmd != nil && cmd.Process != nil {
-				_ = cmd.Process.Kill()
+			if err := box.Terminate(); err == nil {
+				return
 			}
-			return
 		}
-		if cmd != nil && cmd.Process != nil {
-			_ = cmd.Process.Kill()
-		}
+		killProcessTree(cmd)
 	}
 	timer := time.AfterFunc(time.Duration(opts.TimeoutMs)*time.Millisecond, func() {
 		mu.Lock()

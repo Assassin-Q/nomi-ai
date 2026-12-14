@@ -183,7 +183,12 @@ describe('UserMenu 今日消耗、详情弹窗与账号订阅额度', () => {
         status: 'ok',
         auth: 'subscription',
         updatedAt: NOW - 30_000,
-        windows: [{ id: 'gemini-5h', usedPercent: 10, windowMinutes: 300 }],
+        windows: [
+          { id: 'gemini-5h', usedPercent: 1, windowMinutes: 300 },
+          { id: 'gemini-weekly', usedPercent: 16, windowMinutes: 10080 },
+          { id: '3p-5h', usedPercent: 0, windowMinutes: 300 },
+          { id: '3p-weekly', usedPercent: 50, windowMinutes: 10080 },
+        ],
       },
       {
         id: 'codex',
@@ -251,6 +256,38 @@ describe('UserMenu 今日消耗、详情弹窗与账号订阅额度', () => {
     resetActiveCliAccountsMemo();
     resetUserMenuAutoRefreshMemo();
   });
+
+  it('Antigravity 折叠时显示 Gemini 周额度，展开后保留 Claude / GPT 额度', async () => {
+    const r = render(<UserMenu />);
+    fireEvent.click(r.getByTestId('user-menu-toggle'));
+    const toggle = await r.findByTestId('user-menu-quota-toggle-antigravity');
+    expect(toggle.textContent).toContain('剩余 84%');
+    expect(toggle.textContent).not.toContain('剩余 50%');
+
+    fireEvent.click(toggle);
+    const card = within(r.getByTestId('user-menu-quota-antigravity'));
+    expect(card.getAllByRole('listitem')).toHaveLength(4);
+    expect(card.getByText('剩余 50%')).toBeTruthy();
+  });
+
+  it.each([
+    { expired: false, expected: '剩余 84%' },
+    { expired: true, expected: '剩余 65%' },
+  ])(
+    'Antigravity 仅在 Gemini 周额度失效时回退到 5 小时额度（expired=$expired）',
+    async ({ expired, expected }) => {
+      const agy = quota.find((entry) => entry.id === 'antigravity')!;
+      agy.windows = [
+        { id: '3p-weekly', usedPercent: 50, windowMinutes: 10080 },
+        { id: 'gemini-5h', usedPercent: 35, windowMinutes: 300 },
+        { id: 'gemini-weekly', usedPercent: 16, windowMinutes: 10080, expired },
+      ];
+      const r = render(<UserMenu />);
+      fireEvent.click(r.getByTestId('user-menu-toggle'));
+      const toggle = await r.findByTestId('user-menu-quota-toggle-antigravity');
+      expect(toggle.textContent).toContain(expected);
+    },
+  );
 
   it('展开个人菜单显示今日消耗（金额/Token/日预算/较昨日）与多 CLI 默认折叠并支持原地展开', async () => {
     const r = render(<UserMenu onOpenUsage={() => undefined} />);

@@ -67,13 +67,18 @@ function isRuntimeUnresolvedError(err: unknown): boolean {
   );
 }
 
+export function isStaleRuntimeError(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err);
+  return errorCodeOf(err) === 'RUNTIME_STALE' || msg.includes('RUNTIME_STALE');
+}
+
 export function formatManagedRuntimeError(err: unknown): string {
   const code = errorCodeOf(err);
   const msg = err instanceof Error ? err.message : String(err);
   if (code === 'RUNTIME_BUSY' || msg.includes('RUNTIME_BUSY')) {
     return t('ui.chat-settings.managed-error-busy');
   }
-  if (code === 'RUNTIME_STALE' || msg.includes('RUNTIME_STALE')) {
+  if (isStaleRuntimeError(err)) {
     return t('ui.chat-settings.managed-error-stale');
   }
   if (code === 'RUNTIME_UNAVAILABLE' || msg.includes('RUNTIME_UNAVAILABLE')) {
@@ -135,13 +140,51 @@ export function isAutoAbandonableState(
   );
 }
 
-function buildDraftTrace(state: ManagedRuntimeState): HarnessTraceEvent[] | undefined {
+export interface ManagedDraftTraceCache {
+  attemptKey: string;
+  byKey: Map<string, { sig: string; event: HarnessTraceEvent }>;
+  lastArray?: HarnessTraceEvent[];
+}
+
+export function createManagedDraftTraceCache(): ManagedDraftTraceCache {
+  return { attemptKey: '', byKey: new Map() };
+}
+
+function buildDraftTrace(
+  state: ManagedRuntimeState,
+  traceCache?: ManagedDraftTraceCache,
+): HarnessTraceEvent[] | undefined {
+  const attemptKey = state.token?.attemptId ?? '';
+  if (traceCache && traceCache.attemptKey !== attemptKey) {
+    traceCache.attemptKey = attemptKey;
+    traceCache.byKey.clear();
+    traceCache.lastArray = undefined;
+  }
+  const prevMap = traceCache?.byKey;
+  const nextMap = traceCache ? new Map<string, { sig: string; event: HarnessTraceEvent }>() : null;
+  const pushCached = (
+    out: HarnessTraceEvent[],
+    key: string,
+    sig: string,
+    create: () => HarnessTraceEvent,
+  ) => {
+    const hit = prevMap?.get(key);
+    const ev = hit && hit.sig === sig ? hit.event : create();
+    if (nextMap) nextMap.set(key, { sig, event: ev });
+    out.push(ev);
+  };
+
   const out: HarnessTraceEvent[] = [];
   const hasTraceThinking = (state.trace ?? []).some((tr) => tr.kind === 'thinking');
   if (state.thinking && !hasTraceThinking) {
-    out.push({ type: 'thinking', text: state.thinking });
+    pushCached(out, 'stream-thinking', `t:${state.thinking}`, () => ({
+      type: 'thinking',
+      text: state.thinking!,
+    }));
   }
-  for (const tr of state.trace ?? []) {
+  const traceList = state.trace ?? [];
+  for (let idx = 0; idx < traceList.length; idx++) {
+    const tr = traceList[idx]!;
     if (tr.kind === 'agent') continue;
     if (tr.kind === 'plan-removed') {
       const targetId = tr.detail?.trim() || 'default';
@@ -156,30 +199,40 @@ function buildDraftTrace(state: ManagedRuntimeState): HarnessTraceEvent[] | unde
     if (tr.kind === 'thinking') {
       const text = tr.detail || tr.summary;
       if (text) {
-        out.push({
+        const sig = `th:${tr.at ?? ''}:${tr.endedAt ?? ''}:${tr.textAt ?? ''}:${text}`;
+        pushCached(out, `th:${idx}:${tr.id ?? ''}`, sig, () => ({
           type: 'thinking',
           text,
           ...(tr.at ? { at: tr.at } : {}),
           ...(tr.endedAt ? { endedAt: tr.endedAt } : {}),
           ...(tr.textAt !== undefined ? { textAt: tr.textAt } : {}),
-        });
+        }));
       }
       continue;
     }
     if (tr.kind === 'interject') {
       const text = tr.summary || tr.detail;
       if (text) {
-        out.push({
+        const sig = `ij:${tr.at ?? ''}:${tr.textAt ?? ''}:${text}`;
+        pushCached(out, `ij:${idx}:${tr.id ?? ''}`, sig, () => ({
           type: 'interject',
           text,
           ...(tr.at ? { at: tr.at } : {}),
           ...(tr.textAt !== undefined ? { textAt: tr.textAt } : {}),
-        });
+        }));
       }
       continue;
     }
     if (tr.kind === 'plan') {
       if (!tr.detail) continue;
+      const key = `pl:${idx}:${tr.id ?? ''}`;
+      const sig = `pl:${tr.at ?? ''}:${tr.textAt ?? ''}:${tr.detail}`;
+      const hit = prevMap?.get(key);
+      if (hit && hit.sig === sig) {
+        if (nextMap) nextMap.set(key, hit);
+        out.push(hit.event);
+        continue;
+      }
       let parsed: Record<string, unknown> | null = null;
       try {
         const v = JSON.parse(tr.detail) as unknown;
@@ -195,7 +248,7 @@ function buildDraftTrace(state: ManagedRuntimeState): HarnessTraceEvent[] | unde
       const markdown = typeof parsed.markdown === 'string' ? parsed.markdown.trim() : '';
       const uri = typeof parsed.uri === 'string' ? parsed.uri.trim() : '';
       if (!entries.length && !markdown && !uri) continue;
-      out.push({
+      const ev: HarnessTraceEvent = {
         type: 'plan',
         entries,
         ...(planId ? { planId } : {}),
@@ -203,7 +256,9 @@ function buildDraftTrace(state: ManagedRuntimeState): HarnessTraceEvent[] | unde
         ...(uri ? { uri } : {}),
         ...(tr.at ? { at: tr.at } : {}),
         ...(tr.textAt !== undefined ? { textAt: tr.textAt } : {}),
-      });
+      };
+      if (nextMap) nextMap.set(key, { sig, event: ev });
+      out.push(ev);
       continue;
     }
     const status =
@@ -213,7 +268,8 @@ function buildDraftTrace(state: ManagedRuntimeState): HarnessTraceEvent[] | unde
           ? 'error'
           : 'start';
     const name = tr.tool || tr.summary || tr.kind || 'tool';
-    out.push({
+    const sig = `tl:${tr.id ?? ''}:${name}:${status}:${tr.summary ?? ''}:${tr.at ?? ''}:${tr.endedAt ?? ''}:${tr.textAt ?? ''}:${tr.detail ?? ''}:${tr.output ?? ''}`;
+    pushCached(out, `tl:${idx}:${tr.id ?? ''}`, sig, () => ({
       type: 'tool',
       id: tr.id,
       name,
@@ -224,9 +280,24 @@ function buildDraftTrace(state: ManagedRuntimeState): HarnessTraceEvent[] | unde
       ...(tr.at ? { at: tr.at } : {}),
       ...(tr.endedAt ? { endedAt: tr.endedAt } : {}),
       ...(tr.textAt !== undefined ? { textAt: tr.textAt } : {}),
-    });
+    }));
   }
-  return out.length ? out : undefined;
+  if (!out.length) {
+    if (traceCache) {
+      traceCache.byKey.clear();
+      traceCache.lastArray = undefined;
+    }
+    return undefined;
+  }
+  if (traceCache && nextMap) {
+    traceCache.byKey = nextMap;
+    const prevArr = traceCache.lastArray;
+    if (prevArr && prevArr.length === out.length && out.every((ev, i) => ev === prevArr[i])) {
+      return prevArr;
+    }
+    traceCache.lastArray = out;
+  }
+  return out;
 }
 
 export function isActiveManagedPhase(phase: string | undefined): boolean {
@@ -236,9 +307,10 @@ export function isActiveManagedPhase(phase: string | undefined): boolean {
 export function projectManagedDraftMessage(
   state: ManagedRuntimeState,
   startedAt: number,
+  traceCache?: ManagedDraftTraceCache,
 ): ChatMessage | null {
   const isStreamingPhase = state.phase === 'running' || state.phase === 'canceling';
-  const draftTrace = buildDraftTrace(state);
+  const draftTrace = buildDraftTrace(state, traceCache);
   const hasDraft =
     isStreamingPhase &&
     Boolean(state.partial || state.thinking || state.thinkingActive || draftTrace?.length);
@@ -294,6 +366,10 @@ export async function sendManagedConversation(
   let admissionTimer: ReturnType<typeof setTimeout> | undefined;
   let idleTimer: ReturnType<typeof setTimeout> | undefined;
   let probeTimer: ReturnType<typeof setTimeout> | undefined;
+  let streamFlushTimer: ReturnType<typeof setTimeout> | undefined;
+  let pendingStreamState: ManagedRuntimeState | null = null;
+  let hasEmittedDraft = false;
+  const traceCache = createManagedDraftTraceCache();
   let resolve!: () => void;
   let reject!: (error: unknown) => void;
   const done = new Promise<void>((ok, fail) => {
@@ -328,6 +404,11 @@ export async function sendManagedConversation(
       clearTimeout(probeTimer);
       probeTimer = undefined;
     }
+    if (streamFlushTimer !== undefined) {
+      clearTimeout(streamFlushTimer);
+      streamFlushTimer = undefined;
+    }
+    pendingStreamState = null;
   };
   const armIdleProbe = (): void => {
     if (idleTimer !== undefined) {
@@ -353,9 +434,6 @@ export async function sendManagedConversation(
     );
     if (terminalSeen && !terminal) return;
     terminalSeen ||= terminal;
-    if (!terminal) {
-      armIdleProbe();
-    }
     const own = ++revision;
     const isStreamingPhase = state.phase === 'running' || state.phase === 'canceling';
     let messages: ChatMessage[];
@@ -396,11 +474,12 @@ export async function sendManagedConversation(
       options?.onWindowMeta?.({ hasEarlier: Boolean(result.more || result.truncated) });
       messages = result.messages as unknown as ChatMessage[];
     }
-    const draft = projectManagedDraftMessage(state, draftStartedAt || Date.now());
+    const draft = projectManagedDraftMessage(state, draftStartedAt || Date.now(), traceCache);
     if (draft && !draftStartedAt) {
       draftStartedAt = draft.timestamp;
     }
     onUpdate(draft ? [...messages, draft] : messages);
+    hasEmittedDraft = true;
     if (state.phase === 'completed' || state.phase === 'canceled') {
       settled = true;
       resolve();
@@ -421,7 +500,38 @@ export async function sendManagedConversation(
     }
   };
   const update = (state: ManagedRuntimeState): void => {
-    void accept(state).catch(reject);
+    if (state.id !== id) return;
+    if (!token) {
+      void accept(state).catch(reject);
+      return;
+    }
+    if (!isMatchingAttempt(state) || settled) return;
+    const terminal = ['completed', 'canceled', 'uncertain', 'failed-pre-submit'].includes(
+      state.phase,
+    );
+    if (!terminal) {
+      armIdleProbe();
+    }
+    if (terminal || state.phase === 'canceling' || !hasEmittedDraft) {
+      if (streamFlushTimer !== undefined) {
+        clearTimeout(streamFlushTimer);
+        streamFlushTimer = undefined;
+      }
+      pendingStreamState = null;
+      void accept(state).catch(reject);
+      return;
+    }
+    pendingStreamState = state;
+    if (streamFlushTimer === undefined) {
+      streamFlushTimer = setTimeout(() => {
+        streamFlushTimer = undefined;
+        const next = pendingStreamState;
+        pendingStreamState = null;
+        if (next && !settled) {
+          void accept(next).catch(reject);
+        }
+      }, 16);
+    }
   };
   async function probeRuntime(): Promise<void> {
     if (settled || !token || probing) return;

@@ -1119,6 +1119,9 @@ export const RIG_LAYERS = [
 const scratches: (HTMLCanvasElement | OffscreenCanvas | undefined)[] = [];
 /** 每个暂存画布上现在画着什么（图层图片 + 着色）：没变就直接复用，不再每帧重新着色 */
 const scratchContent: ({ img: unknown; fill: string } | undefined)[] = [];
+const eyeCache: (
+  { white: unknown; iris: unknown; qx: number; qy: number; r: number } | undefined
+)[] = [];
 function scratchCanvas(w: number, h: number, slot = 0) {
   let c = scratches[slot];
   if (!c) {
@@ -1132,11 +1135,34 @@ function scratchCanvas(w: number, h: number, slot = 0) {
     c.width = w;
     c.height = h;
     scratchContent[slot] = undefined;
+    if (slot === 2 || slot === 3) eyeCache[slot - 2] = undefined;
   }
   return c;
 }
 
+/** 释放绘制过程中创建的离屏暂存画布与缓存引用（卸载 / 切换模型时调用） */
+export function releaseScratchCanvases(): void {
+  for (let i = 0; i < scratches.length; i++) {
+    const c = scratches[i];
+    if (c) {
+      c.width = 0;
+      c.height = 0;
+    }
+    scratches[i] = undefined;
+  }
+  scratches.length = 0;
+  scratchContent.length = 0;
+  eyeCache[0] = undefined;
+  eyeCache[1] = undefined;
+}
+
 type Eye = RigEyeMetrics;
+
+const LID_N = 22;
+const lidTopX = new Float64Array(LID_N + 1);
+const lidTopY = new Float64Array(LID_N + 1);
+const lidBotX = new Float64Array(LID_N + 1);
+const lidBotY = new Float64Array(LID_N + 1);
 
 /**
  * Anime-style lid stroke: thick tapered lash in the lash colour, outer-corner ticks,
@@ -1158,17 +1184,12 @@ function lidStroke(
   const outerRight = side === 'r';
   const inner = outerRight ? e.x0 + w * 0.01 : e.x1 - w * 0.01;
   const outer = outerRight ? e.x1 + w * 0.1 : e.x0 - w * 0.1;
-  const N = 22;
-  const top: [number, number][] = [];
-  const bot: [number, number][] = [];
-  const at = (t: number) => {
-    const x = inner + (outer - inner) * t;
-    const yc =
-      kind === 'closed'
-        ? y + h * 0.18 * Math.sin(Math.PI * t) + h * 0.04 * t
-        : y - h * 0.42 * Math.sin(Math.PI * Math.pow(t, 0.88)) + h * 0.03 * t;
-    return [x, yc] as [number, number];
-  };
+  const N = LID_N;
+  const atX = (t: number) => inner + (outer - inner) * t;
+  const atY = (t: number) =>
+    kind === 'closed'
+      ? y + h * 0.18 * Math.sin(Math.PI * t) + h * 0.04 * t
+      : y - h * 0.42 * Math.sin(Math.PI * Math.pow(t, 0.88)) + h * 0.03 * t;
   // thicker mid-lash, sharp taper at both ends (matches the open-eye source stroke)
   const thickness = (t: number) =>
     e.lash *
@@ -1176,11 +1197,12 @@ function lidStroke(
     (0.12 + 0.88 * Math.pow(Math.sin(Math.PI * Math.pow(t, 0.68)), 0.62));
   for (let i = 0; i <= N; i++) {
     const t = i / N;
-    const [x, yc] = at(t);
-    const [x2, y2] = at(Math.min(1, t + 0.01));
-    const [x1, y1] = at(Math.max(0, t - 0.01));
-    let nx = -(y2 - y1);
-    let ny = x2 - x1;
+    const x = atX(t);
+    const yc = atY(t);
+    const t2 = Math.min(1, t + 0.01);
+    const t1 = Math.max(0, t - 0.01);
+    let nx = -(atY(t2) - atY(t1));
+    let ny = atX(t2) - atX(t1);
     const nl = Math.hypot(nx, ny) || 1;
     nx /= nl;
     ny /= nl;
@@ -1189,16 +1211,18 @@ function lidStroke(
       ny = -ny;
     }
     const th = thickness(t) / 2;
-    top.push([x - nx * th, yc - ny * th]);
-    bot.push([x + nx * th, yc + ny * th]);
+    lidTopX[i] = x - nx * th;
+    lidTopY[i] = yc - ny * th;
+    lidBotX[i] = x + nx * th;
+    lidBotY[i] = yc + ny * th;
   }
   ctx.save();
   ctx.globalAlpha *= alpha;
   ctx.fillStyle = color;
   ctx.beginPath();
-  ctx.moveTo(top[0][0], top[0][1]);
-  for (const q of top) ctx.lineTo(q[0], q[1]);
-  for (let i = bot.length - 1; i >= 0; i--) ctx.lineTo(bot[i][0], bot[i][1]);
+  ctx.moveTo(lidTopX[0]!, lidTopY[0]!);
+  for (let i = 0; i <= N; i++) ctx.lineTo(lidTopX[i]!, lidTopY[i]!);
+  for (let i = N; i >= 0; i--) ctx.lineTo(lidBotX[i]!, lidBotY[i]!);
   ctx.closePath();
   ctx.fill();
   // outer-corner ticks (winged clumps, matching the open-eye source)
@@ -1215,7 +1239,8 @@ function lidStroke(
           [0.97, 0.12, 42],
         ];
   for (const [t, lenF, angDeg] of ticks) {
-    const [x, yc] = at(t);
+    const x = atX(t);
+    const yc = atY(t);
     const len = w * lenF;
     const ang = angDeg * DEG;
     const ex = x + dir * Math.cos(ang) * len;
@@ -1237,7 +1262,8 @@ function lidStroke(
   for (let i = 0; i <= N; i++) {
     const t = i / N;
     if (t < 0.08 || t > 0.92) continue;
-    const [x, yc] = at(t);
+    const x = atX(t);
+    const yc = atY(t);
     const cy = yc - h * (kind === 'closed' ? 0.22 : 0.18) * Math.sin(Math.PI * t);
     if (i === 0 || t <= 0.08 + 1 / N) ctx.moveTo(x, cy);
     else ctx.lineTo(x, cy);
@@ -1326,19 +1352,36 @@ export function drawRig(
     const wo = L[`eye-white-${side}`];
     if (!white || !wo) return null;
     const k = wo[2] ?? 1;
-    const c = scratchCanvas(white.width, white.height, side === 'l' ? 2 : 3);
+    const slot = side === 'l' ? 2 : 3;
+    const eyeIdx = side === 'l' ? 0 : 1;
+    const c = scratchCanvas(white.width, white.height, slot);
+    const iris = imgs.get(`iris-${side}`);
+    const io = L[`iris-${side}`];
+    const r = rig.irisRadius?.[side] ?? 20;
+    const offX = (pose.irisX * r * 0.34) / k;
+    const offY = (pose.irisY * r * 0.16) / k;
+    const qx = Math.round(offX * 4);
+    const qy = Math.round(offY * 4);
+    const hit = eyeCache[eyeIdx];
+    if (
+      hit &&
+      hit.white === white &&
+      hit.iris === iris &&
+      hit.qx === qx &&
+      hit.qy === qy &&
+      hit.r === r
+    ) {
+      return { c, wo, k, white };
+    }
     const g = c.getContext('2d') as CanvasRenderingContext2D | null;
     if (!g) return null;
     g.globalCompositeOperation = 'source-over';
     g.clearRect(0, 0, c.width, c.height);
     g.drawImage(white, 0, 0);
-    const iris = imgs.get(`iris-${side}`);
-    const io = L[`iris-${side}`];
-    const r = rig.irisRadius?.[side] ?? 20;
     if (iris && io) {
       g.globalCompositeOperation = 'source-atop';
-      const dx = (io[0] - wo[0]) / k + (pose.irisX * r * 0.34) / k;
-      const dy = (io[1] - wo[1]) / k + (pose.irisY * r * 0.16) / k;
+      const dx = (io[0] - wo[0]) / k + qx * 0.25;
+      const dy = (io[1] - wo[1]) / k + qy * 0.25;
       // draw iris ~4% larger so soft/AA rim never leaves a white gap at the lid
       const is = 1.04;
       const iw = iris.width * is;
@@ -1362,6 +1405,7 @@ export function drawRig(
       g.fill();
     }
     g.globalCompositeOperation = 'source-over';
+    eyeCache[eyeIdx] = { white, iris, qx, qy, r };
     return { c, wo, k, white };
   };
   /** legacy rigs: squash the eye group for blinks */
@@ -1900,6 +1944,23 @@ const union = (rects: Array<RigRect | null>): RigRect | null => {
 
 const HEAD_LAYERS = ['head', 'crown', 'bangs', 'hair-side-l', 'hair-side-r', 'ribbon'];
 const BODY_LAYERS = ['body', 'arm-l', 'arm-r', ...HEAD_LAYERS];
+const rigBoundsCache = new WeakMap<
+  RigManifest,
+  { imgCount: number; head: RigRect | null; body: RigRect | null }
+>();
+
+function cachedRigBounds(rig: RigManifest, imgs: RigImages) {
+  let entry = rigBoundsCache.get(rig);
+  if (!entry || entry.imgCount !== imgs.size) {
+    entry = {
+      imgCount: imgs.size,
+      head: union(HEAD_LAYERS.map((n) => rigLayerRect(rig, imgs, n))),
+      body: union(BODY_LAYERS.map((n) => rigLayerRect(rig, imgs, n))),
+    };
+    rigBoundsCache.set(rig, entry);
+  }
+  return entry;
+}
 
 /**
  * Head (face + hair) rect in canvas CSS px for the current pose, padded by `pad` (fraction of
@@ -1912,7 +1973,7 @@ export function rigHeadBox(
   view: RigView,
   pad = 0.08,
 ): RigRect | null {
-  const r = union(HEAD_LAYERS.map((n) => rigLayerRect(rig, imgs, n)));
+  const r = cachedRigBounds(rig, imgs).head;
   if (!r) return null;
   const [W, H] = rig.size;
   const fs = pose?.figureScale ?? 1;
@@ -1938,7 +1999,7 @@ export function rigBodyBox(
   w: number,
   h: number,
 ): RigRect | null {
-  const r = union(BODY_LAYERS.map((n) => rigLayerRect(rig, imgs, n)));
+  const r = cachedRigBounds(rig, imgs).body;
   if (!r) return null;
   return {
     left: Math.max(0, r.left * view.sc + view.ox),

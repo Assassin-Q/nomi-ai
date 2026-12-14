@@ -249,13 +249,13 @@ func (c *Session) handle(e Event) error {
 			return ErrInvalidUTF8
 		}
 		if e.Text != "" {
-			a.streamText += e.Text
+			a.streamText.WriteString(e.Text)
 		}
 		if e.Thinking != "" {
 			if a.thinkingStartedAt == 0 {
 				a.thinkingStartedAt = time.Now().UnixMilli()
 			}
-			a.streamThinking += e.Thinking
+			a.streamThinking.WriteString(e.Thinking)
 		}
 		a.thinkingActive = e.ThinkingActive
 		return nil
@@ -266,7 +266,7 @@ func (c *Session) handle(e Event) error {
 		if !utf8OK(e.Text) {
 			return ErrInvalidUTF8
 		}
-		a.text += e.Text
+		a.text.WriteString(e.Text)
 		return c.persistLocked()
 	case EventApproval:
 		if !a.caps.Approval || e.ApprovalID == "" {
@@ -440,7 +440,7 @@ func (c *Session) handle(e Event) error {
 			Role:          "assistant",
 			Origin:        a.target.Identity.DriverID,
 			Timestamp:     now,
-			Text:          a.text,
+			Text:          a.text.String(),
 			Model:         model,
 			Effort:        effort,
 			ResponseModel: respModel,
@@ -492,7 +492,7 @@ func buildAttemptTrace(a *activeAttempt, now int64) []TraceEntry {
 			break
 		}
 	}
-	if a.streamThinking != "" && !hasThinking {
+	if a.streamThinking.Len() > 0 && !hasThinking {
 		thAt := a.thinkingStartedAt
 		if thAt == 0 {
 			thAt = a.startedAt
@@ -503,7 +503,7 @@ func buildAttemptTrace(a *activeAttempt, now int64) []TraceEntry {
 		traceOut = append(traceOut, TraceEntry{
 			ID:     "thinking",
 			Kind:   "thinking",
-			Detail: a.streamThinking,
+			Detail: a.streamThinking.String(),
 			At:     thAt,
 		})
 	}

@@ -97,10 +97,12 @@ func ParseFile(filePath string, opts ParseOptions) ParseResult {
 		}
 		ch <- ParseResult{OK: true, Extracted: Extract(buf, filePath)}
 	}()
+	timer := time.NewTimer(time.Duration(timeout * float64(time.Millisecond)))
+	defer timer.Stop()
 	select {
 	case r := <-ch:
 		return r
-	case <-time.After(time.Duration(timeout * float64(time.Millisecond))):
+	case <-timer.C:
 		return ParseResult{Code: "timeout", Message: "解析超时（" + strconv.FormatFloat(timeout/1000, 'f', -1, 64) + "s）"}
 	}
 }

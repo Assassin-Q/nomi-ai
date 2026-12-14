@@ -244,6 +244,7 @@ func (a *bootstrapApp) initFoundation() {
 		OpenChat: func() { a.sh.Show(shell.Chat) },
 		AppName:  "Nomi",
 	})
+	a.addCleanup("mascotCtl", a.mascotCtl.Close)
 	// 桌面工具 / 工作区（授权、审计、撤销、回收站、提醒、拖入总结）
 	a.home, _ = os.UserHomeDir()
 	a.ports = hostPorts{sh: &a.sh}

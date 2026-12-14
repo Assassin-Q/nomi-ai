@@ -45,6 +45,7 @@ type capability struct {
 	info       os.FileInfo
 	at         time.Time
 	assetsRoot string
+	scoped     bool // backed by a revocable desktop permission
 	editRoot   string
 	home       string
 	revision   string
@@ -53,6 +54,7 @@ type Service struct {
 	// ProjectRoots：path 所在项目此刻可用的文件夹（realpath，已经过项目文件夹的校验）。
 	// 项目的文件夹都是用户加过的工作区：链接跳到同项目的附加文件夹或别的项目文件夹时不再要求逐个文件授权，并且可以编辑
 	ProjectRoots func(path string) []string
+	Permissions  *desktop.PermissionBroker
 	OpenExternal func(string) error
 	OpenFile     func(string) error
 	mu           sync.Mutex
@@ -92,8 +94,8 @@ func (s *Service) projectRootOf(real, home string) string {
 	return best
 }
 
-func (s *Service) stale(at time.Time) bool { return s.now().Sub(at) > ttl }
-func fail(code string) Result              { return Result{Code: code} }
+func (s *Service) expired(c capability) bool { return !c.scoped && s.now().Sub(c.at) > ttl }
+func fail(code string) Result                { return Result{Code: code} }
 func platform() string {
 	if runtime.GOOS == "windows" {
 		return "win32"
@@ -190,7 +192,7 @@ func resolveExistingPath(candidate string) (string, string, bool) {
 	return abs, real, true
 }
 
-// Open never grants a directory. Outside a known workspace, the UI must request explicit file consent.
+// Explicit consent grants desktop access without registering a project.
 func (s *Service) Open(cwd, input, home string, allowOutside bool, source ...bool) Result {
 	p := strings.TrimSpace(input)
 	if strings.ContainsRune(p, 0) || p == "" {
@@ -272,7 +274,11 @@ func (s *Service) Open(cwd, input, home string, allowOutside bool, source ...boo
 			inside, editRoot = true, r
 		}
 	}
-	if !inside && !allowOutside {
+	var scope desktop.Scope
+	if !inside {
+		scope = s.access(real, "read")
+	}
+	if !inside && !allowOutside && scope.Kind == "" {
 		result := Result{Code: "authorization", Path: real}
 		if info, statErr := os.Stat(real); statErr == nil && info.IsDir() {
 			result.Kind = "directory"
@@ -293,8 +299,12 @@ func (s *Service) Open(cwd, input, home string, allowOutside bool, source ...boo
 	if err != nil || !os.SameFile(st, now) {
 		return fail("changed")
 	}
+	if !inside && allowOutside && scope.Kind == "" {
+		s.grantAccess(real, st, home)
+		scope = s.access(real, "read")
+	}
 	if st.IsDir() {
-		token, err := s.grant(real, st)
+		token, err := s.grantScoped(real, st, scope.Kind != "")
 		if err != nil {
 			return fail("read")
 		}
@@ -334,12 +344,12 @@ func (s *Service) Open(cwd, input, home string, allowOutside bool, source ...boo
 	case "unsupported":
 		return fail("unsupported")
 	}
-	token, err := s.grant(real, st)
+	token, err := s.grantScoped(real, st, scope.Kind != "")
 	if err != nil {
 		return fail("read")
 	}
 	result.URL = Prefix + token
-	if inside && st.Mode().Perm()&0222 != 0 && !result.Truncated && (kind == "markdown" || kind == "text") {
+	if (inside || scope.Mode == "read-write") && st.Mode().Perm()&0222 != 0 && !result.Truncated && (kind == "markdown" || kind == "text") {
 		result.Editable = true
 		result.Revision = fmt.Sprintf("%x", sha256.Sum256([]byte(result.Content)))
 		s.mu.Lock()
@@ -349,8 +359,8 @@ func (s *Service) Open(cwd, input, home string, allowOutside bool, source ...boo
 		s.mu.Unlock()
 	}
 	if kind == "html" {
-		// Adjacent assets are only available within an already approved workspace, not an outside-file grant.
-		if inside {
+		// A single-file drop cannot expose neighboring files to the browser.
+		if inside || scope.Kind == "folder" {
 			_ = s.setBrowserAssets(token, filepath.Dir(real))
 		}
 		result.BrowserURL, err = s.browserURL(token, filepath.Base(real))
@@ -450,6 +460,9 @@ func uniqueSuffix(root, suffix string) (string, error) {
 	return matches[0], nil
 }
 func (s *Service) grant(p string, st os.FileInfo) (string, error) {
+	return s.grantScoped(p, st, false)
+}
+func (s *Service) grantScoped(p string, st os.FileInfo, scoped bool) (string, error) {
 	b := make([]byte, 24)
 	if _, err := rand.Read(b); err != nil {
 		return "", err
@@ -458,7 +471,7 @@ func (s *Service) grant(p string, st os.FileInfo) (string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for k, v := range s.items {
-		if s.stale(v.at) {
+		if s.expired(v) {
 			delete(s.items, k)
 		}
 	}
@@ -473,7 +486,7 @@ func (s *Service) grant(p string, st os.FileInfo) (string, error) {
 		}
 		delete(s.items, oldest)
 	}
-	s.items[token] = capability{path: p, info: st, at: s.now()}
+	s.items[token] = capability{path: p, info: st, at: s.now(), scoped: scoped}
 	return token, nil
 }
 
@@ -512,12 +525,12 @@ func (s *Service) Middleware(next http.Handler) http.Handler {
 		token := strings.TrimPrefix(r.URL.Path, Prefix)
 		s.mu.Lock()
 		v, ok := s.items[token]
-		if ok && s.stale(v.at) {
+		if ok && s.expired(v) {
 			delete(s.items, token)
 			ok = false
 		}
 		s.mu.Unlock()
-		if !ok {
+		if !ok || (v.scoped && s.access(v.path, "read").Kind == "") {
 			http.NotFound(w, r)
 			return
 		}

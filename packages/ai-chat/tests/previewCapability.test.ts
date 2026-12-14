@@ -133,7 +133,7 @@ describe('expired preview capability', () => {
     expect(edit.state.dirty).toBe(false);
   });
 
-  it('reopens an approved outside-workspace file with the same approval', async () => {
+  it('checks current permissions when reopening an outside file without replaying consent', async () => {
     vi.mocked(resourcePreviewClient.save)
       .mockResolvedValueOnce({ ok: false, code: 'expired' })
       .mockResolvedValueOnce({ ok: true, revision: 'b'.repeat(64) });
@@ -143,10 +143,10 @@ describe('expired preview capability', () => {
       path: '/elsewhere/note.md',
     });
     const edit = new PreviewEditSession({ ...original, path: '/elsewhere/note.md' });
-    edit.noteOrigin('/work', '/elsewhere/note.md', true);
+    edit.noteOrigin('/work', '/elsewhere/note.md');
     edit.change('# Draft');
     expect(await edit.flush()).toBe(true);
-    expect(resourcePreviewClient.open).toHaveBeenCalledWith('/work', '/elsewhere/note.md', true);
+    expect(resourcePreviewClient.open).toHaveBeenCalledWith('/work', '/elsewhere/note.md', false);
   });
 
   it('keeps keystrokes typed during recovery on the new grant', async () => {

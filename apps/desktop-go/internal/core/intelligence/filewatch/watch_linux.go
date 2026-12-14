@@ -8,7 +8,6 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
-	"time"
 	"unsafe"
 
 	"golang.org/x/sys/unix"
@@ -21,6 +20,8 @@ type Watcher struct {
 
 	mu          sync.Mutex
 	fd          int
+	wakeR       int
+	wakeW       int
 	wdToPath    map[int]string
 	pathToWd    map[string]int
 	rootOf      map[string]string // watched dir -> project root (for depth)
@@ -44,6 +45,8 @@ func New(roots RootsFunc, fire FireFunc) *Watcher {
 		roots:      roots,
 		deb:        newDebounce(fire),
 		fd:         -1,
+		wakeR:      -1,
+		wakeW:      -1,
 		wdToPath:   map[int]string{},
 		pathToWd:   map[string]int{},
 		rootOf:     map[string]string{},
@@ -63,12 +66,36 @@ func (w *Watcher) SetDemand(fn DemandFunc) {
 	w.NotifyDemandChanged()
 }
 
+func (w *Watcher) wake() {
+	w.mu.Lock()
+	fd := w.wakeW
+	if fd >= 0 {
+		var b [1]byte
+		_, _ = unix.Write(fd, b[:])
+	}
+	w.mu.Unlock()
+}
+
+func drainPipe(fd int) {
+	if fd < 0 {
+		return
+	}
+	var tmp [64]byte
+	for {
+		n, err := unix.Read(fd, tmp[:])
+		if n <= 0 || err != nil {
+			break
+		}
+	}
+}
+
 // NotifyDemandChanged wakes the watcher loop asynchronously to re-evaluate DemandFunc.
 func (w *Watcher) NotifyDemandChanged() {
 	select {
 	case w.demandCh <- struct{}{}:
 	default:
 	}
+	w.wake()
 }
 
 // ScanCount returns the number of completed watch sync passes (used by tests).
@@ -103,7 +130,14 @@ func (w *Watcher) Start() error {
 	if err != nil {
 		return err
 	}
+	var pipefd [2]int
+	if err := unix.Pipe2(pipefd[:], unix.O_CLOEXEC|unix.O_NONBLOCK); err != nil {
+		_ = unix.Close(fd)
+		return err
+	}
 	w.fd = fd
+	w.wakeR = pipefd[0]
+	w.wakeW = pipefd[1]
 	w.started = true
 	go w.loop()
 	return nil
@@ -121,11 +155,8 @@ func (w *Watcher) Stop() {
 	default:
 		close(w.stop)
 	}
-	fd := w.fd
 	w.mu.Unlock()
-	if fd >= 0 {
-		_ = unix.Close(fd)
-	}
+	w.wake()
 	<-w.done
 }
 
@@ -141,6 +172,7 @@ func (w *Watcher) Resync() {
 	case w.resyncCh <- struct{}{}:
 	default:
 	}
+	w.wake()
 }
 
 func (w *Watcher) clearWatchesLocked() {
@@ -174,7 +206,7 @@ func (w *Watcher) addTreeLocked(dir, root string, depth int, wanted map[string]s
 		return
 	}
 	base := filepath.Base(dir)
-	if depth > 1 && skipName(base) {
+	if depth > 1 && skipDirName(base) {
 		return
 	}
 	if _, ok := w.pathToWd[dir]; !ok {
@@ -187,7 +219,9 @@ func (w *Watcher) addTreeLocked(dir, root string, depth int, wanted map[string]s
 		w.wdToPath[wd] = dir
 		w.rootOf[dir] = root
 	}
-	wanted[dir] = struct{}{}
+	if wanted != nil {
+		wanted[dir] = struct{}{}
+	}
 	if depth >= maxDepth {
 		return
 	}
@@ -197,7 +231,7 @@ func (w *Watcher) addTreeLocked(dir, root string, depth int, wanted map[string]s
 	}
 	for _, e := range ents {
 		name := e.Name()
-		if skipName(name) || !e.IsDir() {
+		if skipDirName(name) || !e.IsDir() {
 			continue
 		}
 		w.addTreeLocked(filepath.Join(dir, name), root, depth+1, wanted)
@@ -223,10 +257,27 @@ func depthFromRoot(root, dir string) int {
 
 func (w *Watcher) loop() {
 	defer close(w.done)
+	defer func() {
+		w.mu.Lock()
+		if w.fd >= 0 {
+			_ = unix.Close(w.fd)
+			w.fd = -1
+		}
+		if w.wakeR >= 0 {
+			_ = unix.Close(w.wakeR)
+			w.wakeR = -1
+		}
+		if w.wakeW >= 0 {
+			_ = unix.Close(w.wakeW)
+			w.wakeW = -1
+		}
+		w.mu.Unlock()
+	}()
 	defer w.markBaselineReady()
 
 	active := false
 	activate := func() {
+		drainPipe(w.wakeR)
 		w.mu.Lock()
 		w.resyncLocked()
 		w.mu.Unlock()
@@ -289,23 +340,23 @@ func (w *Watcher) loop() {
 		n, err := unix.Read(w.fd, buf)
 		if err != nil {
 			if err == unix.EAGAIN || err == unix.EWOULDBLOCK {
-				select {
-				case <-w.stop:
-					w.deb.flush()
-					return
-				case <-w.demandCh:
-					if !w.isDemanded() {
-						deactivate()
+				pfds := []unix.PollFd{
+					{Fd: int32(w.fd), Events: unix.POLLIN},
+					{Fd: int32(w.wakeR), Events: unix.POLLIN},
+				}
+				for {
+					_, perr := unix.Poll(pfds, -1)
+					if perr == unix.EINTR {
+						continue
 					}
-				case <-w.resyncCh:
-					if w.isDemanded() {
-						w.mu.Lock()
-						w.resyncLocked()
-						w.mu.Unlock()
-					} else {
-						deactivate()
+					if perr != nil {
+						w.deb.flush()
+						return
 					}
-				case <-time.After(50 * time.Millisecond):
+					break
+				}
+				if pfds[1].Revents != 0 {
+					drainPipe(w.wakeR)
 				}
 				continue
 			}
@@ -318,6 +369,18 @@ func (w *Watcher) loop() {
 			ev := (*unix.InotifyEvent)(unsafe.Pointer(&raw[0]))
 			nameLen := int(ev.Len)
 			offset += unix.SizeofInotifyEvent + nameLen
+			if ev.Mask&unix.IN_IGNORED != 0 {
+				w.mu.Lock()
+				if oldPath, ok := w.wdToPath[int(ev.Wd)]; ok {
+					delete(w.wdToPath, int(ev.Wd))
+					if curWd, ok2 := w.pathToWd[oldPath]; ok2 && curWd == int(ev.Wd) {
+						delete(w.pathToWd, oldPath)
+						delete(w.rootOf, oldPath)
+					}
+				}
+				w.mu.Unlock()
+				continue
+			}
 			w.mu.Lock()
 			dir := w.wdToPath[int(ev.Wd)]
 			root := w.rootOf[dir]
@@ -330,21 +393,18 @@ func (w *Watcher) loop() {
 				nameBytes := raw[unix.SizeofInotifyEvent : unix.SizeofInotifyEvent+nameLen]
 				name = strings.TrimRight(string(nameBytes), "\x00")
 			}
-			if skipName(name) {
+			isDir := ev.Mask&unix.IN_ISDIR != 0
+			if (isDir && skipDirName(name)) || (!isDir && skipName(name)) {
 				continue
 			}
 			path := dir
 			if name != "" {
 				path = filepath.Join(dir, name)
 			}
-			if ev.Mask&unix.IN_ISDIR != 0 && ev.Mask&(unix.IN_CREATE|unix.IN_MOVED_TO) != 0 {
+			if isDir && ev.Mask&(unix.IN_CREATE|unix.IN_MOVED_TO) != 0 {
 				w.mu.Lock()
-				wanted := map[string]struct{}{}
-				for p := range w.pathToWd {
-					wanted[p] = struct{}{}
-				}
 				depth := depthFromRoot(root, path)
-				w.addTreeLocked(path, root, depth, wanted)
+				w.addTreeLocked(path, root, depth, nil)
 				w.mu.Unlock()
 			}
 			if ev.Mask&(unix.IN_MODIFY|unix.IN_CLOSE_WRITE|unix.IN_MOVED_TO|unix.IN_CREATE|unix.IN_DELETE|unix.IN_MOVED_FROM) == 0 {

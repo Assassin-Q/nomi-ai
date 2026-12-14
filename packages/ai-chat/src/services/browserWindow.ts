@@ -265,13 +265,22 @@ export function observeRegion(
   window.addEventListener('resize', schedule);
   // 面板里滚动时区域跟着动；capture 才能收到内部滚动容器的 scroll
   document.addEventListener('scroll', schedule, true);
-  // 切页 / 收面板：整页视图盖上来时几何一点没变，只能靠 DOM 变化去复检
+  // 切页 / 收面板 / 弹窗覆盖：仅监听 el 自身及祖先链的显隐属性（subtree: false），以及 body/root 的直接子元素增删（捕获 Portal/Modal）
   const mutations = typeof MutationObserver === 'function' ? new MutationObserver(schedule) : null;
-  mutations?.observe(document.body, {
-    subtree: true,
-    attributes: true,
-    attributeFilter: ['class', 'style', 'hidden', 'aria-hidden', 'data-state'],
-  });
+  if (mutations) {
+    const attrOpts = {
+      attributes: true,
+      attributeFilter: ['class', 'hidden', 'aria-hidden', 'data-state'],
+    };
+    for (let p: HTMLElement | null = el; p && p !== document.body; p = p.parentElement) {
+      mutations.observe(p, attrOpts);
+    }
+    mutations.observe(document.body, { childList: true });
+    const rootEl = document.getElementById('root');
+    if (rootEl && rootEl !== document.body) {
+      mutations.observe(rootEl, { childList: true });
+    }
+  }
   // 纯位置变化（不改尺寸）也能跟上；值没变时 measure 会自己跳掉，不会白上报
   const drift = window.setInterval(schedule, 400);
   measure();

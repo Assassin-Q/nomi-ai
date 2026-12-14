@@ -130,6 +130,6 @@ export function workspaceFileHref(cwd: string, path: string): string {
 }
 
 export function basename(path: string): string {
-  const parts = path.split(/[\\/]/);
-  return parts[parts.length - 1] ?? path;
+  const parts = path.replace(/[\\/]+$/, '').split(/[\\/]/);
+  return parts[parts.length - 1] || path;
 }

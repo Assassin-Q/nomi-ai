@@ -3,6 +3,7 @@ package drivers
 
 import (
 	"errors"
+	"strings"
 	"sync"
 
 	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/clisdk"
@@ -159,7 +160,7 @@ func (d *ExecDriver) Send(input TurnInput) *util.Future[TurnResult] {
 	lines := &clisdk.LineSplitter{}
 
 	var turnMu sync.Mutex
-	text := ""
+	var text strings.Builder
 	var lastError *string
 	var usage any
 	settled, completed := false, false
@@ -178,7 +179,7 @@ func (d *ExecDriver) Send(input TurnInput) *util.Future[TurnResult] {
 
 			turnMu.Lock()
 			count++
-			text = clisdk.AppendText(text, ev)
+			clisdk.AppendTextTo(&text, ev)
 			if ev.Get("type") == "error" {
 				if m, ok := ev.Get("message").(string); ok {
 					lastError = &m
@@ -197,8 +198,8 @@ func (d *ExecDriver) Send(input TurnInput) *util.Future[TurnResult] {
 				if util.Truthy(ev.Get("usage")) {
 					usage = ev.Get("usage")
 				}
-				if text == "" && util.Truthy(ev.Get("text")) {
-					text = util.Str(ev.Get("text"))
+				if text.Len() == 0 && util.Truthy(ev.Get("text")) {
+					text.WriteString(util.Str(ev.Get("text")))
 				}
 				if d.o.KeepStdin {
 					keepEnd = true
@@ -266,7 +267,7 @@ func (d *ExecDriver) Send(input TurnInput) *util.Future[TurnResult] {
 		d.mu.Unlock()
 
 		turnMu.Lock()
-		finalText := text
+		finalText := text.String()
 		finalLastError := lastError
 		finalUsage := usage
 		finalCompleted := completed

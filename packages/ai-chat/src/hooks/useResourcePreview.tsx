@@ -16,7 +16,11 @@ import {
   type PreviewTabsState,
 } from '../components/ResourcePreview/previewTabs';
 import type { PreviewTabsControl } from '../components/ResourcePreview/ResourcePreview';
-import { dirtyReviewDrafts, migrateReviewDraft } from '../components/SessionWorkspace/reviewDrafts';
+import {
+  dirtyReviewDrafts,
+  dropReviewDrafts,
+  migrateReviewDraft,
+} from '../components/SessionWorkspace/reviewDrafts';
 import type {
   DiffTabSpec,
   ResourceScope,
@@ -158,6 +162,30 @@ export function useResourcePreview(
   });
   const [imageEntry, setImageEntry] = useState<ResourceEntry | null>(null);
   const [tabsByBucket, setTabsByBucket] = useState<Record<string, PreviewTabsState>>({});
+  const knownEntryKeysRef = useRef(new Set<string>());
+  useLayoutEffect(() => {
+    const current = new Set<string>();
+    for (const bucket of Object.values(tabsByBucket)) {
+      for (const entry of bucket.entries) {
+        current.add(entry.key);
+      }
+    }
+    const removed: string[] = [];
+    for (const key of knownEntryKeysRef.current) {
+      if (!current.has(key)) removed.push(key);
+    }
+    knownEntryKeysRef.current = current;
+    if (removed.length > 0) dropReviewDrafts(removed);
+  }, [tabsByBucket]);
+  const dropBucket = useCallback((bucketId: string) => {
+    if (!bucketId) return;
+    setTabsByBucket((all) => {
+      if (!(bucketId in all)) return all;
+      const rest = { ...all };
+      delete rest[bucketId];
+      return rest;
+    });
+  }, []);
   const currentTabs = tabsByBucket[activeBucket] ?? EMPTY_PREVIEW_TABS;
   const { entries, activeKey } = currentTabs;
   const updateBucket = useCallback(
@@ -505,6 +533,7 @@ export function useResourcePreview(
     activeKey: active?.key ?? '',
     setActiveKey,
     closeEntries,
+    dropBucket,
     migrateScope,
     overlays,
     renderEmbedded,

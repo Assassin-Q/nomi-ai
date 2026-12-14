@@ -68,6 +68,7 @@ class SessionStream {
       ..addAll((h['questions'] as List? ?? const []).map(PendingQuestion.fromJson).whereType<PendingQuestion>());
     more = h['more'] == true;
     _seq = (h['watermark'] as num?)?.toInt() ?? 0;
+    _pruneMessageRevisions();
     changed.notify();
   }
 
@@ -363,5 +364,11 @@ class SessionStream {
     for (var i = 0; i < messages.length; i++) {
       if (messages[i].id.isNotEmpty) _index[messages[i].id] = i;
     }
+    _pruneMessageRevisions();
+  }
+
+  void _pruneMessageRevisions() {
+    if (messageRevision.isEmpty) return;
+    messageRevision.removeWhere((id, _) => !_index.containsKey(id));
   }
 }

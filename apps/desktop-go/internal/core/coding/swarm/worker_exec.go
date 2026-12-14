@@ -256,7 +256,7 @@ func (s *Service) AddWorker(ctx context.Context, swarmID string, in AddWorkerInp
 	}
 
 	s.mu.Lock()
-	sess := s.sessions[swarmID]
+	sess := s.sessionLocked(swarmID)
 	if sess == nil {
 		s.mu.Unlock()
 		return nil, ErrNotFound
@@ -423,7 +423,7 @@ func (s *Service) AddWorker(ctx context.Context, swarmID string, in AddWorkerInp
 	}
 
 	s.mu.Lock()
-	sess = s.sessions[swarmID]
+	sess = s.sessionLocked(swarmID)
 	if sess == nil {
 		s.mu.Unlock()
 		return nil, ErrNotFound
@@ -507,7 +507,7 @@ func (s *Service) OnTabFinished(tabID string, ok bool, text, errText string) {
 		s.mu.Unlock()
 		return
 	}
-	sess := s.sessions[ref.swarmID]
+	sess := s.sessionLocked(ref.swarmID)
 	if sess == nil {
 		s.mu.Unlock()
 		return
@@ -544,7 +544,7 @@ func (s *Service) OnTabFinished(tabID string, ok bool, text, errText string) {
 	}
 
 	s.mu.Lock()
-	sess = s.sessions[ref.swarmID]
+	sess = s.sessionLocked(ref.swarmID)
 	if sess == nil {
 		s.mu.Unlock()
 		return
@@ -657,7 +657,7 @@ func (s *Service) PauseAll(swarmID string) (*Session, error) {
 	}
 	var targets []freezeTarget
 	s.mu.Lock()
-	sess := s.sessions[swarmID]
+	sess := s.sessionLocked(swarmID)
 	if sess == nil {
 		s.mu.Unlock()
 		return nil, ErrNotFound
@@ -677,7 +677,7 @@ func (s *Service) PauseAll(swarmID string) (*Session, error) {
 	}
 
 	s.mu.Lock()
-	sess = s.sessions[swarmID]
+	sess = s.sessionLocked(swarmID)
 	if sess == nil {
 		s.mu.Unlock()
 		return nil, ErrNotFound
@@ -716,7 +716,7 @@ func (s *Service) ResumeAll(swarmID string) (*Session, error) {
 	}
 	var targets []thawTarget
 	s.mu.Lock()
-	sess := s.sessions[swarmID]
+	sess := s.sessionLocked(swarmID)
 	if sess == nil {
 		s.mu.Unlock()
 		return nil, ErrNotFound
@@ -735,7 +735,7 @@ func (s *Service) ResumeAll(swarmID string) (*Session, error) {
 	}
 
 	s.mu.Lock()
-	sess = s.sessions[swarmID]
+	sess = s.sessionLocked(swarmID)
 	if sess == nil {
 		s.mu.Unlock()
 		return nil, ErrNotFound
@@ -773,7 +773,7 @@ func (s *Service) Stop(swarmID, workerName string) (*Session, error) {
 	var revokeTabs []string
 
 	s.mu.Lock()
-	sess := s.sessions[swarmID]
+	sess := s.sessionLocked(swarmID)
 	if sess == nil {
 		s.mu.Unlock()
 		return nil, ErrNotFound

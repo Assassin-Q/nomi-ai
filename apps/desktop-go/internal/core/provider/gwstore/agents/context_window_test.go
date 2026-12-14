@@ -67,19 +67,47 @@ func TestCliLaunchUsesEffectiveWindowAndCapsOutput(t *testing.T) {
 		t.Fatalf("codex args:\n%s", joined)
 	}
 
+	gemHome := filepath.Join(dir, "gem-home")
+	gemDot := filepath.Join(gemHome, ".gemini")
+	if err := os.MkdirAll(filepath.Join(gemDot, "extensions", "demo"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	userSettings := "// user comment\n{\n  \"mcpServers\": {\n    \"demo\": {\n      \"command\": \"echo\"\n    }\n  },\n  \"contextManagement\": {\n    \"enabled\": true\n  }\n}\n"
+	if err := os.WriteFile(filepath.Join(gemDot, "settings.json"), []byte(userSettings), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	gemDir := filepath.Join(dir, "gem")
 	gm, err := AgentLaunchFor("gemini", &LaunchContext{
-		URL: "http://127.0.0.1:9", Token: "tok", Model: "deepseek/deepseek-v4-pro", Dir: filepath.Join(dir, "gem"), MetaOf: meta,
+		URL: "http://127.0.0.1:9", Token: "tok", Model: "deepseek/deepseek-v4-pro",
+		Home: gemHome, Dir: gemDir, MetaOf: meta,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	settings, _ := gm.Env.Get("GEMINI_CLI_SYSTEM_SETTINGS_PATH").(string)
-	b, err := os.ReadFile(settings)
+	if _, ok := gm.EnvGet("GEMINI_CLI_SYSTEM_SETTINGS_PATH"); ok {
+		t.Fatalf("GEMINI_CLI_SYSTEM_SETTINGS_PATH should not be injected, got %v", gm.Env.Get("GEMINI_CLI_SYSTEM_SETTINGS_PATH"))
+	}
+	if got, _ := gm.EnvGet("GEMINI_CLI_HOME"); got != gemDir {
+		t.Fatalf("GEMINI_CLI_HOME = %q, want %q", got, gemDir)
+	}
+	wantTrusted := filepath.Join(gemDot, "trustedFolders.json")
+	if got, _ := gm.EnvGet("GEMINI_CLI_TRUSTED_FOLDERS_PATH"); got != wantTrusted {
+		t.Fatalf("GEMINI_CLI_TRUSTED_FOLDERS_PATH = %q, want %q", got, wantTrusted)
+	}
+	b, err := os.ReadFile(filepath.Join(gemDir, ".gemini", "settings.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(b), `"maxTokens":1000000`) && !strings.Contains(string(b), `"maxTokens": 1000000`) {
-		t.Fatalf("gemini settings %s", b)
+	if (!strings.Contains(string(b), `"maxTokens":1000000`) && !strings.Contains(string(b), `"maxTokens": 1000000`)) ||
+		!strings.Contains(string(b), `"mcpServers"`) || !strings.Contains(string(b), `"enabled": true`) {
+		t.Fatalf("gemini settings did not merge cleanly:\n%s", b)
+	}
+	origRaw, _ := os.ReadFile(filepath.Join(gemDot, "settings.json"))
+	if string(origRaw) != userSettings {
+		t.Fatalf("original user settings.json was mutated:\n%s", origRaw)
+	}
+	if fi, err := os.Lstat(filepath.Join(gemDir, ".gemini", "extensions")); err != nil || !isLink(fi) {
+		t.Fatalf("gemini extensions dir should be symlinked: fi=%v err=%v", fi, err)
 	}
 
 	small := 8_000.0
@@ -163,5 +191,57 @@ func TestCodexCatalogMatchesBareModelTemplate(t *testing.T) {
 	}
 	if bySlug["deepseek/deepseek-v4-pro"] != "xhigh" {
 		t.Fatalf("unknown model should fall back to first template: default=%q", bySlug["deepseek/deepseek-v4-pro"])
+	}
+}
+
+func TestCodexCatalogSanitizesUnsupportedReasoningLevels(t *testing.T) {
+	t.Setenv("CODEX_HOME", "")
+	home := t.TempDir()
+	codexDir := filepath.Join(home, ".codex")
+	if err := os.MkdirAll(codexDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	cache := `{"models":[
+		{"slug":"gpt-5.4","default_reasoning_level":"max","supported_reasoning_levels":[{"effort":"low"},{"effort":"high"},{"effort":"xhigh"},{"effort":"max"},{"effort":"ultra"}]}
+	]}`
+	if err := os.WriteFile(filepath.Join(codexDir, "models_cache.json"), []byte(cache), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	dir := filepath.Join(home, "run")
+	_, err := AgentLaunchFor("codex", &LaunchContext{
+		URL: "http://127.0.0.1:9", Token: "tok", Model: "amux/deepseek-v4", Home: home, Dir: dir,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(filepath.Join(dir, "models.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(raw), `"max"`) || strings.Contains(string(raw), `"ultra"`) {
+		t.Fatalf("models.json still contains unsupported effort:\n%s", raw)
+	}
+	var parsed struct {
+		Models []struct {
+			Slug             string `json:"slug"`
+			DefaultReasoning string `json:"default_reasoning_level"`
+			Supported        []struct {
+				Effort string `json:"effort"`
+			} `json:"supported_reasoning_levels"`
+		} `json:"models"`
+	}
+	if err := json.Unmarshal(raw, &parsed); err != nil {
+		t.Fatal(err)
+	}
+	if len(parsed.Models) != 1 || parsed.Models[0].DefaultReasoning != "xhigh" {
+		t.Fatalf("sanitized model default_reasoning_level = %+v, want xhigh", parsed.Models)
+	}
+	var got []string
+	for _, lv := range parsed.Models[0].Supported {
+		got = append(got, lv.Effort)
+	}
+	if strings.Join(got, ",") != "low,high,xhigh" {
+		t.Fatalf("sanitized supported_reasoning_levels = %v, want [low high xhigh]", got)
 	}
 }

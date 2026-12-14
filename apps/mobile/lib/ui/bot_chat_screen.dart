@@ -39,15 +39,17 @@ class _BotChatScreenState extends State<BotChatScreen> {
   String _error = '';
   String _speechBaseText = '';
   StreamSubscription<dynamic>? _eventSub;
+  Timer? _eventTimer;
+  Future<void>? _refreshTask;
+  bool _pendingRefresh = false;
+  bool _pendingRefreshQuiet = true;
+  int _refreshSeq = 0;
   SpeechInputController? _speech;
   NomiClient? _client;
 
   @override
   void initState() {
     super.initState();
-    _text.addListener(() {
-      if (mounted) setState(() {});
-    });
   }
 
   @override
@@ -64,7 +66,10 @@ class _BotChatScreenState extends State<BotChatScreen> {
       _eventSub = _client!.botEvents.stream.listen((e) {
         final bid = '${e.data['botId'] ?? ''}';
         if (bid.isEmpty || bid == widget.botId) {
-          unawaited(_refresh(quiet: true));
+          _eventTimer?.cancel();
+          _eventTimer = Timer(const Duration(milliseconds: 120), () {
+            if (mounted) unawaited(_refresh(quiet: true));
+          });
         }
       });
       unawaited(_loadInitial());
@@ -73,6 +78,7 @@ class _BotChatScreenState extends State<BotChatScreen> {
 
   @override
   void dispose() {
+    _eventTimer?.cancel();
     _eventSub?.cancel();
     _speech?.changed.unlisten(_onSpeechChanged);
     if (_speech?.listening == true) unawaited(_speech!.stop());
@@ -97,28 +103,56 @@ class _BotChatScreenState extends State<BotChatScreen> {
     await _refresh();
   }
 
-  Future<void> _refresh({bool quiet = false}) async {
-    final client = _client;
-    if (client == null) return;
-    if (client.phase != Phase.online) {
-      if (mounted) setState(() => _loading = false);
-      return;
+  Future<void> _refresh({bool quiet = false}) {
+    if (_refreshTask != null) {
+      _pendingRefresh = true;
+      if (!quiet) _pendingRefreshQuiet = false;
+      return _refreshTask!;
     }
-    try {
-      final tl = await client.getBotTimeline(widget.botId);
-      if (!mounted || tl == null) return;
-      setState(() {
-        _timeline = tl;
-        _loading = false;
-        if (!quiet) _error = '';
-      });
-    } on Object catch (e) {
-      if (mounted && !quiet) {
-        setState(() {
-          _loading = false;
-          _error = S.of(context).sendError(e);
-        });
+    final client = _client;
+    if (client == null || !mounted) return Future<void>.value();
+    if (client.phase != Phase.online) {
+      if (_loading) setState(() => _loading = false);
+      return Future<void>.value();
+    }
+    late final Future<void> task;
+    task = _doRefresh(quiet: quiet).whenComplete(() {
+      if (identical(_refreshTask, task)) _refreshTask = null;
+    });
+    _refreshTask = task;
+    return task;
+  }
+
+  Future<void> _doRefresh({bool quiet = false}) async {
+    var curQuiet = quiet;
+    while (true) {
+      _pendingRefresh = false;
+      _pendingRefreshQuiet = true;
+      final client = _client;
+      if (client == null || !mounted) return;
+      if (client.phase != Phase.online) {
+        if (mounted) setState(() => _loading = false);
+        return;
       }
+      final seq = ++_refreshSeq;
+      try {
+        final tl = await client.getBotTimeline(widget.botId);
+        if (!mounted || seq != _refreshSeq || tl == null) return;
+        setState(() {
+          _timeline = tl;
+          _loading = false;
+          if (!curQuiet) _error = '';
+        });
+      } on Object catch (e) {
+        if (mounted && !curQuiet && seq == _refreshSeq) {
+          setState(() {
+            _loading = false;
+            _error = S.of(context).sendError(e);
+          });
+        }
+      }
+      if (!_pendingRefresh || !mounted) break;
+      curQuiet = _pendingRefreshQuiet;
     }
   }
 
@@ -732,7 +766,6 @@ class _BotChatScreenState extends State<BotChatScreen> {
     bool online,
   ) {
     final listening = _speech?.listening == true;
-    final canSend = online && !_sending && (_text.text.trim().isNotEmpty || selectedTask != null);
     return SafeArea(
       top: false,
       child: Padding(
@@ -811,18 +844,25 @@ class _BotChatScreenState extends State<BotChatScreen> {
                       color: listening ? c.accent : c.textSecondary,
                     ),
                   ),
-                  IconButton(
-                    key: const Key('bot-chat-send'),
-                    onPressed: canSend ? () => unawaited(_send()) : null,
-                    style: IconButton.styleFrom(
-                      backgroundColor: canSend ? c.accent : c.surfaceMuted,
-                      foregroundColor: canSend ? c.onAccent : c.textTertiary,
-                    ),
-                    icon: NomiIcon(
-                      selectedTask != null ? NomiIconData.playerPlay : NomiIconData.send,
-                      size: IconSizes.sm,
-                      color: canSend ? c.onAccent : c.textTertiary,
-                    ),
+                  ValueListenableBuilder<TextEditingValue>(
+                    valueListenable: _text,
+                    builder: (_, val, _) {
+                      final canSend =
+                          online && !_sending && (val.text.trim().isNotEmpty || selectedTask != null);
+                      return IconButton(
+                        key: const Key('bot-chat-send'),
+                        onPressed: canSend ? () => unawaited(_send()) : null,
+                        style: IconButton.styleFrom(
+                          backgroundColor: canSend ? c.accent : c.surfaceMuted,
+                          foregroundColor: canSend ? c.onAccent : c.textTertiary,
+                        ),
+                        icon: NomiIcon(
+                          selectedTask != null ? NomiIconData.playerPlay : NomiIconData.send,
+                          size: IconSizes.sm,
+                          color: canSend ? c.onAccent : c.textTertiary,
+                        ),
+                      );
+                    },
                   ),
                 ],
               ),

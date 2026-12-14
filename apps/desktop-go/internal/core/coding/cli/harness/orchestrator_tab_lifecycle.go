@@ -80,7 +80,7 @@ func (c *tabRemovalCleanup) run(o *Orchestrator) {
 	}
 }
 
-func (o *Orchestrator) collectTabRemovalLocked(id string, tab *util.Obj, sbxStatus string, clearAutoTitle bool) tabRemovalCleanup {
+func (o *Orchestrator) collectTabRemovalLocked(id string, tab *util.Obj, sbxStatus string) tabRemovalCleanup {
 	cl := tabRemovalCleanup{
 		id:           id,
 		send:         o.sendAborts[id],
@@ -111,9 +111,8 @@ func (o *Orchestrator) collectTabRemovalLocked(id string, tab *util.Obj, sbxStat
 	delete(o.stopBeforeStart, id)
 	delete(o.tabFileBytes, id)
 	delete(o.progress, id)
-	if clearAutoTitle {
-		delete(o.autoTitlePending, id)
-	}
+	delete(o.autoTitlePending, id)
+	delete(o.projectPending, id)
 	if b := str(tab, "backend"); isBuiltin(b) {
 		cl.dropBinding = o.dropTabBindingLocked(tab)
 		cl.releaseBackend = b
@@ -482,7 +481,7 @@ func (o *Orchestrator) CloseTab(id string) *util.Obj {
 		// Closing a tab ends its process, rather than only interrupting a turn.
 		// Abort setup too: an awaited launch must not spawn after the tab is gone.
 		batch.addTaskStop(taskEff)
-		batch.addRemoval(o.collectTabRemovalLocked(id, tab, sbxStatus, false))
+		batch.addRemoval(o.collectTabRemovalLocked(id, tab, sbxStatus))
 		if o.activeTabID == id {
 			rest := removeS(order, id)
 			i := idx - 1
@@ -628,7 +627,7 @@ func (o *Orchestrator) SetActiveTab(id string) *util.Obj {
 			if prevTab := o.tabLocked(prev); prevTab != nil {
 				pTr, pNeed := o.isTransientEmptyMemLocked(prevTab)
 				if pTr || pNeed {
-					batch.addRemoval(o.collectTabRemovalLocked(prev, prevTab, sbxStatus, true))
+					batch.addRemoval(o.collectTabRemovalLocked(prev, prevTab, sbxStatus))
 					dirty = true
 				}
 			}

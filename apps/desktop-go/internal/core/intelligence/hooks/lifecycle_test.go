@@ -4,6 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -170,5 +173,43 @@ func TestDispatchAsyncBoundedPoolAndQueueDrop(t *testing.T) {
 	}
 	if int(executed.Load()) != accepted {
 		t.Fatalf("expected all %d accepted events executed, got %d", accepted, executed.Load())
+	}
+}
+
+func TestWasmEngineCloseConcurrentRelease(t *testing.T) {
+	wasmPath := filepath.Join("testdata", "hook_ok.wasm")
+	st, err := os.Stat(wasmPath)
+	if err != nil {
+		t.Fatalf("stat %s: %v", wasmPath, err)
+	}
+	for iter := 0; iter < 20; iter++ {
+		eng := newWasmEngine()
+		const workers = 8
+		releases := make([]func(), 0, workers)
+		for i := 0; i < workers; i++ {
+			_, _, rel, err := eng.acquireCached(context.Background(), wasmPath, st.ModTime().UnixNano(), st.Size())
+			if err != nil {
+				t.Fatalf("acquireCached iter=%d: %v", iter, err)
+			}
+			releases = append(releases, rel)
+		}
+		var wg sync.WaitGroup
+		start := make(chan struct{})
+		for _, rel := range releases {
+			wg.Add(1)
+			go func(r func()) {
+				defer wg.Done()
+				<-start
+				r()
+			}(rel)
+		}
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			<-start
+			eng.Close()
+		}()
+		close(start)
+		wg.Wait()
 	}
 }

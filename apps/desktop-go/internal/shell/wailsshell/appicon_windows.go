@@ -3,7 +3,10 @@
 package wailsshell
 
 import (
+	"container/list"
+	"crypto/sha256"
 	"fmt"
+	"sync"
 	"syscall"
 	"unsafe"
 
@@ -11,13 +14,112 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-// 设窗口图标（Win32：WM_SETICON 大 / 小图标）
+const maxWindowIconCache = 32
+
+type cachedWindowIcon struct {
+	key        [32]byte
+	big, small w32.HICON
+}
+
+var (
+	windowIconMu     sync.Mutex
+	windowIconLRU    = list.New()
+	windowIconCache  = map[[32]byte]*list.Element{}
+	windowIconByHWND = map[w32.HWND][32]byte{}
+	user32IconDLL    = windows.NewLazySystemDLL("user32.dll")
+	procDestroyIcon  = user32IconDLL.NewProc("DestroyIcon")
+)
+
+func destroyWindowHICON(h w32.HICON) {
+	if h != 0 {
+		_, _, _ = procDestroyIcon.Call(uintptr(h))
+	}
+}
+
+func windowIconInUseLocked(key [32]byte) bool {
+	for _, k := range windowIconByHWND {
+		if k == key {
+			return true
+		}
+	}
+	return false
+}
+
+// 设窗口图标（Win32：WM_SETICON 大 / 小图标），按 SHA-256 缓存 HICON 并限量淘汰释放 GDI 句柄。
 func nativeSetWindowIcon(hwnd unsafe.Pointer, png []byte) {
 	h := w32.HWND(uintptr(hwnd))
-	if big, err := w32.CreateLargeHIconFromImage(png); err == nil && big != 0 {
+	key := sha256.Sum256(png)
+	windowIconMu.Lock()
+	if el, ok := windowIconCache[key]; ok {
+		windowIconLRU.MoveToFront(el)
+		ent := el.Value.(*cachedWindowIcon)
+		big, small := ent.big, ent.small
+		if h != 0 {
+			windowIconByHWND[h] = key
+		}
+		windowIconMu.Unlock()
+		if big != 0 {
+			w32.SendMessage(h, w32.WM_SETICON, w32.ICON_BIG, uintptr(big))
+		}
+		if small != 0 {
+			w32.SendMessage(h, w32.WM_SETICON, w32.ICON_SMALL, uintptr(small))
+		}
+		return
+	}
+	windowIconMu.Unlock()
+
+	var big, small w32.HICON
+	if ic, err := w32.CreateLargeHIconFromImage(png); err == nil && ic != 0 {
+		big = ic
+	}
+	if ic, err := w32.CreateSmallHIconFromImage(png); err == nil && ic != 0 {
+		small = ic
+	}
+
+	var evicted []*cachedWindowIcon
+	windowIconMu.Lock()
+	if el, ok := windowIconCache[key]; ok {
+		windowIconLRU.MoveToFront(el)
+		ent := el.Value.(*cachedWindowIcon)
+		if big != 0 && big != ent.big {
+			evicted = append(evicted, &cachedWindowIcon{big: big})
+		}
+		if small != 0 && small != ent.small {
+			evicted = append(evicted, &cachedWindowIcon{small: small})
+		}
+		big, small = ent.big, ent.small
+		if h != 0 {
+			windowIconByHWND[h] = key
+		}
+	} else if big != 0 || small != 0 {
+		ent := &cachedWindowIcon{key: key, big: big, small: small}
+		el := windowIconLRU.PushFront(ent)
+		windowIconCache[key] = el
+		if h != 0 {
+			windowIconByHWND[h] = key
+		}
+		for cur := windowIconLRU.Back(); len(windowIconCache) > maxWindowIconCache && cur != nil; {
+			prev := cur.Prev()
+			old := cur.Value.(*cachedWindowIcon)
+			if !windowIconInUseLocked(old.key) {
+				windowIconLRU.Remove(cur)
+				delete(windowIconCache, old.key)
+				evicted = append(evicted, old)
+			}
+			cur = prev
+		}
+	}
+	windowIconMu.Unlock()
+
+	for _, old := range evicted {
+		destroyWindowHICON(old.big)
+		destroyWindowHICON(old.small)
+	}
+
+	if big != 0 {
 		w32.SendMessage(h, w32.WM_SETICON, w32.ICON_BIG, uintptr(big))
 	}
-	if small, err := w32.CreateSmallHIconFromImage(png); err == nil && small != 0 {
+	if small != 0 {
 		w32.SendMessage(h, w32.WM_SETICON, w32.ICON_SMALL, uintptr(small))
 	}
 }

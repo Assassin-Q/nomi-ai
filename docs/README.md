@@ -23,6 +23,7 @@ Nomi·诺米的官网是 https://withnomi.app。让每一种 AI 能力，都为�
 | [斜杠命令](features/slash-commands.md)                  | 输入 `/` 弹出命令，内置命令在界面里执行，其余转给 CLI                                   |
 | [隐私与安全](features/privacy-security.md)              | 数据位置、仅本地模式、外发保护、权限确认、导出与清除、手机连接（默认关）                |
 | [手机远程连接](features/mobile-control-reachability.md) | 用自备通道（Tailscale / WireGuard / Cloudflare Tunnel / frp）在局域网外连电脑           |
+| [自建手机中继](features/mobile-relay.md)                | 用 Linux、systemd 和 Caddy 部署中继，扫码配对并验证外网连接                             |
 
 ### 模型与工具
 
@@ -92,6 +93,7 @@ Desktop app (Go on Wails, `apps/desktop-go`). Nomi is an agent too, and the desk
 | [Slash commands](features/slash-commands.md)                  | `/` palette; built-ins run in the UI, the rest go to the CLI                                     |
 | [Privacy & security](features/privacy-security.md)            | Data location, local-only mode, outbound masking, prompts, export, phone link (off by default)   |
 | [Phone reachability](features/mobile-control-reachability.md) | Reach the computer off-LAN via your own tunnel (Tailscale / WireGuard / Cloudflare Tunnel / frp) |
+| [Self-hosted relay](features/mobile-relay.en.md)              | Deploy with Linux, systemd and Caddy, pair your phone and verify access over cellular            |
 
 ### Models & tools
 

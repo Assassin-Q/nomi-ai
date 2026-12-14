@@ -80,7 +80,7 @@ func runFakeCodexImageServer() {
 			send(map[string]any{"jsonrpc": "2.0", "method": "turn/started", "params": map[string]any{"threadId": "th-img-1", "turn": map[string]any{"id": tid}}})
 			if os.Getenv("FAKE_CODEX_RETRY_FAILURE") == "1" {
 				fmt.Fprintln(os.Stderr, "Codex is ignoring 1 unrecognized configuration setting: disable_response_storage")
-				fmt.Println(`{"method":"error","params":{"threadId":"th-img-1","turnId":"turn-1","willRetry":true,"error":{"message":"retrying 503"}}}`)
+				fmt.Println(`{"method":"error","params":{"threadId":"th-img-1","turnId":"turn-1","willRetry":true,"error":{"message":"Reconnecting... 1/5"}}}`)
 				fmt.Println(`{"method":"item/agentMessage/delta","params":{"threadId":"th-img-1","turnId":"turn-1","itemId":"msg","delta":"partial"}}`)
 				fmt.Println(`{"method":"turn/completed","params":{"threadId":"th-img-1","turn":{"id":"turn-1","status":"failed","error":{"message":"503 gateway binding unavailable"}}}}`)
 				continue
@@ -432,7 +432,7 @@ func TestCodexRetryAndStructuredTurnFailure(t *testing.T) {
 				statuses = append(statuses, e.Status.Kind+":"+e.Status.Text)
 			}
 			if e.Kind == cr.EventFailed || e.Kind == cr.EventCompleted {
-				if e.Kind != cr.EventFailed || e.Detail != "503 gateway binding unavailable" || strings.Join(statuses, ",") != "reconnect:retrying 503,clear:" {
+				if e.Kind != cr.EventFailed || e.Detail != "503 gateway binding unavailable" || strings.Join(statuses, ",") != "retry:1/5,clear:" {
 					t.Fatalf("terminal=%s detail=%q statuses=%v", e.Kind, e.Detail, statuses)
 				}
 				return

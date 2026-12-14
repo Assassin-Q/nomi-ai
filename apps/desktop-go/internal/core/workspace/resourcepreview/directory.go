@@ -37,7 +37,7 @@ func (s *Service) ListDirectory(url, input string) DirectoryResult {
 	s.mu.Lock()
 	cap, ok := s.items[token]
 	s.mu.Unlock()
-	if !ok || s.stale(cap.at) {
+	if !ok || s.expired(cap) || (cap.scoped && s.access(cap.path, "read").Kind == "") {
 		return fail("expired")
 	}
 	path, err := filepath.EvalSymlinks(filepath.Clean(input))
@@ -99,7 +99,7 @@ func (s *Service) ListDirectory(url, input string) DirectoryResult {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	cap, ok = s.items[token]
-	if !ok || s.stale(cap.at) {
+	if !ok || s.expired(cap) {
 		return fail("expired")
 	}
 	if cap.browseDirs == nil {

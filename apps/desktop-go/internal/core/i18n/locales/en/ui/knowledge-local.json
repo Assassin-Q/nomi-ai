@@ -84,7 +84,7 @@
   "ui.knowledge-local.files-chunks-last-indexed": "{0} files · {1} chunks{2} · last indexed {3}",
   "ui.knowledge-local.fill-in-vectors": "Fill in vectors",
   "ui.knowledge-local.filled-in-vectors": "Filled in {0} vectors",
-  "ui.knowledge-local.for-troubleshooting-third-party-providers-coding-agents-and": "For troubleshooting third-party providers, agents and the gateway: records the raw input and output of agents and gateway request / response bodies, stored only on this computer. Keys, tokens and Authorization headers are redacted; agent records are kept 7 days, gateway bodies 24 hours.",
+  "ui.knowledge-local.for-troubleshooting-third-party-providers-coding-agents-and": "Diagnostics stay on this computer. Agent traffic is kept for 7 days. By default, the gateway saves request and response bodies only for failed, interrupted or retried requests for up to 24 hours. Keys, tokens and Authorization headers are redacted.",
   "ui.knowledge-local.forget": "Forget",
   "ui.knowledge-local.forgotten": "Forgotten",
   "ui.knowledge-local.from": ", from",

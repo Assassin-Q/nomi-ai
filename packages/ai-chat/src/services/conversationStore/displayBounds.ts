@@ -55,24 +55,31 @@ export function slimTraceForDisplay(
   return changed ? out : (trace as HarnessTraceEvent[]);
 }
 
+const slimmedMessages = new WeakSet<ChatMessage>();
+
 /**
  * 渲染用消息：去掉 steps（发送时再取 full），并合并、限量与截断轨迹大字段。
  * 不碰 content / id / role 等展示必需字段。
  */
 export function slimChatMessageForDisplay(message: ChatMessage): ChatMessage {
+  if (slimmedMessages.has(message)) return message;
   const hasSteps = message.steps != null && message.steps !== '';
   const slimTrace = slimTraceForDisplay(
     message.trace,
     DISPLAY_TRACE_FIELD_MAX,
     DISPLAY_CACHE_TRACE_EVENTS,
   );
-  if (!hasSteps && slimTrace === message.trace) return message;
+  if (!hasSteps && slimTrace === message.trace) {
+    slimmedMessages.add(message);
+    return message;
+  }
   const next: ChatMessage = { ...message };
   if (hasSteps) delete next.steps;
   if (slimTrace !== message.trace) {
     if (slimTrace) next.trace = slimTrace;
     else delete next.trace;
   }
+  slimmedMessages.add(next);
   return next;
 }
 

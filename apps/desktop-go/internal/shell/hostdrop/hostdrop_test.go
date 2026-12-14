@@ -36,6 +36,9 @@ func TestAddServesEachDroppedFileOnce(t *testing.T) {
 		t.Fatalf("file entry = %+v", es[0])
 	}
 	// 目录、不存在的文件：只给路径，没有临时地址
+	if !es[1].IsDir || es[0].IsDir || es[2].IsDir {
+		t.Fatalf("incorrect directory flags: %+v", es)
+	}
 	if es[1].URL != "" || es[2].URL != "" {
 		t.Fatalf("dir / missing should have no url: %+v %+v", es[1], es[2])
 	}

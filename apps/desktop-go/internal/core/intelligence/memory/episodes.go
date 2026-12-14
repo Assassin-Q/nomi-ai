@@ -13,8 +13,8 @@ import (
 	"unicode"
 
 	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/core/foundation/deps"
-	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/core/intelligence/knowledge"
 	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/core/foundation/prompts"
+	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/core/intelligence/knowledge"
 )
 
 var FactKinds = []string{"identity", "preference", "goal", "dislike", "habit", "note"}
@@ -41,19 +41,41 @@ type Episode struct {
 	Pinned         bool     `json:"pinned"`
 	Edited         bool     `json:"edited"`
 	Vec            string   `json:"vec,omitempty"`
+	decodedVec     []float32
 	// Since：用户删过这段对话之前的摘要时，从第几条消息开始算（forgotten.go）
 	Since int `json:"since,omitempty"`
 }
 
+func (e *Episode) vector() []float32 {
+	if e.Vec == "" {
+		return nil
+	}
+	if len(e.decodedVec) > 0 {
+		return e.decodedVec
+	}
+	return knowledge.B64ToVec(e.Vec)
+}
+
 type Fact struct {
-	ID        string `json:"id"`
-	Kind      string `json:"kind"`
-	Text      string `json:"text"`
-	Source    string `json:"source"`
-	CreatedAt int64  `json:"createdAt"`
-	UpdatedAt int64  `json:"updatedAt"`
-	EpisodeID string `json:"episodeId,omitempty"`
-	Vec       string `json:"vec,omitempty"`
+	ID         string `json:"id"`
+	Kind       string `json:"kind"`
+	Text       string `json:"text"`
+	Source     string `json:"source"`
+	CreatedAt  int64  `json:"createdAt"`
+	UpdatedAt  int64  `json:"updatedAt"`
+	EpisodeID  string `json:"episodeId,omitempty"`
+	Vec        string `json:"vec,omitempty"`
+	decodedVec []float32
+}
+
+func (f *Fact) vector() []float32 {
+	if f.Vec == "" {
+		return nil
+	}
+	if len(f.decodedVec) > 0 {
+		return f.decodedVec
+	}
+	return knowledge.B64ToVec(f.Vec)
 }
 
 type Settings struct {
@@ -342,20 +364,47 @@ type RecallOpts struct {
 	MinCos float64
 }
 
-func Recall(query string, episodes []Episode, facts []Fact, o RecallOpts) []RecallItem {
+type bmSnapshot struct {
+	bm        *knowledge.Bm25Index
+	tokens    map[string]map[string]struct{}
+	epCount   int
+	factCount int
+}
+
+func buildBMSnapshot(episodes []Episode, facts []Fact) *bmSnapshot {
 	bm := knowledge.NewBm25()
-	textOf := map[string]string{}
+	toks := make(map[string]map[string]struct{}, len(episodes)+len(facts))
+	addDoc := func(docID, text string) {
+		bm.Add(docID, text)
+		set := map[string]struct{}{}
+		for _, t := range knowledge.Tokenize(text) {
+			if len([]rune(t)) >= 2 {
+				set[t] = struct{}{}
+			}
+		}
+		toks[docID] = set
+	}
 	for _, e := range episodes {
-		bm.Add("e:"+e.ID, EpisodeText(e))
+		addDoc("e:"+e.ID, EpisodeText(e))
 	}
 	for _, f := range facts {
-		bm.Add("f:"+f.ID, f.Text)
+		addDoc("f:"+f.ID, f.Text)
 	}
-	for _, e := range episodes {
-		textOf["e:"+e.ID] = EpisodeText(e)
+	return &bmSnapshot{
+		bm:        bm,
+		tokens:    toks,
+		epCount:   len(episodes),
+		factCount: len(facts),
 	}
-	for _, f := range facts {
-		textOf["f:"+f.ID] = f.Text
+}
+
+func Recall(query string, episodes []Episode, facts []Fact, o RecallOpts) []RecallItem {
+	return recallWithSnap(query, episodes, facts, o, nil)
+}
+
+func recallWithSnap(query string, episodes []Episode, facts []Fact, o RecallOpts, snap *bmSnapshot) []RecallItem {
+	if snap == nil {
+		snap = buildBMSnapshot(episodes, facts)
 	}
 	strong := map[string]bool{}
 	for _, t := range knowledge.Tokenize(query) {
@@ -372,14 +421,15 @@ func Recall(query string, episodes []Episode, facts []Fact, o RecallOpts) []Reca
 		need = 1
 	}
 	bmHits := []knowledge.Scored{}
-	for _, h := range bm.Search(query, 40, nil) {
-		hit := map[string]bool{}
-		for _, t := range knowledge.Tokenize(textOf[h.ID]) {
-			if strong[t] {
-				hit[t] = true
+	for _, h := range snap.bm.Search(query, 40, nil) {
+		docToks := snap.tokens[h.ID]
+		hitCount := 0
+		for t := range strong {
+			if _, ok := docToks[t]; ok {
+				hitCount++
 			}
 		}
-		if len(hit) >= need {
+		if hitCount >= need {
 			bmHits = append(bmHits, h)
 		}
 	}
@@ -393,14 +443,14 @@ func Recall(query string, episodes []Episode, facts []Fact, o RecallOpts) []Reca
 			minCos = 0.35
 		}
 		scored := []knowledge.Scored{}
-		for _, e := range episodes {
-			if e.Vec != "" {
-				scored = append(scored, knowledge.Scored{ID: "e:" + e.ID, Score: knowledge.Cosine(o.Qvec, knowledge.B64ToVec(e.Vec))})
+		for i := range episodes {
+			if v := episodes[i].vector(); len(v) > 0 {
+				scored = append(scored, knowledge.Scored{ID: "e:" + episodes[i].ID, Score: knowledge.Cosine(o.Qvec, v)})
 			}
 		}
-		for _, f := range facts {
-			if f.Vec != "" {
-				scored = append(scored, knowledge.Scored{ID: "f:" + f.ID, Score: knowledge.Cosine(o.Qvec, knowledge.B64ToVec(f.Vec))})
+		for i := range facts {
+			if v := facts[i].vector(); len(v) > 0 {
+				scored = append(scored, knowledge.Scored{ID: "f:" + facts[i].ID, Score: knowledge.Cosine(o.Qvec, v)})
 			}
 		}
 		keep := []knowledge.Scored{}

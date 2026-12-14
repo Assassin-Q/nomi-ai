@@ -4,7 +4,15 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { ContractError } from '@nomi-ai/contract';
-import { cleanup, createEvent, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  createEvent,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import React, { useRef } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -20,6 +28,8 @@ import { ChangeFileTree } from '../src/components/SessionWorkspace/ChangeFileTre
 import { SideTabStrip, type SideWorkspaceModel } from '../src/components/SideWorkspace';
 import { TitlebarPanelsProvider } from '../src/components/TitleBar/panels';
 import { HarnessTabsProvider } from '../src/contexts/HarnessTabsContext';
+import { ResourceScopeProvider } from '../src/contexts/ResourceContext';
+import type { HostDroppedFile } from '../src/services/api';
 import { harnessClient } from '../src/services/harnessClient';
 import { resourcePreviewClient } from '../src/services/resourcePreviewClient';
 import {
@@ -41,7 +51,14 @@ import { MAIN_SIDE_TAB } from '../src/utils/sideTabs';
 
 import { installFakeApi, type FakeCall } from './helpers/fakeApi';
 
-vi.mock('../src/services/api', async () => (await import('./helpers/fakeApi')).fakeApiModule());
+const hostDrops = vi.hoisted(() => new Set<(files: HostDroppedFile[]) => void>());
+vi.mock('../src/services/api', async () => ({
+  ...(await import('./helpers/fakeApi')).fakeApiModule(),
+  onHostOnlyFiles: (fn: Parameters<typeof hostDrops.add>[0]) => {
+    hostDrops.add(fn);
+    return () => hostDrops.delete(fn);
+  },
+}));
 vi.mock('../src/components/ConfirmDialog', () => import('./helpers/confirmViaWindow'));
 
 vi.mock('../src/contexts/AiChatContext', () => ({
@@ -536,6 +553,37 @@ describe('chatview drop target and isolation', () => {
       </div>
     );
   };
+
+  it('opens native folder references in the current preview without replacing draft text', async () => {
+    const open = vi.fn();
+    const scope = { id: 'chat:test', cwd: '/work/proj' };
+    render(
+      <ResourceScopeProvider value={{ scope, open }}>
+        <ChatViewHarness showHiddenPeer />
+      </ResourceScopeProvider>,
+    );
+    const [main, hidden] = screen.getAllByTestId('chat-input') as HTMLTextAreaElement[];
+    fireEvent.change(main!, { target: { value: 'check old now' } });
+    main!.focus();
+    main!.setSelectionRange(6, 9);
+    await act(async () => {
+      for (const drop of hostDrops)
+        drop([
+          { path: '/work/proj/src', name: 'src', isDir: true },
+          { path: '/Users/me/项目 A', name: '项目 A', isDir: true },
+          { path: '/work/proj/test.ts', name: 'test.ts', url: '/__nomi/drop/a' },
+        ]);
+    });
+    expect(main!.value).toBe('check old now');
+    expect(hidden!.value).toBe('');
+    expect(document.querySelector('[data-composer-references]')?.textContent).toContain('test.ts');
+    const folder = screen.getByRole('link', { name: '项目 A' });
+    expect(folder.querySelector('svg')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'src' }).getAttribute('href')).toBe('/work/proj/src/');
+    fireEvent.click(folder);
+    expect(open).toHaveBeenCalledWith('/Users/me/%E9%A1%B9%E7%9B%AE%20A/', scope);
+    expect(open).toHaveBeenCalledTimes(1);
+  });
 
   it('highlights chatview and drops a file as a reference card (not @path) on message list or textarea', async () => {
     render(<ChatViewHarness showHiddenPeer />);

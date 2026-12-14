@@ -9,7 +9,10 @@ import (
 	"time"
 )
 
-const sendWriteTimeout = 10 * time.Second
+const (
+	sendWriteTimeout = 10 * time.Second
+	maxConnPushQueue = 256
+)
 
 // conn：一条手机连接。认证在握手前完成：dev != nil 表示已带设备 token；
 // 否则只允许 pair.complete / pair.offer（短码要等电脑确认才签发令牌；成功后这条连接结束，手机用拿到的 token 重新连）。
@@ -29,17 +32,84 @@ type conn struct {
 	ctx        context.Context
 	cancel     context.CancelFunc
 
-	wmu sync.Mutex // 写帧串行
+	wmu      sync.Mutex // 写帧串行
+	pushOnce sync.Once
+	pushCh   chan []byte
 	// live：当前订阅的会话（切片 2；一条连接一个会话）。只经 atomic 读写，推送方不用拿锁。
 	live atomic.Value // string
+}
+
+func (c *conn) ensurePushQueue() chan []byte {
+	c.pushOnce.Do(func() {
+		c.pushCh = make(chan []byte, maxConnPushQueue)
+	})
+	return c.pushCh
 }
 
 func (c *conn) device() *Device { return c.dev.Load() }
 
 func (c *conn) setDevice(d *Device) { c.dev.Store(d) }
 
-// push：服务端主动推一帧（订阅会话的实时事件）。连接已经断开时由读循环收尾，这里静默丢弃。
-func (c *conn) push(f serverFrame) { c.send(f) }
+func (c *conn) marshalFrame(f serverFrame) ([]byte, bool) {
+	f.V = ProtocolVersion
+	b, err := json.Marshal(f)
+	return b, err == nil
+}
+
+func (c *conn) writeRaw(base context.Context, b []byte) bool {
+	c.wmu.Lock()
+	defer c.wmu.Unlock()
+	if c.t == nil {
+		return false
+	}
+	if base == nil {
+		base = c.ctx
+	}
+	if base == nil {
+		base = context.Background()
+	}
+	wctx, wcancel := context.WithTimeout(base, sendWriteTimeout)
+	defer wcancel()
+	if err := c.t.Write(wctx, b); err != nil {
+		if c.cancel != nil {
+			c.cancel()
+		}
+		return false
+	}
+	return true
+}
+
+// push：服务端主动推一帧（订阅会话的实时事件）。异步入有界队列，慢连接满队列直接断开，绝不阻塞桌面端真相源。
+func (c *conn) push(f serverFrame) {
+	if c.ctx != nil && c.ctx.Err() != nil {
+		return
+	}
+	b, ok := c.marshalFrame(f)
+	if !ok {
+		return
+	}
+	ch := c.ensurePushQueue()
+	if c.ctx != nil {
+		select {
+		case <-c.ctx.Done():
+			return
+		default:
+		}
+		select {
+		case ch <- b:
+		case <-c.ctx.Done():
+		default:
+			if c.cancel != nil {
+				c.cancel()
+			}
+		}
+		return
+	}
+	select {
+	case ch <- b:
+	default:
+	}
+}
 
 // subscribe：这条连接现在只订阅 id 的实时事件。
 func (c *conn) subscribe(id string) { c.live.Store(id) }
@@ -51,23 +121,8 @@ func (c *conn) subscribed() string {
 }
 
 func (c *conn) send(f serverFrame) {
-	f.V = ProtocolVersion
-	b, err := json.Marshal(f)
-	if err != nil {
-		return
-	}
-	c.wmu.Lock()
-	defer c.wmu.Unlock()
-	base := c.ctx
-	if base == nil {
-		base = context.Background()
-	}
-	wctx, wcancel := context.WithTimeout(base, sendWriteTimeout)
-	defer wcancel()
-	if err := c.t.Write(wctx, b); err != nil {
-		if c.cancel != nil {
-			c.cancel()
-		}
+	if b, ok := c.marshalFrame(f); ok {
+		c.writeRaw(c.ctx, b)
 	}
 }
 
@@ -83,10 +138,31 @@ func (c *conn) sendErr(id string, err error) {
 // loop：逐帧读；请求串行处理。订阅会话的实时事件由真相源（SourceEvent）在别的 goroutine 上并发推，
 // 写帧由 wmu 串行。
 func (c *conn) loop(ctx context.Context) {
-	defer c.s.sessions.hub.unsubscribe(c) // 连接结束就不再往这里推
-	// 下层的帧读完 = 连接结束：通知传输（直连 = 关掉 socket，让中继 / 手机上立刻知道；中继上
-	// 只结束这条逻辑连接，见 relayTransport.Close）
+	ch := c.ensurePushQueue()
+	stopWrite := make(chan struct{})
+	writeDone := make(chan struct{})
+	go func() {
+		defer close(writeDone)
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-stopWrite:
+				return
+			case b := <-ch:
+				if !c.writeRaw(ctx, b) {
+					return
+				}
+			}
+		}
+	}()
+	defer func() {
+		close(stopWrite)
+		<-writeDone
+	}()
+	// 先关传输以打断可能阻塞在 c.t.Write 中的写协程，再等待写协程退出
 	defer c.t.Close()
+	defer c.s.sessions.hub.unsubscribe(c) // 连接结束就不再往这里推
 	defer c.s.abortShortOffer(c)
 	defer c.s.files.abortConn(c)
 	defer c.s.imgUploads.abortConn(c)

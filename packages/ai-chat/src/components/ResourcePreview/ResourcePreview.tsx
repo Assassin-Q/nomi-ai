@@ -3,6 +3,7 @@ import {
   IconMaximize as Expand,
   IconFileCode2 as FileCode2,
   IconFileText as FileText,
+  IconFolder as Folder,
   IconGitCompare as GitCompareArrows,
   IconLayoutSidebarRightCollapse as SidebarCollapse,
   IconLayoutSidebarRightExpand as SidebarExpand,
@@ -200,6 +201,7 @@ export const ResourcePreview: React.FC<{
   const [reloadNonce, setReloadNonce] = useState(0);
   const sourceRef = useRef<HTMLElement>(null);
   const root = useRef<HTMLElement>(null);
+  const [directoryTrail, setDirectoryTrail] = useState<HTMLDivElement | null>(null);
   const fileMenu = useFileMenu();
   const markdownReplaceRef = useRef<MarkdownReplaceHandle | null>(null);
   const findControlRef = useRef<PreviewFindHandle | null>(null);
@@ -283,7 +285,6 @@ export const ResourcePreview: React.FC<{
       let resolvedCwd = resourceScope.cwd ?? '';
       let resolvedPath = target?.path;
       // 用户确认过才放行的工作区外文件：续期重开时也要带上，否则保存不回去
-      let allowOutside = false;
       if (!target) result = { ok: false, code: 'invalid' };
       else if (!target.path && !target.web)
         result = { ok: true, kind: 'image', url: hostAssetUrl(resourceHref), path: resourceHref };
@@ -365,7 +366,6 @@ export const ResourcePreview: React.FC<{
             ),
           });
           if (approved && !stale) {
-            allowOutside = true;
             result = await resourcePreviewClient.open(resolvedCwd, resolvedPath!, true);
           }
         }
@@ -399,7 +399,7 @@ export const ResourcePreview: React.FC<{
         return;
       }
       const edit = acquirePreviewEdit(resourceKey, result);
-      if (edit && result.path) edit.noteOrigin(resolvedCwd, result.path, allowOutside);
+      if (edit && result.path) edit.noteOrigin(resolvedCwd, result.path);
       acquired = !!edit;
       if (result.ok && result.path) {
         const resolved = result.path;
@@ -718,7 +718,11 @@ export const ResourcePreview: React.FC<{
                   {entry.diff ? (
                     <Icon icon={GitCompareArrows} size={13} className={styles.tabFileIcon} />
                   ) : embedded ? (
-                    <Icon icon={FileText} size={13} className={styles.tabFileIcon} />
+                    <Icon
+                      icon={entry.href.endsWith('/') ? Folder : FileText}
+                      size={13}
+                      className={styles.tabFileIcon}
+                    />
                   ) : null}
                   <span className={styles.tabName}>
                     {basename(entry.diff?.path ?? resourceTarget(entry.href)?.path ?? entry.href)}
@@ -831,7 +835,9 @@ export const ResourcePreview: React.FC<{
           );
         }}
       >
-        {result?.kind !== 'directory' && (
+        {result?.kind === 'directory' ? (
+          <div className={styles.directoryTrail} ref={setDirectoryTrail} />
+        ) : (
           <PreviewFilePicker
             key={active.key}
             url={result?.url}
@@ -1068,6 +1074,7 @@ export const ResourcePreview: React.FC<{
             />
           ) : result.kind === 'directory' ? (
             <DirectoryDocument
+              trailTarget={directoryTrail}
               key={active.key + ':' + reloadNonce}
               path={result.path ?? active.href}
               url={result.url}

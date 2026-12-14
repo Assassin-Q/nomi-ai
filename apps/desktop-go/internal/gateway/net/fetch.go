@@ -163,13 +163,20 @@ func NewTransport(o FetchOptions) *http.Transport {
 
 // CreateUpstreamFetch is createUpstreamFetch.
 func CreateUpstreamFetch(o FetchOptions) UpstreamFetch {
+	fn, _ := CreateUpstreamFetchWithClose(o)
+	return fn
+}
+
+// CreateUpstreamFetchWithClose returns an UpstreamFetch along with a close hook
+// that releases idle connections held by its underlying HTTP client.
+func CreateUpstreamFetchWithClose(o FetchOptions) (UpstreamFetch, func()) {
 	var once sync.Once
 	var client *http.Client
 	getGuard := o.GetGuard
 	if getGuard == nil {
 		getGuard = func() GuardOpts { return GuardOpts{} }
 	}
-	return func(req *http.Request) (*http.Response, error) {
+	fetch := func(req *http.Request) (*http.Response, error) {
 		u, addrs, err := ResolveUpstreamAddresses(req.Context(), req.URL.String(), getGuard())
 		if err != nil {
 			return nil, err
@@ -202,6 +209,12 @@ func CreateUpstreamFetch(o FetchOptions) UpstreamFetch {
 		}
 		return resp, nil
 	}
+	closeIdle := func() {
+		if client != nil {
+			client.CloseIdleConnections()
+		}
+	}
+	return fetch, closeIdle
 }
 
 var (

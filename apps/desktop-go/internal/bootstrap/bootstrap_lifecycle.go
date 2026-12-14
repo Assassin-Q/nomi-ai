@@ -81,8 +81,52 @@ func (a *bootstrapApp) runLifecycle() error {
 			log.Printf("[window] closing mascot window: persist showMascot=false failed: %v", err)
 		}
 	}
+	var mtMu sync.Mutex
+	var mtStop chan struct{}
+	startMouseTrack := func() {
+		g, okG := a.sh.(shell.Geometry)
+		wc, okW := a.sh.(shell.WindowControl)
+		if !okG || !okW {
+			return
+		}
+		mtMu.Lock()
+		if mtStop != nil {
+			close(mtStop)
+			mtStop = nil
+		}
+		stop := make(chan struct{})
+		mtStop = stop
+		mtMu.Unlock()
+		go mousetrack.New(mousetrack.Deps{
+			Bounds: func() (shell.Rect, bool) {
+				if a.mascotCtl != nil {
+					return a.mascotCtl.CachedBounds()
+				}
+				return g.Bounds(shell.Mascot)
+			},
+			Cursor:  wc.CursorPosition,
+			Publish: func(ev string) { a.router.EmitTo(ev, nil, "mascot") },
+		}).Run(stop)
+	}
+	stopMouseTrack := func() {
+		mtMu.Lock()
+		if mtStop != nil {
+			close(mtStop)
+			mtStop = nil
+		}
+		mtMu.Unlock()
+	}
+	a.addCleanup("mousetrack", stopMouseTrack)
 	onWindow := func(k shell.WindowKind, event string) {
 		a.mascotCtl.WindowEvent(k, event)
+		if k == shell.Mascot {
+			switch event {
+			case "created":
+				startMouseTrack()
+			case "closed":
+				stopMouseTrack()
+			}
+		}
 		if event != "user-closed" || a.shuttingDown.Load() {
 			return
 		}
@@ -250,6 +294,7 @@ func (a *bootstrapApp) runLifecycle() error {
 			case shell.Chat:
 				// 路径交给对话页按文件名配对（ai-chat services/api.ts 的 nomi:host-files）；
 				// 带上一次性临时地址，网页没收到 DOM drop 时（macOS / Linux）据此读出文件
+				a.previewResources.GrantDropped(paths)
 				sendHostFiles(a.sh, drops.Add(paths))
 			}
 		},
@@ -358,16 +403,7 @@ func (a *bootstrapApp) runLifecycle() error {
 			a.sh.Show(shell.Chat)
 		}
 	}
-	// 桌面角色窗口的鼠标进出（mousetrack）
-	if g, ok := a.sh.(shell.Geometry); ok {
-		if wc, ok := a.sh.(shell.WindowControl); ok {
-			go mousetrack.New(mousetrack.Deps{
-				Bounds:  func() (shell.Rect, bool) { return g.Bounds(shell.Mascot) },
-				Cursor:  wc.CursorPosition,
-				Publish: func(ev string) { a.router.EmitTo(ev, nil, "mascot") },
-			}).Run(nil)
-		}
-	}
+	// 桌面角色窗口的鼠标进出（mousetrack）已改由 onWindow 随 Mascot 窗口 created/closed 启停。
 	// 紧急停止的系统级快捷键（在 Run 之前注册的，启动时由外壳绑定）
 	wireComputerHotkey(a.sh)
 	hostports.Stage("app-run")

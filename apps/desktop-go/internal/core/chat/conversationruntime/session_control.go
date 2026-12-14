@@ -120,11 +120,11 @@ func (c *Session) persistCanceledPartialLocked(a *activeAttempt) error {
 	if a == nil || a.replyID == "" {
 		return nil
 	}
-	partialText := a.text
+	partialText := a.text.String()
 	if partialText == "" {
-		partialText = a.streamText
+		partialText = a.streamText.String()
 	}
-	if partialText == "" && a.streamThinking == "" && len(a.trace) == 0 {
+	if partialText == "" && a.streamThinking.Len() == 0 && len(a.trace) == 0 {
 		return nil
 	}
 	if _, exists := c.ledger.Latest(a.replyID); exists {
@@ -168,9 +168,9 @@ func (c *Session) persistHandoffPartialLocked(a *activeAttempt, handoff *handoff
 	if err != nil {
 		return err
 	}
-	partialText := a.text
+	partialText := a.text.String()
 	if partialText == "" {
-		partialText = a.streamText
+		partialText = a.streamText.String()
 	}
 	if partialText == "" {
 		partialText = handoff.fallbackReplyText

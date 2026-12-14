@@ -215,9 +215,16 @@ func (t *UsageTap) take(evs []events.NormEvent) {
 			}
 		case "think_sig":
 			t.HasThinkSig = true
+		case "text_sig":
+			if e.Signature != "" {
+				t.HasThinkSig = true
+			}
 		case "sealed":
 			t.HasSealedReasoning = true
 		case "tool_start", "tool_args":
+			if e.Signature != "" {
+				t.HasThinkSig = true
+			}
 			t.content()
 		}
 	}
@@ -300,6 +307,10 @@ func FingerprintOfJSON(wire string, body any) StreamFingerprint {
 			}
 		case "think_sig":
 			fp.HasThinkSig = true
+		case "text_sig", "tool_start", "tool_args":
+			if e.Signature != "" {
+				fp.HasThinkSig = true
+			}
 		case "sealed":
 			fp.HasSealedReasoning = true
 		}

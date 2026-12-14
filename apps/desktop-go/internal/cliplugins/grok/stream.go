@@ -152,7 +152,7 @@ func ParseLine(line string) []Ev {
 
 // NewParser：带状态的逐行解析器。
 func NewParser() func(line string) []Ev {
-	names := map[string]string{}
+	names := sh.NewStringLRU(500)
 	return func(line string) []Ev {
 		evs := ParseLine(line)
 		for i, ev := range evs {
@@ -161,12 +161,12 @@ func NewParser() func(line string) []Ev {
 				continue
 			}
 			if ev.Get("status") == "start" {
-				names[detail] = util.Str(ev.Get("name"))
+				names.Set(detail, util.Str(ev.Get("name")))
 				continue
 			}
-			name := names[detail]
+			name, _ := names.Get(detail)
 			if name != "" {
-				delete(names, detail)
+				names.Delete(detail)
 			}
 			if name != "" && ev.Get("name") == "tool" {
 				evs[i] = ev.Clone().Set("name", name)

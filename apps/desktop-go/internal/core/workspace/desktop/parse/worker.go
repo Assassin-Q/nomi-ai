@@ -60,7 +60,9 @@ func WorkerMain() {
 		debug.SetMemoryLimit(int64(limit))
 		go func() {
 			s := []metrics.Sample{{Name: "/memory/classes/heap/objects:bytes"}}
-			for range time.Tick(20 * time.Millisecond) {
+			tk := time.NewTicker(20 * time.Millisecond)
+			defer tk.Stop()
+			for range tk.C {
 				metrics.Read(s)
 				if s[0].Value.Uint64() > limit {
 					os.Stderr.WriteString("FATAL ERROR: Reached heap limit Allocation failed - JavaScript heap out of memory\n")
@@ -152,7 +154,7 @@ func parseInWorker(filePath string, maxBytes int64, memMb int, timeoutMs float64
 	got := make(chan msg, 1)
 	go func() {
 		var raw json.RawMessage
-		if json.NewDecoder(stdout).Decode(&raw) != nil {
+		if json.NewDecoder(io.LimitReader(stdout, 64<<20)).Decode(&raw) != nil {
 			got <- msg{}
 			return
 		}

@@ -134,6 +134,7 @@ func (a *bootstrapApp) initHandlers() {
 	}
 	a.wireFileWatch(projs)
 	a.previewResources = resourcepreview.New(a.userData)
+	a.previewResources.Permissions = a.desktopSvc.Broker
 	a.previewResources.ProjectRoots = projectRootsOf(projs)
 	a.previewResources.OpenExternal = a.ports.OpenExternal
 	a.previewResources.OpenFile = func(path string) error {

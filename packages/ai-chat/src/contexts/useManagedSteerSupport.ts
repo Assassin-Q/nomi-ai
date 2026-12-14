@@ -7,14 +7,14 @@
  * - 非托管会话返回 null（按 Nomi 原生对话处理，插入本来就有）。
  * 能力未知一律按 false（只排队）：宁可诚实标「排队」，也不假标「插入」。
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 import type { ManagedRuntimeView } from '../components/ManagedRuntimeDock/types';
 import { api, hasTransport } from '../services/api';
 
 import { selectIpcClient, useAiChatSelector } from './aiChatStore';
-import { getManagedViewCache, isRuntimeStateSnapshot } from './managedRuntimeView';
 import { useManagedRuntime } from './ManagedRuntimeContext';
+import { getManagedViewCache, isRuntimeStateSnapshot } from './managedRuntimeView';
 
 /** 一个会话的托管状态（App 层按待发列表的会话查） */
 export interface ManagedSteerSupport {
@@ -27,31 +27,47 @@ export interface ManagedSteerSupport {
   view?: Pick<ManagedRuntimeView, 'capabilities'> | null;
 }
 
+function updateFetchedIfChanged(
+  prev: { id: string; canSteer: boolean } | null,
+  id: string,
+  canSteer: boolean,
+): { id: string; canSteer: boolean } {
+  if (prev && prev.id === id && prev.canSteer === canSteer) return prev;
+  return { id, canSteer };
+}
+
 export function useManagedSteerSupport(
   conversationId: string | undefined,
 ): ManagedSteerSupport | null {
   const ipc = useAiChatSelector(selectIpcClient);
   // 挂在这个会话上的托管运行时：直接复用它的视图（同一份真源，不额外查询）
   const mounted = useManagedRuntime();
-  const mountedHere = mounted?.conversationId === conversationId ? mounted : null;
+  const mountedHere = mounted?.conversationId === conversationId;
+  const mountedCanSteer = mountedHere ? mounted?.view?.capabilities?.steer === true : false;
+  const mountedActive = mountedHere ? Boolean(mounted?.isManagedActive) : false;
+  const mountedView = mountedHere ? (mounted?.view ?? null) : null;
   const store = ipc?.conversationStore?.();
   const [fetched, setFetched] = useState<{ id: string; canSteer: boolean } | null>(null);
 
   useEffect(() => {
-    setFetched(null);
+    setFetched((prev) => (prev === null ? prev : null));
     if (!conversationId || mountedHere) return;
     if (store?.isManaged?.(conversationId) !== true) return;
     let alive = true;
     const cached = getManagedViewCache()?.get(conversationId);
     if (cached) {
-      setFetched({ id: conversationId, canSteer: cached.capabilities?.steer === true });
+      const next = cached.capabilities?.steer === true;
+      setFetched((prev) => updateFetchedIfChanged(prev, conversationId, next));
       return;
     }
     const state = api.conversations?.runtimeState;
     if (!hasTransport() || typeof state !== 'function') return;
     void state({ id: conversationId })
       .then((view) => {
-        if (alive) setFetched({ id: conversationId, canSteer: view.capabilities?.steer === true });
+        if (alive) {
+          const next = view.capabilities?.steer === true;
+          setFetched((prev) => updateFetchedIfChanged(prev, conversationId, next));
+        }
       })
       .catch(() => undefined);
     return () => {
@@ -66,26 +82,41 @@ export function useManagedSteerSupport(
     return api.on('conversations.runtimeChanged', (raw: unknown) => {
       if (!isRuntimeStateSnapshot(raw)) return;
       if ((raw as unknown as { id?: string }).id !== conversationId) return;
-      setFetched({ id: conversationId, canSteer: raw.capabilities?.steer === true });
+      const next = raw.capabilities?.steer === true;
+      setFetched((prev) => updateFetchedIfChanged(prev, conversationId, next));
     });
   }, [conversationId, mountedHere]);
 
-  if (!conversationId) return null;
-  if (mountedHere) {
+  const isManagedStore = Boolean(conversationId && store?.isManaged?.(conversationId) === true);
+  const live = conversationId && fetched?.id === conversationId ? fetched.canSteer : undefined;
+  const cached = !mountedHere && conversationId ? getManagedViewCache()?.get(conversationId) : null;
+  const canSteer = mountedHere ? mountedCanSteer : (live ?? cached?.capabilities?.steer === true);
+
+  return useMemo(() => {
+    if (!conversationId) return null;
+    if (mountedHere) {
+      return {
+        hosted: true,
+        canSteer: mountedCanSteer,
+        isManagedActive: mountedActive,
+        view: mountedView,
+      };
+    }
+    if (!isManagedStore) return null;
     return {
       hosted: true,
-      canSteer: mountedHere.view?.capabilities?.steer === true,
-      isManagedActive: mountedHere.isManagedActive,
-      view: mountedHere.view ?? null,
+      canSteer,
+      isManagedActive: false,
+      view: cached ?? null,
     };
-  }
-  if (store?.isManaged?.(conversationId) !== true) return null;
-  const live = fetched?.id === conversationId ? fetched.canSteer : undefined;
-  const cached = getManagedViewCache()?.get(conversationId);
-  return {
-    hosted: true,
-    canSteer: live ?? cached?.capabilities?.steer === true,
-    isManagedActive: false,
-    view: cached ?? null,
-  };
+  }, [
+    conversationId,
+    mountedHere,
+    mountedCanSteer,
+    mountedActive,
+    mountedView,
+    isManagedStore,
+    canSteer,
+    cached,
+  ]);
 }

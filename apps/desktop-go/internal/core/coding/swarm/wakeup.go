@@ -107,7 +107,7 @@ func (s *Service) dispatchWorkerTurn(t wakeupTarget) {
 		var snap *Session
 		queued := false
 		s.mu.Lock()
-		sess := s.sessions[t.swarmID]
+		sess := s.sessionLocked(t.swarmID)
 		if sess != nil && sess.Status == StatusActive {
 			if idx := workerIndexLocked(sess, t.workerName); idx >= 0 {
 				w := &sess.Workers[idx]
@@ -151,7 +151,7 @@ func (s *Service) dispatchWorkerTurn(t wakeupTarget) {
 	}
 
 	s.mu.Lock()
-	sess := s.sessions[t.swarmID]
+	sess := s.sessionLocked(t.swarmID)
 	if sess == nil {
 		s.mu.Unlock()
 		return
@@ -179,7 +179,7 @@ func (s *Service) dispatchWorkerTurn(t wakeupTarget) {
 
 func (s *Service) recordWakeupDelivered(t wakeupTarget) {
 	s.mu.Lock()
-	sess := s.sessions[t.swarmID]
+	sess := s.sessionLocked(t.swarmID)
 	if sess == nil {
 		s.mu.Unlock()
 		return
@@ -231,7 +231,7 @@ func (s *Service) drainPendingWakeup(tabID string) {
 	}
 	delete(s.pendingWakeups, tabID)
 	first := q[0]
-	sess := s.sessions[first.swarmID]
+	sess := s.sessionLocked(first.swarmID)
 	if sess == nil || sess.Status != StatusActive {
 		s.mu.Unlock()
 		return

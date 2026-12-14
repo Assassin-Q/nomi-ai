@@ -10,8 +10,10 @@ import { api, hasTransport } from '../services/api';
 import { isCompaction } from '../services/compaction';
 import { DISPLAY_MAX_BYTES, DISPLAY_PAGE_LIMIT } from '../services/conversationStore/types';
 import {
+  createManagedDraftTraceCache,
   isActiveManagedPhase,
   projectManagedDraftMessage,
+  type ManagedDraftTraceCache,
   type ManagedRuntimeState,
 } from '../services/managedMainChat';
 import type { ChatMessage } from '../types/chat';
@@ -29,6 +31,10 @@ interface ExternalRun {
   baseMessages: ChatMessage[] | null;
   basePromise: Promise<ChatMessage[]> | null;
   latestState?: ManagedRuntimeState;
+  traceCache: ManagedDraftTraceCache;
+  flushTimer?: ReturnType<typeof setTimeout>;
+  pendingState?: ManagedRuntimeState;
+  hasEmitted?: boolean;
   controller: AbortController;
 }
 
@@ -54,6 +60,11 @@ export function useExternalManagedSync({
 
   const cleanupRun = useCallback(
     (id: string, run: ExternalRun) => {
+      if (run.flushTimer !== undefined) {
+        clearTimeout(run.flushTimer);
+        run.flushTimer = undefined;
+      }
+      run.pendingState = undefined;
       const key = convoKey(id);
       externalRuns.current.delete(id);
       if (activeStream.current.get(key)?.reqId === run.reqId) {
@@ -99,6 +110,7 @@ export function useExternalManagedSync({
             baseMessages: null,
             basePromise: null,
             latestState: state,
+            traceCache: createManagedDraftTraceCache(),
             controller,
           };
           externalRuns.current.set(id, run);
@@ -186,7 +198,8 @@ export function useExternalManagedSync({
           if (!alive() || externalRuns.current.get(id) !== run || run.rev !== rev) return;
         }
 
-        const draft = projectManagedDraftMessage(state, run.startedAt);
+        const draft = projectManagedDraftMessage(state, run.startedAt, run.traceCache);
+        run.hasEmitted = true;
         const tailUsers = baseMessages.length
           ? baseMessages.slice(-1).filter((m) => m.role === 'user')
           : [];
@@ -252,8 +265,36 @@ export function useExternalManagedSync({
     if (!hasTransport() || typeof api.on !== 'function') return;
     let alive = true;
     const isAlive = () => alive;
+    const enqueueRuntimeState = (state: ManagedRuntimeState) => {
+      const id = state?.id;
+      if (!id || !alive) return;
+      const run = externalRuns.current.get(id);
+      const attemptId = state.token?.attemptId ?? `ext_${state.generation ?? 0}`;
+      if (run && run.attemptId === attemptId && run.hasEmitted && state.phase === 'running') {
+        run.latestState = state;
+        run.generation = state.generation ?? run.generation;
+        run.pendingState = state;
+        if (run.flushTimer === undefined) {
+          run.flushTimer = setTimeout(() => {
+            run.flushTimer = undefined;
+            const next = run.pendingState;
+            run.pendingState = undefined;
+            if (next && alive) {
+              void handleRuntimeState(next, isAlive);
+            }
+          }, 16);
+        }
+        return;
+      }
+      if (run?.flushTimer !== undefined) {
+        clearTimeout(run.flushTimer);
+        run.flushTimer = undefined;
+        run.pendingState = undefined;
+      }
+      void handleRuntimeState(state, isAlive);
+    };
     const offRuntime = api.on('conversations.runtimeChanged', (payload) => {
-      void handleRuntimeState(payload as ManagedRuntimeState, isAlive);
+      enqueueRuntimeState(payload as ManagedRuntimeState);
     });
 
     let reloadTimer: ReturnType<typeof setTimeout> | undefined;

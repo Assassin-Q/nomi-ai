@@ -918,6 +918,9 @@ func (g *GatewayServer) proxy(req *http.Request, res *gwRes, cfg *config.Gateway
 		}
 		reported = true
 		ms := NowMs() - startedAt
+		if res.trace != nil {
+			res.trace.finishUsage(e, ms)
+		}
 		var plan *cand.RoutePlan
 		if winCand != nil {
 			plan = winCand.Plan
@@ -999,6 +1002,7 @@ func (g *GatewayServer) proxy(req *http.Request, res *gwRes, cfg *config.Gateway
 	if err != nil {
 		var tl *BodyTooLargeError
 		if errors.As(err, &tl) {
+			req.Close = true
 			message := "Nomi 网关：请求体超过上限（最大 " + strconv.Itoa(maxBody) + " 字节）"
 			fail(413, message, nil)
 			reportLocal(413, message)
@@ -1501,9 +1505,6 @@ func (g *GatewayServer) proxy(req *http.Request, res *gwRes, cfg *config.Gateway
 			ra = last.retryAfter
 		}
 		fail(status, message, ra)
-		if trace != nil {
-			_, _ = trace.Finish(u.NewObj("status", float64(status), "ms", NowMs()-startedAt, "attempts", float64(attempts), "error", message))
-		}
 		var lastDetail *u.Obj
 		if len(attemptsDetail) > 0 {
 			lastDetail, _ = attemptsDetail[len(attemptsDetail)-1].(*u.Obj)
@@ -1523,9 +1524,6 @@ func (g *GatewayServer) proxy(req *http.Request, res *gwRes, cfg *config.Gateway
 		e.Set("error", message)
 		if len(resolveNotes) > 0 {
 			e.Set("notes", strArr(resolveNotes))
-		}
-		if trace != nil {
-			e.Set("traceId", trace.ID)
 		}
 		outcome := "gateway-error"
 		if cancelled {
@@ -1602,13 +1600,6 @@ func (g *GatewayServer) proxy(req *http.Request, res *gwRes, cfg *config.Gateway
 		}
 	}
 	usage := out.usage
-	if trace != nil {
-		f := u.NewObj("status", float64(up.Status), "ms", NowMs()-startedAt, "attempts", float64(attempts), "usage", usageObj(usage))
-		if len(notes) > 0 {
-			f.Set("notes", strArr(notes))
-		}
-		_, _ = trace.Finish(f)
-	}
 	RecordUsage(CalibrationKey{SessionKey: SessionKeyOf(ingress.Wire, req.Header, body), ProviderID: c.Provider.ID, Model: c.UpstreamModel, Wire: ingress.Wire},
 		body, MeasuredInputTokens(c.Wire, &usage), nil)
 	rel := func(at *float64) *float64 {
@@ -1658,9 +1649,6 @@ func (g *GatewayServer) proxy(req *http.Request, res *gwRes, cfg *config.Gateway
 	e.Set("attempts", float64(attempts))
 	if len(notes) > 0 {
 		e.Set("notes", strArr(notes))
-	}
-	if trace != nil {
-		e.Set("traceId", trace.ID)
 	}
 	e.Set("outcome", out.outcome)
 	if out.cancelPhase != "" {
@@ -2012,10 +2000,13 @@ func (g *GatewayServer) respond(res *gwRes, ingress *upstream.Ingress, c *cand.C
 			return r
 		}
 		arm := func() {
-			if idle != nil {
-				idle.Stop()
+			d := time.Duration(idleMs * float64(time.Millisecond))
+			if idle == nil {
+				idle = time.AfterFunc(d, func() { idleFired.Store(true); abort() })
+				return
 			}
-			idle = time.AfterFunc(time.Duration(idleMs*float64(time.Millisecond)), func() { idleFired.Store(true); abort() })
+			idle.Stop()
+			idle.Reset(d)
 		}
 		defer func() {
 			if idle != nil {
@@ -2242,8 +2233,12 @@ func (g *GatewayServer) countTokens(res *gwRes, cfg *config.GatewayConfig, ingre
 			if err != nil {
 				return false
 			}
+			baseCtx := context.Background()
+			if res != nil && res.ctx != nil {
+				baseCtx = res.ctx
+			}
 			ms := upstream.ResolveFirstByteTimeoutMs(true, false, g.hooks.TimeoutHooks)
-			ctx, cancel := context.WithTimeout(context.Background(), time.Duration(ms*float64(time.Millisecond)))
+			ctx, cancel := context.WithTimeout(baseCtx, time.Duration(ms*float64(time.Millisecond)))
 			defer cancel()
 			hreq, err := http.NewRequestWithContext(ctx, "POST", target, strings.NewReader(u.Stringify(fixed)))
 			if err != nil {
@@ -2271,7 +2266,7 @@ func (g *GatewayServer) countTokens(res *gwRes, cfg *config.GatewayConfig, ingre
 			if up.StatusCode < 200 || up.StatusCode > 299 {
 				return false
 			}
-			text, err := jsDecodeAll(ChunksOf(up.Body))
+			text, err := jsDecodeAll(ChunksOf(io.NopCloser(io.LimitReader(up.Body, 4<<20))))
 			if err != nil {
 				return false
 			}

@@ -122,8 +122,13 @@ import { useWorkspaceLayoutMotion } from './hooks/useTabMotion';
 import { useMigrateCliTranscriptView } from './hooks/useTranscriptView';
 import { useWindowEvent } from './hooks/useWindowEvent';
 import { watchCliPresence } from './services/cliPresence';
-import { notifyConversationsChanged, type ConversationStore } from './services/conversationStore';
+import {
+  CONVERSATIONS_CHANGED_EVENT,
+  notifyConversationsChanged,
+  type ConversationStore,
+} from './services/conversationStore';
 import { watchNomiModel } from './services/nomiModel';
+import { cliTranscriptKey } from './services/transcriptView';
 import { activeWorkbenchPreset, getWorkbenchState, subscribeWorkbench } from './services/workbench';
 import { CHAT_COL_RATIO_COVERED, CHAT_COL_RATIO_MAX } from './utils/chatColumnWidth';
 import { fromHarnessMessage, nomiConvMessages, settledNomiMessages } from './utils/convAdapters';
@@ -134,6 +139,7 @@ import './App.css';
 import './components/TitleBar/panels.css';
 
 const selectSettledNomi = (s: AiChatState) => settledNomiMessages(s.messages, selectBusyHere(s));
+const DROP_PREVIEW_BUCKET_EVENT = 'nomi:drop-preview-bucket';
 
 /**
  * 对话窗口的组装：侧栏 | 对话卡片（对话列、中栏、会话详情、整页、右栏）+ 覆盖层。
@@ -240,6 +246,33 @@ const AiChatContent: React.FC = () => {
       },
     },
   );
+  const dropPreviewBucket = resourcePreview.dropBucket;
+  useEffect(() => {
+    let prevIds: Set<string> | null = null;
+    const syncBuckets = () => {
+      const store = ipcClient.conversationStore?.() as ConversationStore | undefined;
+      const list = store?.list?.();
+      if (!list) return;
+      const next = new Set<string>(list.map((c) => c.id));
+      if (prevIds) {
+        for (const id of prevIds) {
+          if (!next.has(id)) dropPreviewBucket(`nomi:${id}`);
+        }
+      }
+      prevIds = next;
+    };
+    syncBuckets();
+    window.addEventListener(CONVERSATIONS_CHANGED_EVENT, syncBuckets);
+    return () => window.removeEventListener(CONVERSATIONS_CHANGED_EVENT, syncBuckets);
+  }, [ipcClient, dropPreviewBucket]);
+  useEffect(() => {
+    const onDropBucket = (ev: Event) => {
+      const bucket = (ev as CustomEvent<string>).detail;
+      if (bucket) dropPreviewBucket(bucket);
+    };
+    window.addEventListener(DROP_PREVIEW_BUCKET_EVENT, onDropBucket);
+    return () => window.removeEventListener(DROP_PREVIEW_BUCKET_EVENT, onDropBucket);
+  }, [dropPreviewBucket]);
   // agent 新标签拿到 cliSessionId 后，绘制前把已打开的工作区 Tabs 与文件预览平滑迁移到稳定会话键
   const migratePaneScope = pane?.migrateScope;
   const migratePreviewScope = resourcePreview.migrateScope;
@@ -313,13 +346,15 @@ const AiChatContent: React.FC = () => {
   );
   // 托管主对话的底座能不能插入（capabilities.steer）：能力未知 / 明确不支持时待发列表一律标「排队」
   const pendingManagedRuntime = useManagedSteerSupport(pendingConvoId);
+  const pendingManagedHosted = Boolean(pendingManagedRuntime?.hosted);
+  const pendingManagedCanSteer = pendingManagedRuntime?.canSteer === true;
   const pendingManaged = useMemo(
     () => ({
       hidden: Boolean(activeCliTab),
-      hosted: Boolean(pendingManagedRuntime?.hosted),
-      canSteer: pendingManagedRuntime?.canSteer === true,
+      hosted: pendingManagedHosted,
+      canSteer: pendingManagedCanSteer,
     }),
-    [pendingManagedRuntime, activeCliTab],
+    [pendingManagedHosted, pendingManagedCanSteer, activeCliTab],
   );
   const pending = useComposerPending(actions, busyHere, pendingConvoId, {
     convoId: pendingConvoId,
@@ -1025,6 +1060,32 @@ const ScopedWorkspacePanes: React.FC<{ children: React.ReactNode }> = ({ childre
   const allTabs = useHarnessTabs();
   const focusedPaneKey = panes?.focusedKey ?? null;
   const tabList = allTabs.state?.tabs;
+  const prevTabScopesRef = useRef<Map<string, string> | null>(null);
+  useEffect(() => {
+    if (!tabList) return;
+    const next = new Map<string, string>();
+    const activeKeys = new Set<string>();
+    for (const tab of tabList) {
+      const scopeKey = cliTranscriptKey({
+        id: tab.id,
+        backend: tab.backend,
+        cliSessionId: tab.cliSessionId ?? null,
+      });
+      next.set(tab.id, scopeKey);
+      activeKeys.add(scopeKey);
+    }
+    const prev = prevTabScopesRef.current;
+    prevTabScopesRef.current = next;
+    if (!prev) return;
+    for (const [id, scopeKey] of prev) {
+      if (!next.has(id)) {
+        window.dispatchEvent(new CustomEvent(DROP_PREVIEW_BUCKET_EVENT, { detail: `tab:${id}` }));
+        if (scopeKey !== `tab:${id}` && !activeKeys.has(scopeKey)) {
+          window.dispatchEvent(new CustomEvent(DROP_PREVIEW_BUCKET_EVENT, { detail: scopeKey }));
+        }
+      }
+    }
+  }, [tabList]);
   const focusedTab = useMemo(
     () => tabOfSessionKey(tabList, focusedPaneKey) ?? null,
     [tabList, focusedPaneKey],

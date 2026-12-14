@@ -363,6 +363,7 @@ func (h *liveHub) append(id, kind string, data any, size int) uint64 {
 			}
 			kept = append(kept, e)
 		}
+		clear(l.entries[len(kept):])
 		l.entries = kept
 	} else if partialID != "" {
 		// 同一条半截流式消息只占一个槽位：移除旧的再补新水位，避免高频推流冲爆 maxLogEvents
@@ -381,6 +382,7 @@ func (h *liveHub) append(id, kind string, data any, size int) uint64 {
 	l.bytes += size
 	for len(l.entries) > maxLogEvents || l.bytes > maxLogBytes {
 		l.bytes -= l.entries[0].size
+		l.entries[0] = logEntry{}
 		l.entries = l.entries[1:]
 	}
 	subs := make([]*conn, 0, len(l.subs))

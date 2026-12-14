@@ -11,6 +11,8 @@ import (
 	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/jsutil"
 )
 
+var appRetryCount = regexp.MustCompile(`^Reconnecting(?:\.{3}|…)\s+([0-9]+/[0-9]+)$`)
+
 var appApprovals = map[string]bool{
 	"item/commandExecution/requestApproval": true,
 	"item/fileChange/requestApproval":       true,
@@ -34,7 +36,8 @@ type appTurn struct {
 	localID      string
 	serverID     *string
 	started      *util.Future[struct{}]
-	text         string
+	text         strings.Builder
+	hasNonSpace  bool
 	lastItem     *string
 	totalsBefore *CodexTokenTotals
 	lastError    *string
@@ -138,7 +141,12 @@ func (d *AppServerDriver) CurrentTurnID() *string {
 func (d *AppServerDriver) buildEmitLocked(ev Json) SessionEvent {
 	turn := d.turn
 	if turn != nil {
-		turn.text = clisdk.AppendText(turn.text, ev)
+		clisdk.AppendTextTo(&turn.text, ev)
+		if !turn.hasNonSpace && turn.text.Len() > 0 {
+			if strings.TrimSpace(util.Str(ev.Get("text"))) != "" {
+				turn.hasNonSpace = true
+			}
+		}
 	}
 	e := O("kind", "harness", "event", ev)
 	if turn != nil {
@@ -311,7 +319,7 @@ func (d *AppServerDriver) onNotification(method string, params Json) {
 			itemID = &s
 		}
 		delta, _ := params.Get("delta").(string)
-		if !eqStrPtr(itemID, turn.lastItem) && strings.TrimSpace(turn.text) != "" {
+		if !eqStrPtr(itemID, turn.lastItem) && turn.hasNonSpace {
 			emitEvs = append(emitEvs, d.buildEmitLocked(O("type", "text-delta", "text", "\n\n")))
 		}
 		turn.lastItem = itemID
@@ -446,7 +454,11 @@ func (d *AppServerDriver) onNotification(method string, params Json) {
 			message = "app-server error"
 		}
 		if params.Get("willRetry") == true {
-			emitEvs = append(emitEvs, d.buildEmitLocked(O("type", "status", "kind", "reconnect", "text", message)))
+			// Codex also sends "Reconnecting... 1/5" while backing off on server overload.
+			if match := appRetryCount.FindStringSubmatch(strings.TrimSpace(message)); match != nil {
+				message = match[1]
+			}
+			emitEvs = append(emitEvs, d.buildEmitLocked(O("type", "status", "kind", "retry", "text", message)))
 		} else {
 			turn.lastError = &message
 		}
@@ -520,7 +532,7 @@ func (d *AppServerDriver) finishLocked(turn *appTurn, done any) ([]*util.Future[
 	if d.ThreadID != nil {
 		tid = *d.ThreadID
 	}
-	r := O("turnId", turn.localID, "stopReason", status, "text", turn.text, "sessionId", tid)
+	r := O("turnId", turn.localID, "stopReason", status, "text", turn.text.String(), "sessionId", tid)
 	if turn.serverID != nil && *turn.serverID != "" {
 		r.Set("cliTurnId", *turn.serverID)
 	} else if turn.serverID == nil {

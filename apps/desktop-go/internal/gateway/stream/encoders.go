@@ -438,15 +438,23 @@ func (e *ChatCompletionsEncoder) Encode(ev events.NormEvent) string {
 	case events.ToolStart:
 		idx := float64(len(e.toolIndex))
 		e.toolIndex[ev.Key] = idx
-		return e.ensureStart(nil, nil, nil) + e.chunk(u.NewObj("tool_calls", []any{u.NewObj(
+		tcObj := u.NewObj(
 			"index", idx, "id", strOr(ev.ID, ""), "type", "function",
-			"function", u.NewObj("name", ev.Name, "arguments", ""))}), nil, nil)
+			"function", u.NewObj("name", ev.Name, "arguments", ""))
+		if ev.Signature != "" {
+			tcObj.Set("extra_content", u.NewObj("google", u.NewObj("thought_signature", ev.Signature)))
+		}
+		return e.ensureStart(nil, nil, nil) + e.chunk(u.NewObj("tool_calls", []any{tcObj}), nil, nil)
 	case events.ToolArgs:
 		idx, ok := e.toolIndex[ev.Key]
-		if !ok {
+		if !ok || (ev.Delta == "" && ev.Signature == "") {
 			return ""
 		}
-		return e.chunk(u.NewObj("tool_calls", []any{u.NewObj("index", idx, "function", u.NewObj("arguments", ev.Delta))}), nil, nil)
+		tcObj := u.NewObj("index", idx, "function", u.NewObj("arguments", ev.Delta))
+		if ev.Signature != "" {
+			tcObj.Set("extra_content", u.NewObj("google", u.NewObj("thought_signature", ev.Signature)))
+		}
+		return e.chunk(u.NewObj("tool_calls", []any{tcObj}), nil, nil)
 	case events.Finish:
 		e.closed = true
 		us := spreadUsage(e.usage, ev.Usage)
@@ -481,7 +489,7 @@ func parseArgsObject(args string) any {
 	return v
 }
 
-type geminiTool struct{ id, name, args string }
+type geminiTool struct{ id, name, args, sig string }
 
 // GeminiEncoder is GeminiEncoder.
 type GeminiEncoder struct {
@@ -514,7 +522,11 @@ func (e *GeminiEncoder) flushTool(key string) string {
 			break
 		}
 	}
-	return e.chunk([]any{u.NewObj("functionCall", u.NewObj("id", t.id, "name", t.name, "args", parseArgsObject(t.args)))}, nil, nil)
+	part := u.NewObj("functionCall", u.NewObj("id", t.id, "name", t.name, "args", parseArgsObject(t.args)))
+	if t.sig != "" {
+		part.Set("thoughtSignature", t.sig)
+	}
+	return e.chunk([]any{part}, nil, nil)
 }
 
 // Encode implements events.Encoder.
@@ -544,15 +556,28 @@ func (e *GeminiEncoder) Encode(ev events.NormEvent) string {
 			return ""
 		}
 		return e.chunk([]any{u.NewObj("text", ev.Text, "thought", true)}, nil, nil)
+	case events.ThinkSig:
+		if ev.Signature == "" {
+			return ""
+		}
+		return e.chunk([]any{u.NewObj("text", "", "thought", true, "thoughtSignature", ev.Signature)}, nil, nil)
+	case events.TextSig:
+		if ev.Signature == "" {
+			return ""
+		}
+		return e.chunk([]any{u.NewObj("text", "", "thoughtSignature", ev.Signature)}, nil, nil)
 	case events.ToolStart:
 		if _, ok := e.tools[ev.Key]; !ok {
 			e.order = append(e.order, ev.Key)
 		}
-		e.tools[ev.Key] = &geminiTool{id: strOr(ev.ID, ""), name: ev.Name}
+		e.tools[ev.Key] = &geminiTool{id: strOr(ev.ID, ""), name: ev.Name, sig: ev.Signature}
 		return ""
 	case events.ToolArgs:
 		if t := e.tools[ev.Key]; t != nil {
 			t.args += ev.Delta
+			if ev.Signature != "" {
+				t.sig = ev.Signature
+			}
 		}
 		return ""
 	case events.ToolEnd:

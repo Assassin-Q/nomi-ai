@@ -326,6 +326,7 @@ func fetchSourceCatalog(ctx context.Context, src MarketplaceSource) ([]Marketpla
 		return nil, ErrMarketplaceBlocked
 	}
 	client := newMarketplaceHTTPClient(src.AllowLoopback, 8*time.Second)
+	defer client.CloseIdleConnections()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, src.URL, nil)
 	if err != nil {
 		return nil, err
@@ -503,6 +504,7 @@ func (s *Service) InstallFromMarketplace(
 		return InstalledPlugin{}, err
 	}
 	client := newMarketplaceHTTPClient(targetSrc.AllowLoopback, 30*time.Second)
+	defer client.CloseIdleConnections()
 	resp, err := client.Do(req)
 	if err != nil {
 		if errors.Is(err, ErrMarketplaceBlocked) || strings.Contains(err.Error(), ErrMarketplaceBlocked.Error()) {

@@ -101,7 +101,7 @@ func chatJson(j *u.Obj, seed string) []events.NormEvent {
 		if id == "" {
 			id = fid(seed, "call", key)
 		}
-		out = append(out, events.NormEvent{Type: events.ToolStart, Key: key, ID: &id, Name: u.Str(fn.Get("name"))},
+		out = append(out, events.NormEvent{Type: events.ToolStart, Key: key, ID: &id, Name: u.Str(fn.Get("name")), Signature: chatToolSig(tc)},
 			events.NormEvent{Type: events.ToolArgs, Key: key, Delta: argsString(fn.Get("arguments"))},
 			events.NormEvent{Type: events.ToolEnd, Key: key})
 	}
@@ -213,9 +213,6 @@ func geminiJson(j *u.Obj, seed string) []events.NormEvent {
 		if s := u.Str(p.Get("text")); s != "" {
 			out = append(out, events.NormEvent{Type: events.Text, Text: s})
 		}
-		if sig != "" {
-			out = append(out, events.NormEvent{Type: events.TextSig, Signature: sig})
-		}
 		if u.Truthy(p.Get("functionCall")) {
 			fc := u.AsObj(p.Get("functionCall"))
 			key := u.FormatNumber(float64(n))
@@ -224,9 +221,11 @@ func geminiJson(j *u.Obj, seed string) []events.NormEvent {
 			if id == "" {
 				id = fid(seed, "call_gemini", key)
 			}
-			out = append(out, events.NormEvent{Type: events.ToolStart, Key: key, ID: &id, Name: u.Str(fc.Get("name"))},
+			out = append(out, events.NormEvent{Type: events.ToolStart, Key: key, ID: &id, Name: u.Str(fc.Get("name")), Signature: sig},
 				events.NormEvent{Type: events.ToolArgs, Key: key, Delta: argsString(fc.Get("args"))},
 				events.NormEvent{Type: events.ToolEnd, Key: key})
+		} else if sig != "" {
+			out = append(out, events.NormEvent{Type: events.TextSig, Signature: sig})
 		}
 	}
 	reason := "end_turn"

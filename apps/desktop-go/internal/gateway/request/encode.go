@@ -157,11 +157,15 @@ func EncodeChat(r *ir.Request, model *string, opts EncodeOptions) *u.Obj {
 			}
 			for _, p := range m.Parts {
 				if p.Kind == "tool_call" {
-					toolCalls = append(toolCalls, u.NewObj(
+					tcObj := u.NewObj(
 						"id", response.CallIDForWire("chat", deref(p.ID, "")),
 						"type", "function",
 						"function", u.NewObj("name", deref(p.Name, ""), "arguments", deref(p.Args, "{}")),
-					))
+					)
+					if sig := deref(p.Signature, ""); sig != "" {
+						tcObj.Set("extra_content", u.NewObj("google", u.NewObj("thought_signature", sig)))
+					}
+					toolCalls = append(toolCalls, tcObj)
 				}
 			}
 			var content any
@@ -410,9 +414,17 @@ func EncodeGemini(r *ir.Request) *u.Obj {
 		parts := []any{}
 		for _, p := range m.Parts {
 			switch p.Kind {
+			case "thinking":
+				if sig := deref(p.Signature, ""); sig != "" {
+					parts = append(parts, u.NewObj("text", deref(p.Text, ""), "thought", true, "thoughtSignature", sig))
+				}
 			case "text":
-				if deref(p.Text, "") != "" {
-					parts = append(parts, u.NewObj("text", *p.Text))
+				if txt, sig := deref(p.Text, ""), deref(p.Signature, ""); txt != "" || sig != "" {
+					pt := u.NewObj("text", txt)
+					if sig != "" {
+						pt.Set("thoughtSignature", sig)
+					}
+					parts = append(parts, pt)
 				}
 			case "image", "file":
 				if media := geminiMedia(p); media != nil {
@@ -420,7 +432,11 @@ func EncodeGemini(r *ir.Request) *u.Obj {
 				}
 			case "tool_call":
 				toolNames[deref(p.ID, "")] = deref(p.Name, "")
-				parts = append(parts, u.NewObj("functionCall", u.NewObj("name", deref(p.Name, ""), "args", argsObj(p.Args))))
+				fcPart := u.NewObj("functionCall", u.NewObj("name", deref(p.Name, ""), "args", argsObj(p.Args)))
+				if sig := deref(p.Signature, ""); sig != "" {
+					fcPart.Set("thoughtSignature", sig)
+				}
+				parts = append(parts, fcPart)
 			case "tool_result":
 				id := deref(p.CallID, "")
 				name, ok := toolNames[id]

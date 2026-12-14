@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 
 import { createStaticBackend } from '../backends/static';
 import { useAvatarContext } from '../host';
@@ -79,15 +79,9 @@ export const StaticCanvas: React.FC<StaticCanvasProps> = ({
 }) => {
   const { mark, runtime } = useAvatarContext();
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const paintSeqRef = useRef(0);
+  const geometry = useRef<SpriteGeometry>({ head: null, body: null, box: null, paintSeq: 0 });
   const [blink, setBlink] = useState(false);
-  const geometry = useMemo(
-    () => ({
-      get current(): SpriteGeometry {
-        return measureGeometry(canvasRef.current);
-      },
-    }),
-    [],
-  );
 
   useEffect(() => {
     const backend = createStaticBackend();
@@ -157,6 +151,7 @@ export const StaticCanvas: React.FC<StaticCanvasProps> = ({
       const dx = b.x + (b.w - dw) / 2;
       const dy = b.y + b.h - dh;
       ctx.drawImage(img, dx, dy, dw, dh);
+      geometry.current = { ...measureGeometry(canvas), paintSeq: ++paintSeqRef.current };
       // WebKit（macOS）：立绘是内嵌位图的 SVG，onload 时里面的位图可能还没解码，这一笔画出来是空的，
       // 要等下一次重画（以前是调整大小）才出现（#303）。画完看一眼，空的就退避着再画几次
       if (retries < MAX_REDRAWS && !painted(ctx, dx * dpr, dy * dpr, dw * dpr, dh * dpr)) {

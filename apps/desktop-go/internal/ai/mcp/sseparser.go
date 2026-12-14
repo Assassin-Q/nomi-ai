@@ -18,13 +18,15 @@ type sseEvent struct {
 	Data     string
 }
 
+const maxSSEDataBytes = 32 << 20
+
 // sseParser = createParser（无 maxBufferSize；未知字段/非法 retry 的 onError 在 stream 里为 no-op）。
 type sseParser struct {
 	first     bool
 	pending   string
 	id        string
 	hasID     bool
-	data      string
+	data      strings.Builder
 	dataLines int
 	ev        string
 	hasEv     bool
@@ -79,9 +81,10 @@ func (p *sseParser) processLines(chunk string) string {
 
 func (p *sseParser) dispatch() {
 	if p.dataLines > 0 {
-		p.onEvent(sseEvent{ID: p.id, HasID: p.hasID, Event: p.ev, HasEvent: p.hasEv, Data: p.data})
+		p.onEvent(sseEvent{ID: p.id, HasID: p.hasID, Event: p.ev, HasEvent: p.hasEv, Data: p.data.String()})
 	}
-	p.id, p.hasID, p.data, p.dataLines, p.ev, p.hasEv = "", false, "", 0, "", false
+	p.id, p.hasID, p.dataLines, p.ev, p.hasEv = "", false, 0, "", false
+	p.data.Reset()
 }
 
 func (p *sseParser) parseLine(line string) {
@@ -107,10 +110,14 @@ func (p *sseParser) parseLine(line string) {
 	case "event":
 		p.ev, p.hasEv = value, value != ""
 	case "data":
-		if p.dataLines == 0 {
-			p.data = value
-		} else {
-			p.data += "\n" + value
+		if p.dataLines > 0 && p.data.Len() < maxSSEDataBytes {
+			p.data.WriteByte('\n')
+		}
+		if remain := maxSSEDataBytes - p.data.Len(); remain > 0 {
+			if len(value) > remain {
+				value = value[:remain]
+			}
+			p.data.WriteString(value)
 		}
 		p.dataLines++
 	case "id":
@@ -169,13 +176,13 @@ func readSSE(body io.Reader, on func(sseEvent) bool) error {
 		n, err := br.Read(buf)
 		if n > 0 {
 			p.feed(d.decode(buf[:n]))
-			for len(events) > 0 {
-				e := events[0]
-				events = events[1:]
+			for _, e := range events {
 				if !on(e) {
 					return nil
 				}
 			}
+			clear(events)
+			events = events[:0]
 		}
 		if err == io.EOF {
 			if len(d.rest) > 0 { // flush：残缺序列 → U+FFFD

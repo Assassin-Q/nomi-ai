@@ -153,15 +153,18 @@ export const ToolBar: React.FC = () => {
 
   // 初始化语音服务
   useEffect(() => {
+    let cancelled = false;
+    let waitTimer: ReturnType<typeof setTimeout> | undefined;
+
     const initVoiceService = async () => {
       // 等待主进程桥（契约传输）准备就绪
       const waitForElectronAPI = () => {
         return new Promise<void>((resolve) => {
           const checkAPI = () => {
-            if (hasTransport()) {
+            if (cancelled || hasTransport()) {
               resolve();
             } else {
-              setTimeout(checkAPI, 100);
+              waitTimer = setTimeout(checkAPI, 100);
             }
           };
           checkAPI();
@@ -171,9 +174,13 @@ export const ToolBar: React.FC = () => {
       try {
         // 等待主进程桥准备就绪
         await waitForElectronAPI();
+        if (cancelled) return;
 
         // 延迟一点时间确保所有API都完全加载
-        await new Promise((resolve) => setTimeout(resolve, 500));
+        await new Promise<void>((resolve) => {
+          waitTimer = setTimeout(resolve, 500);
+        });
+        if (cancelled) return;
 
         // 创建VoiceService实例
         if (!globalVoiceService) {
@@ -184,6 +191,7 @@ export const ToolBar: React.FC = () => {
           // 等待VoiceService初始化完成
           await globalVoiceService.waitForInit();
         }
+        if (cancelled) return;
 
         // 设置到状态中
         setVoiceService(globalVoiceService);
@@ -197,6 +205,7 @@ export const ToolBar: React.FC = () => {
         setVoiceEnabled(actualEnabled);
         setVoiceMode(actualVoiceMode as 'fixed' | 'tts');
       } catch (error) {
+        if (cancelled) return;
         log.error('初始化语音服务失败:', error);
         // 即使失败也要设置状态，避免组件卡住
         setVoiceService(globalVoiceService);
@@ -204,7 +213,11 @@ export const ToolBar: React.FC = () => {
       }
     };
 
-    initVoiceService();
+    void initVoiceService();
+    return () => {
+      cancelled = true;
+      if (waitTimer !== undefined) clearTimeout(waitTimer);
+    };
   }, []);
 
   // 关闭桌面角色：隐藏窗口并停止语音（应用继续运行），在主界面「设置 → 通用」里可重新打开
@@ -442,6 +455,11 @@ export const ToolBar: React.FC = () => {
   }, []);
 
   // 光标悬停在角色或工具栏上 → 显示
+  const rootRectCacheRef = useRef<{ rect: DOMRect | undefined; at: number } | null>(null);
+  useEffect(() => {
+    rootRectCacheRef.current = null;
+  }, [place, menuOpen, moreOpen]);
+
   const hitTest = useCallback((x: number, y: number): boolean => {
     const box = layoutStore.get().box;
     if (
@@ -452,7 +470,15 @@ export const ToolBar: React.FC = () => {
       y <= box.bottom + NEAR_PX
     )
       return true;
-    const r = rootRef.current?.getBoundingClientRect();
+    const now = performance.now();
+    const cached = rootRectCacheRef.current;
+    const r =
+      cached && now - cached.at < 64
+        ? cached.rect
+        : (rootRectCacheRef.current = {
+            rect: rootRef.current?.getBoundingClientRect(),
+            at: now,
+          }).rect;
     return (
       !!r &&
       r.width > 0 &&

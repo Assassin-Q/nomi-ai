@@ -1,5 +1,4 @@
 // @vitest-environment happy-dom
-import { t } from '@nomi-ai/ui';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -44,12 +43,16 @@ describe('DirectoryDocument', () => {
     );
 
     await screen.findByRole('button', { name: 'batch-00' });
+    expect(screen.getByText('reports').getAttribute('aria-current')).toBe('location');
+    expect(screen.getByText('generated').closest('button')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'batch-00' }));
     await waitFor(() => expect(list).toHaveBeenLastCalledWith('/__nomi/preview/directory', child));
     await screen.findByRole('button', { name: 'form.html' });
     fireEvent.click(screen.getByRole('button', { name: 'form.html' }));
 
     expect(onOpen).toHaveBeenCalledWith(child + '/form.html', { id: 'codex:test', cwd: '/work' });
+    fireEvent.click(screen.getByRole('button', { name: 'reports' }));
+    await waitFor(() => expect(list).toHaveBeenLastCalledWith('/__nomi/preview/directory', root));
   });
 
   it('keeps a Windows drive root absolute when navigating to the parent folder', async () => {
@@ -73,9 +76,7 @@ describe('DirectoryDocument', () => {
     );
 
     fireEvent.click(await screen.findByRole('button', { name: 'xy' }));
-    fireEvent.click(
-      await screen.findByRole('button', { name: t('ui.session-workspace.preview-directory-up') }),
-    );
+    fireEvent.click(await screen.findByRole('button', { name: 'D:' }));
     await waitFor(() => expect(list).toHaveBeenLastCalledWith('/__nomi/preview/directory', 'D:/'));
   });
 });

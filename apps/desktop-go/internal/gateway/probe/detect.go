@@ -92,8 +92,11 @@ type Options struct {
 	SelfPort            int
 	LookupAll           gwnet.LookupAll
 	// Now = Date.now（测试注入）
-	Now func() float64
+	Now         func() float64
+	sharedFetch gwnet.UpstreamFetch
 }
+
+const maxProbeBodyBytes = 4 << 20
 
 func newProbeSessionID() string {
 	var b [12]byte
@@ -121,6 +124,9 @@ func (o *Options) guard() gwnet.GuardOpts {
 func (o *Options) fetch() gwnet.UpstreamFetch {
 	if o.FetchImpl != nil {
 		return o.FetchImpl
+	}
+	if o.sharedFetch != nil {
+		return o.sharedFetch
 	}
 	return gwnet.CreateUpstreamFetch(gwnet.FetchOptions{GetGuard: o.guard})
 }
@@ -469,7 +475,7 @@ func listModels(o *Options, key, sessionHeader, probeSession string) listed {
 				if res.StatusCode < 200 || res.StatusCode > 299 {
 					return listed{}, "", "", "", false, false
 				}
-				b, err := io.ReadAll(res.Body)
+				b, err := io.ReadAll(io.LimitReader(res.Body, maxProbeBodyBytes))
 				if err != nil {
 					return listed{}, "", "", "", false, false
 				}
@@ -583,7 +589,7 @@ func probeWire(wire, base string, key Key, model, auth, sessionHeader, probeSess
 			return result{}, err
 		}
 		defer res.Body.Close()
-		b, err := io.ReadAll(res.Body)
+		b, err := io.ReadAll(io.LimitReader(res.Body, maxProbeBodyBytes))
 		if err != nil {
 			b = nil
 		}
@@ -650,6 +656,11 @@ var defaultAuth = map[string]string{"messages": "x-api-key", "responses": "beare
 
 // Detect = detect(o)：返回 DetectResult（键序 wires, byKey, models, limits?, urls）
 func Detect(o Options) *u.Obj {
+	if o.FetchImpl == nil {
+		fn, closeIdle := gwnet.CreateUpstreamFetchWithClose(gwnet.FetchOptions{GetGuard: o.guard})
+		defer closeIdle()
+		o.sharedFetch = fn
+	}
 	if o.Bases == nil {
 		o.Bases = u.NewObj()
 	}

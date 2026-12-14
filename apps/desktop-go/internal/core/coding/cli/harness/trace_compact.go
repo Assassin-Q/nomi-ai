@@ -11,6 +11,7 @@ const (
 	maxCompactedThinkingRunes  = 8000
 	maxDisplayToolFieldRunes   = 8192
 	maxDisplayPlanMarkdownRune = 16384
+	maxPartTraceEvents         = 4096
 )
 
 func truncateStringRunes(s string, max int) (string, bool) {
@@ -211,10 +212,12 @@ func canMergeThinkingObjs(prev, ev *util.Obj) bool {
 }
 
 func mergeThinkingInto(dst, ev *util.Obj) {
-	prevText := str(dst, "text")
 	addText := str(ev, "text")
-	if addText != "" && utf8.RuneCountInString(prevText) < maxCompactedThinkingRunes {
-		dst.Set("text", clisdk.Slice0(prevText+addText, maxCompactedThinkingRunes))
+	if addText != "" {
+		prevText := str(dst, "text")
+		if len(prevText) < maxCompactedThinkingRunes || utf8.RuneCountInString(prevText) < maxCompactedThinkingRunes {
+			dst.Set("text", clisdk.Slice0(prevText+addText, maxCompactedThinkingRunes))
+		}
 	}
 	if !hasTraceValue(dst, "at") && hasTraceValue(ev, "at") {
 		dst.Set("at", ev.Get("at"))
@@ -244,10 +247,16 @@ func appendPartTraceEvent(events []*util.Obj, ev *util.Obj) []*util.Obj {
 		mergeThinkingInto(events[n-1], ev)
 		return events
 	}
-	if ev.Get("type") == "thinking" {
-		return append(events, ev.Clone())
+	cloned := ev.Clone()
+	if len(events) >= maxPartTraceEvents {
+		copy(events, events[len(events)-maxPartTraceEvents+1:])
+		events[maxPartTraceEvents-1] = cloned
+		for i := maxPartTraceEvents; i < len(events); i++ {
+			events[i] = nil
+		}
+		return events[:maxPartTraceEvents]
 	}
-	return append(events, ev)
+	return append(events, cloned)
 }
 
 // compactMessageListTraces 合并已落盘 CLI 消息轨迹里的相邻同段 thinking 碎片（无碎片时零分配跳过）。

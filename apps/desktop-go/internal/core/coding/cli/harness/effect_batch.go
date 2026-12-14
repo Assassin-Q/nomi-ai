@@ -193,10 +193,18 @@ func (e *finishEffect) emitEffects(o *Orchestrator) {
 	}
 	id := str(e.tab, "id")
 	if e.recoverTab {
-		go o.RecoverDelegatedTab(id, false)
+		go func() {
+			o.tryWarn("harness recover delegated tab failed", func() {
+				o.RecoverDelegatedTab(id, false)
+			})
+		}()
 	}
 	if e.applyProject {
-		go o.applyPendingProject(id)
+		go func() {
+			o.tryWarn("harness apply pending project failed", func() {
+				o.applyPendingProject(id)
+			})
+		}()
 	}
 	o.events.Emit("tab-finished", TabFinished{TabID: id, Title: str(e.tab, "title"), Backend: str(e.tab, "backend"), Ok: e.ok, Text: e.text,
 		Error: e.errStr, Background: e.bg, DurationMs: e.dur, Origin: e.origin})

@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { UserQuestionCard, type UserQuestionRequest } from '../src/components/UserQuestionCard';
 import { UserQuestionDock } from '../src/components/UserQuestionCard/dock';
+import { emitHostTransportReconnectForTest } from '../src/services/hostReconnect';
 
 import { installFakeApi, resetFakeApi } from './helpers/fakeApi';
 
@@ -201,18 +202,8 @@ describe('UserQuestionCard keyboard ownership', () => {
   });
 });
 
-describe('UserQuestionDock polling & deduplication', () => {
-  it('does not resurrect an answered card when 3s poll fires without closed event, and recovers missed events', async () => {
-    let pollFn: (() => void) | undefined;
-    const origSetInterval = window.setInterval.bind(window);
-    vi.spyOn(window, 'setInterval').mockImplementation(((fn: TimerHandler, ms?: number) => {
-      if (ms === 3000 && typeof fn === 'function') {
-        pollFn = fn as () => void;
-        return 9999 as unknown as number;
-      }
-      return origSetInterval(fn, ms);
-    }) as typeof window.setInterval);
-
+describe('UserQuestionDock reconnect sync & deduplication', () => {
+  it('does not resurrect an answered card when reconnect sync fires without closed event, and recovers missed events', async () => {
     let pendingList: UserQuestionRequest[] = [];
     const fake = installFakeApi(async (ch) => {
       if (ch === 'ai.userQuestion.pending') return pendingList;
@@ -225,7 +216,6 @@ describe('UserQuestionDock polling & deduplication', () => {
 
     render(<UserQuestionDock conversationId="c1" />);
     await fake.settle();
-    expect(pollFn).toBeTypeOf('function');
 
     // 1. 卡片通过事件到达，用户答复后后端已清空 pending（模拟没推 closed 事件）
     const q1 = {
@@ -243,19 +233,51 @@ describe('UserQuestionDock polling & deduplication', () => {
     });
     expect(screen.queryByTestId('user-question-card')).toBeNull();
 
-    // 2. 触发 3s 轮询：旧事件缓冲不得让已答复的卡复活
+    // 2. 触发重连补拉：旧事件缓冲不得让已答复的卡复活
     await act(async () => {
-      pollFn?.();
+      emitHostTransportReconnectForTest();
       await fake.settle();
     });
     expect(screen.queryByTestId('user-question-card')).toBeNull();
 
-    // 3. 模拟事件通道丢帧，新问题仅出现在 pending 里 → 轮询兜底弹出
+    // 3. 模拟事件通道丢帧，新问题仅出现在 pending 里 → 重连补拉兜底弹出
     pendingList = [{ ...request(), id: 'q_2', expiresAt: Date.now() + 60_000 }];
     await act(async () => {
-      pollFn?.();
+      emitHostTransportReconnectForTest();
       await fake.settle();
     });
     expect(screen.getByTestId('user-question-card')).toBeTruthy();
+  });
+
+  it('retries initial pending() failure with backoff while visible and recovers pending question', async () => {
+    vi.useFakeTimers();
+    try {
+      let calls = 0;
+      const pendingItem = { ...request(), id: 'q_retry', expiresAt: Date.now() + 60_000 };
+      installFakeApi(async (ch) => {
+        if (ch === 'ai.userQuestion.pending') {
+          calls += 1;
+          if (calls === 1) throw new Error('transient rpc error');
+          return [pendingItem];
+        }
+        return {};
+      });
+
+      render(<UserQuestionDock conversationId="c1" />);
+      await act(async () => {
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+      expect(calls).toBe(1);
+      expect(screen.queryByTestId('user-question-card')).toBeNull();
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(3000);
+      });
+      expect(calls).toBe(2);
+      expect(screen.getByTestId('user-question-card')).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

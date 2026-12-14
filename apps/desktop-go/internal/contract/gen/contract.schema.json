@@ -47257,6 +47257,21 @@
       ],
       "additionalProperties": {}
      },
+     "rerankStatus": {
+      "type": "object",
+      "properties": {
+       "active": {
+        "type": "boolean"
+       },
+       "reason": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "active"
+      ],
+      "additionalProperties": {}
+     },
      "localOnly": {
       "type": "boolean"
      },

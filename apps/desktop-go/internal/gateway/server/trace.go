@@ -601,6 +601,27 @@ func (t *RequestTrace) Client(chunk string) {
 	}
 }
 
+// finishUsage 在流结束后按实际结果决定是否保留正文。HTTP 200 也可能中途断流。
+func (t *RequestTrace) finishUsage(event *u.Obj, ms float64) {
+	attempts, _ := event.Get("attempts").(float64)
+	if attempts == 0 {
+		// 继续只记录本地拒绝的统计，避免写入外发保护拦截的正文。
+		return
+	}
+	if attempts == 1 && event.Get("outcome") == "ok" && os.Getenv("NOMI_DIAG_BODY") != "1" {
+		return
+	}
+	result := u.NewObj("status", event.Get("status"), "ms", ms, "attempts", attempts)
+	for _, k := range []string{"outcome", "errorKind", "cancelPhase", "usage", "error", "notes"} {
+		if event.Has(k) {
+			result.Set(k, event.Get(k))
+		}
+	}
+	if file, _ := t.Finish(result); file != "" {
+		event.Set("traceId", t.ID)
+	}
+}
+
 // Finish is finish(result): result is the JS object in its literal key order
 // (status, ms, attempts, usage?, error?, notes?). Returns the file written or "".
 // A non-nil error is a RangeError (invalid startedAt).

@@ -44,7 +44,7 @@ type AcpDriverOptions struct {
 type acpTurn struct {
 	id     string
 	mapper AcpMapper
-	text   string
+	text   strings.Builder
 	denied bool
 }
 
@@ -256,7 +256,7 @@ func (d *AcpDriver) onNotification(method string, params Json) {
 	if turn != nil {
 		evs := turn.mapper.Update(u)
 		for _, ev := range evs {
-			turn.text = clisdk.AppendText(turn.text, ev)
+			clisdk.AppendTextTo(&turn.text, ev)
 			emitEvs = append(emitEvs, O("kind", "harness", "event", ev, "turnId", turn.id))
 		}
 		d.mu.Unlock()
@@ -957,7 +957,7 @@ func (d *AcpDriver) runTurn(method string, params func(sessionID string) Json, i
 
 	emit := func(ev Ev) {
 		d.mu.Lock()
-		turn.text = clisdk.AppendText(turn.text, ev)
+		clisdk.AppendTextTo(&turn.text, ev)
 		d.mu.Unlock()
 		d.hub.Emit(O("kind", "harness", "event", ev, "turnId", turn.id))
 	}
@@ -998,10 +998,10 @@ func (d *AcpDriver) runTurn(method string, params func(sessionID string) Json, i
 		d.mu.Lock()
 		flushed := turn.mapper.Flush()
 		for _, ev := range flushed {
-			turn.text = clisdk.AppendText(turn.text, ev)
+			clisdk.AppendTextTo(&turn.text, ev)
 		}
 		ctx := turn.mapper.Context()
-		finalText := turn.text
+		finalText := turn.text.String()
 		denied := turn.denied
 		d.mu.Unlock()
 

@@ -131,18 +131,46 @@ func (l *Limiter) Acquire(id string, lim Limits, o AcquireOpts) func() {
 		ch := make(chan struct{}, 1)
 		s.queue = append(s.queue, ch)
 		l.mu.Unlock()
+		var ctxDone <-chan struct{}
+		if o.Ctx != nil {
+			ctxDone = o.Ctx.Done()
+		}
 		timer := time.NewTimer(time.Duration(ms * float64(time.Millisecond)))
+		wokenByQueue := false
 		select {
 		case <-timer.C:
 		case <-ch:
+			wokenByQueue = true
+		case <-ctxDone:
 		}
 		timer.Stop()
 		l.mu.Lock()
+		wasQueued := false
 		for i, q := range s.queue {
 			if q == ch {
 				s.queue = append(s.queue[:i], s.queue[i+1:]...)
+				wasQueued = true
 				break
 			}
+		}
+		if (o.Ctx != nil && o.Ctx.Err() != nil) || l.now() >= deadline {
+			if !wasQueued && len(s.queue) > 0 {
+				gotToken := wokenByQueue
+				if !gotToken {
+					select {
+					case <-ch:
+						gotToken = true
+					default:
+					}
+				}
+				if gotToken {
+					next := s.queue[0]
+					s.queue = s.queue[1:]
+					next <- struct{}{}
+				}
+			}
+			l.mu.Unlock()
+			return nil
 		}
 	}
 	s.active++
