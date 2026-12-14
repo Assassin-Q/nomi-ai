@@ -29,7 +29,7 @@ type appChild struct {
 	// turnVersion：生命周期通知是最终状态来源；迟到的 start 应答不能覆盖它们。
 	turnVersion uint64
 	// text：正在流式输出的正文（itemId → 已收到的增量）
-	text map[string]string
+	text map[string]*strings.Builder
 }
 
 // ErrDirectInputRejected：子代理不收外部直接输入（multi-agent v2），并且 fork 也失败了。
@@ -64,7 +64,7 @@ func (d *AppServerDriver) childLocked(threadID string) *appChild {
 	}
 	c := d.children[threadID]
 	if c == nil {
-		c = &appChild{text: map[string]string{}}
+		c = &appChild{text: map[string]*strings.Builder{}}
 		d.children[threadID] = c
 	}
 	return c
@@ -228,7 +228,12 @@ func (d *AppServerDriver) onChildNotification(threadID string, c *appChild, meth
 			d.mu.Unlock()
 			return
 		}
-		c.text[item] += delta
+		sb := c.text[item]
+		if sb == nil {
+			sb = &strings.Builder{}
+			c.text[item] = sb
+		}
+		sb.WriteString(delta)
 		emitEvs = append(emitEvs, buildChildEvent(threadID, O("type", "agent-text-delta", "text", delta, "parentId", key, "itemId", item)))
 		d.mu.Unlock()
 	case "item/started", "item/completed":
@@ -248,7 +253,9 @@ func (d *AppServerDriver) onChildNotification(threadID string, c *appChild, meth
 			}
 			text, _ := item.Get("text").(string)
 			if text == "" {
-				text = c.text[itemID]
+				if sb := c.text[itemID]; sb != nil {
+					text = sb.String()
+				}
 			}
 			delete(c.text, itemID)
 			if strings.TrimSpace(text) != "" {
@@ -291,6 +298,7 @@ func (d *AppServerDriver) onChildNotification(threadID string, c *appChild, meth
 		c.turnVersion++
 		c.running = false
 		c.turnID = nil
+		clear(c.text)
 		status := "completed"
 		switch getp(turn, "status") {
 		case "failed":
@@ -315,6 +323,7 @@ func (d *AppServerDriver) onChildNotification(threadID string, c *appChild, meth
 		}
 		c.running = false
 		c.turnID = nil
+		clear(c.text)
 		ev := O("type", "agent", "op", "end", "id", threadID, "status", "failed")
 		if c.callID != "" {
 			ev.Set("callId", c.callID)

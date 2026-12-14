@@ -42,11 +42,18 @@ class _QuestionCardState extends State<QuestionCard> {
   final Map<String, TextEditingController> _customCtrls = {};
   final TextEditingController _detailsCtrl = TextEditingController();
   Timer? _timer;
-  int _nowMs = DateTime.now().millisecondsSinceEpoch;
+  late final ValueNotifier<int> _remainingSecs;
+
+  int _computeRemainingSecs() {
+    if (widget.question.expiresAt <= 0) return 0;
+    final nowMs = DateTime.now().millisecondsSinceEpoch;
+    return ((widget.question.expiresAt - nowMs) / 1000).ceil().clamp(0, 36000);
+  }
 
   @override
   void initState() {
     super.initState();
+    _remainingSecs = ValueNotifier<int>(_computeRemainingSecs());
     _syncTimer();
   }
 
@@ -61,7 +68,8 @@ class _QuestionCardState extends State<QuestionCard> {
       }
       _customCtrls.clear();
       _detailsCtrl.clear();
-      _nowMs = DateTime.now().millisecondsSinceEpoch;
+      _syncTimer();
+    } else if (oldWidget.question.expiresAt != widget.question.expiresAt) {
       _syncTimer();
     }
   }
@@ -69,6 +77,7 @@ class _QuestionCardState extends State<QuestionCard> {
   @override
   void dispose() {
     _timer?.cancel();
+    _remainingSecs.dispose();
     for (final c in _customCtrls.values) {
       c.dispose();
     }
@@ -78,10 +87,21 @@ class _QuestionCardState extends State<QuestionCard> {
 
   void _syncTimer() {
     _timer?.cancel();
-    if (widget.question.expiresAt <= 0) return;
-    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (!mounted) return;
-      setState(() => _nowMs = DateTime.now().millisecondsSinceEpoch);
+    _timer = null;
+    final initial = _computeRemainingSecs();
+    _remainingSecs.value = initial;
+    if (widget.question.expiresAt <= 0 || initial <= 0) return;
+    _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      final next = _computeRemainingSecs();
+      _remainingSecs.value = next;
+      if (next <= 0) {
+        timer.cancel();
+        if (identical(_timer, timer)) _timer = null;
+      }
     });
   }
 
@@ -164,14 +184,6 @@ class _QuestionCardState extends State<QuestionCard> {
     final customCtrl = _customCtrlFor(q.id);
     final disabled = widget.busy || widget.offline;
 
-    var timerText = '';
-    if (widget.question.expiresAt > 0) {
-      final secs = ((widget.question.expiresAt - _nowMs) / 1000).ceil().clamp(0, 36000);
-      final mm = secs ~/ 60;
-      final ss = (secs % 60).toString().padLeft(2, '0');
-      timerText = s.questionTimeLeft('$mm:$ss');
-    }
-
     final optionMaxHeight = (MediaQuery.sizeOf(context).height * 0.28).clamp(180.0, 260.0);
     final isLastPage = safePage >= qs.length - 1;
 
@@ -233,15 +245,23 @@ class _QuestionCardState extends State<QuestionCard> {
                   ),
                 ],
                 const Spacer(),
-                if (timerText.isNotEmpty) ...[
-                  Text(
-                    timerText,
-                    key: const Key('question-timer'),
-                    style: t.caption.copyWith(color: c.textTertiary),
+                if (widget.question.expiresAt > 0)
+                  ValueListenableBuilder<int>(
+                    valueListenable: _remainingSecs,
+                    builder: (context, secs, _) {
+                      final mm = secs ~/ 60;
+                      final ss = (secs % 60).toString().padLeft(2, '0');
+                      return Padding(
+                        padding: EdgeInsets.only(right: qs.length > 1 ? Space.x1_5 : 0),
+                        child: Text(
+                          s.questionTimeLeft('$mm:$ss'),
+                          key: const Key('question-timer'),
+                          style: t.caption.copyWith(color: c.textTertiary),
+                        ),
+                      );
+                    },
                   ),
-                ],
                 if (qs.length > 1) ...[
-                  if (timerText.isNotEmpty) const SizedBox(width: Space.x1_5),
                   Container(
                     height: 24,
                     padding: const EdgeInsets.symmetric(horizontal: 2),
@@ -335,11 +355,11 @@ class _QuestionCardState extends State<QuestionCard> {
                       hintText: s.questionCustomHint,
                       enabled: !disabled,
                       onChanged: (val) {
-                        setState(() {
-                          if (!q.multi && val.isNotEmpty) {
+                        if (!q.multi && val.isNotEmpty && (_selected[q.id]?.isNotEmpty ?? false)) {
+                          setState(() {
                             _selected[q.id]?.clear();
-                          }
-                        });
+                          });
+                        }
                       },
                     ),
                   ],
@@ -523,55 +543,59 @@ class _CustomAnswerRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final t = context.type;
-    final hasValue = controller.text.trim().isNotEmpty;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: Space.x2_5, vertical: 3),
-      decoration: BoxDecoration(
-        color: hasValue ? c.accentSoft.withValues(alpha: 0.7) : c.surfaceMuted.withValues(alpha: 0.45),
-        borderRadius: BorderRadius.circular(Radii.md),
-        border: Border.all(
-          color: hasValue ? c.accent : c.cardBorder,
-          width: hasValue ? 1.0 : 0.75,
+    return ValueListenableBuilder<TextEditingValue>(
+      valueListenable: controller,
+      child: TextField(
+        key: const Key('question-custom-field'),
+        controller: controller,
+        enabled: enabled,
+        onChanged: onChanged,
+        style: t.callout,
+        decoration: InputDecoration(
+          hintText: hintText,
+          hintStyle: t.callout.copyWith(color: c.textTertiary),
+          border: InputBorder.none,
+          isDense: true,
+          contentPadding: const EdgeInsets.symmetric(vertical: 8),
         ),
       ),
-      child: Row(
-        children: [
-          Container(
-            width: 24,
-            height: 24,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: hasValue ? c.accent : c.surface,
-              shape: BoxShape.circle,
-              border: Border.all(color: hasValue ? c.accent : c.border, width: 0.75),
-            ),
-            child: Text(
-              letter,
-              style: t.caption.copyWith(
-                color: hasValue ? c.onAccent : c.textSecondary,
-                fontWeight: FontWeight.w700,
-              ),
+      builder: (context, value, field) {
+        final hasValue = value.text.trim().isNotEmpty;
+        return Container(
+          padding: const EdgeInsets.symmetric(horizontal: Space.x2_5, vertical: 3),
+          decoration: BoxDecoration(
+            color: hasValue ? c.accentSoft.withValues(alpha: 0.7) : c.surfaceMuted.withValues(alpha: 0.45),
+            borderRadius: BorderRadius.circular(Radii.md),
+            border: Border.all(
+              color: hasValue ? c.accent : c.cardBorder,
+              width: hasValue ? 1.0 : 0.75,
             ),
           ),
-          const SizedBox(width: Space.x2_5),
-          Expanded(
-            child: TextField(
-              key: const Key('question-custom-field'),
-              controller: controller,
-              enabled: enabled,
-              onChanged: onChanged,
-              style: t.callout,
-              decoration: InputDecoration(
-                hintText: hintText,
-                hintStyle: t.callout.copyWith(color: c.textTertiary),
-                border: InputBorder.none,
-                isDense: true,
-                contentPadding: const EdgeInsets.symmetric(vertical: 8),
+          child: Row(
+            children: [
+              Container(
+                width: 24,
+                height: 24,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: hasValue ? c.accent : c.surface,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: hasValue ? c.accent : c.border, width: 0.75),
+                ),
+                child: Text(
+                  letter,
+                  style: t.caption.copyWith(
+                    color: hasValue ? c.onAccent : c.textSecondary,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
               ),
-            ),
+              const SizedBox(width: Space.x2_5),
+              Expanded(child: field!),
+            ],
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 }

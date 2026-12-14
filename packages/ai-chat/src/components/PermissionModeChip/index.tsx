@@ -26,6 +26,7 @@ import {
   type HarnessBackend,
   type HarnessTabMeta,
 } from '../../services/harnessClient';
+import { localOnly, thirdPartyOnly } from '../../utils/cliCaps';
 import { ENDPOINT_NAME } from '../../utils/endpointBadge';
 import {
   CYCLE_PERMISSION_EVENT,
@@ -200,12 +201,20 @@ export const PermissionModeChip: React.FC<{
   const managedMode = managedOverride ? toUiPermissionMode(managedOverride.mode) : undefined;
   const mode: PermissionMode = managedMode ?? tab.permissionMode ?? 'acceptEdits';
   const managedDisabled = Boolean(managedOverride?.disabled);
-  const catalogKey = !managedOverride && backend !== 'nomi' ? `${backend}|${tab.source ?? ''}` : '';
+  const effectiveSource = thirdPartyOnly(backend)
+    ? 'thirdParty'
+    : localOnly(backend)
+      ? 'local'
+      : tab.source;
+  const catalogKey =
+    !managedOverride && backend !== 'nomi' ? `${backend}|${effectiveSource ?? ''}` : '';
   useEffect(() => {
     if (!catalogKey) return;
     let alive = true;
     const opts =
-      tab.source === 'local' || tab.source === 'thirdParty' ? { source: tab.source } : {};
+      effectiveSource === 'local' || effectiveSource === 'thirdParty'
+        ? { source: effectiveSource }
+        : {};
     void harnessClient
       .modelCatalog(backend as HarnessBackend, opts)
       .then((catalog) => {
@@ -221,7 +230,7 @@ export const PermissionModeChip: React.FC<{
     return () => {
       alive = false;
     };
-  }, [backend, catalogKey, tab.source]);
+  }, [backend, catalogKey, effectiveSource]);
   const cliModes = catalogKey && cliModesState?.key === catalogKey ? cliModesState.modes : null;
   const supported = managedOverride
     ? mapManagedSupportedModes(managedOverride.modes)

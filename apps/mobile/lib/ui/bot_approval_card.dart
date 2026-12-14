@@ -587,6 +587,10 @@ class _BotInboxScreenState extends State<BotInboxScreen> {
   bool _loading = true;
   List<BotInboxItem> _items = const [];
   StreamSubscription<dynamic>? _sub;
+  Timer? _eventTimer;
+  Future<void>? _refreshTask;
+  bool _pendingRefresh = false;
+  int _reqSeq = 0;
 
   @override
   void initState() {
@@ -594,38 +598,64 @@ class _BotInboxScreenState extends State<BotInboxScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final client = AppScope.of(context).client;
-      _sub = client.botEvents.stream.listen((_) => unawaited(_refresh()));
+      _sub = client.botEvents.stream.listen((_) {
+        _eventTimer?.cancel();
+        _eventTimer = Timer(const Duration(milliseconds: 120), () {
+          if (mounted) unawaited(_refresh());
+        });
+      });
       unawaited(_refresh());
     });
   }
 
   @override
   void dispose() {
+    _eventTimer?.cancel();
     _sub?.cancel();
     super.dispose();
   }
 
-  Future<void> _refresh() async {
-    final client = AppScope.of(context).client;
-    if (client.phase != Phase.online) {
-      if (mounted) {
-        setState(() {
-          _items = client.botInbox;
-          _loading = false;
-        });
-      }
-      return;
+  Future<void> _refresh() {
+    if (_refreshTask != null) {
+      _pendingRefresh = true;
+      return _refreshTask!;
     }
+    final task = _doRefresh();
+    _refreshTask = task;
+    return task;
+  }
+
+  Future<void> _doRefresh() async {
     try {
-      final list = await client.listBotInbox();
-      if (mounted) {
-        setState(() {
-          _items = list;
-          _loading = false;
-        });
+      while (true) {
+        _pendingRefresh = false;
+        if (!mounted) return;
+        final client = AppScope.of(context).client;
+        if (client.phase != Phase.online) {
+          if (mounted) {
+            setState(() {
+              _items = client.botInbox;
+              _loading = false;
+            });
+          }
+          return;
+        }
+        final seq = ++_reqSeq;
+        try {
+          final list = await client.listBotInbox();
+          if (mounted && seq == _reqSeq) {
+            setState(() {
+              _items = list;
+              _loading = false;
+            });
+          }
+        } on Object {
+          if (mounted && seq == _reqSeq) setState(() => _loading = false);
+        }
+        if (!_pendingRefresh || !mounted) break;
       }
-    } on Object {
-      if (mounted) setState(() => _loading = false);
+    } finally {
+      _refreshTask = null;
     }
   }
 

@@ -172,9 +172,9 @@ func (c *Session) ActiveHandoffSnapshot() ActiveHandoffInfo {
 	if a == nil || (a.phase != PhasePreparing && a.phase != PhaseRunning) {
 		return ActiveHandoffInfo{}
 	}
-	partial := a.text
+	partial := a.text.String()
 	if partial == "" {
-		partial = a.streamText
+		partial = a.streamText.String()
 	}
 	var toolParts []string
 	for _, tr := range a.trace {

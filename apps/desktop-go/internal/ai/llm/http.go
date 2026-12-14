@@ -69,6 +69,11 @@ func PostJSON(ctx context.Context, a PostJSONArgs) (*Response, string, error) {
 		Body: res.Body, URL: a.URL, RequestBodyValues: a.Body, ctx: ctx}
 	if res.StatusCode < 200 || res.StatusCode > 299 {
 		defer res.Body.Close()
+		if a.Failed == nil {
+			return nil, content, &APICallError{Message: r.StatusText, StatusCode: r.Status,
+				URL: a.URL, ResponseHeaders: r.Headers, RequestBodyValues: a.Body,
+				IsRetryable: DefaultRetryable(r.Status)}
+		}
 		apiErr, herr := a.Failed(r)
 		if herr != nil {
 			if IsAbortError(herr) {
@@ -148,12 +153,17 @@ func FetchError(ctx context.Context, err error, url string, body any) error {
 
 // readText is readResponseBodyAsText (TextDecoder, replacement mode).
 func (r *Response) readText() (string, error) {
-	b, err := io.ReadAll(r.Body)
+	const maxTextBodyBytes = 64 << 20
+	b, err := io.ReadAll(io.LimitReader(r.Body, maxTextBodyBytes+1))
 	if err != nil {
 		if r.ctx.Err() != nil {
 			return "", ErrAborted()
 		}
 		return "", err
+	}
+	if len(b) > maxTextBodyBytes {
+		return "", &APICallError{Message: "Response body exceeded 64 MiB limit", StatusCode: r.Status,
+			URL: r.URL, ResponseHeaders: r.Headers, RequestBodyValues: r.RequestBodyValues}
 	}
 	var d util.TextDecoder
 	return d.Decode(b) + d.Flush(), nil
@@ -262,7 +272,10 @@ func (r *Response) EventStream(schema Schema) <-chan StreamItem {
 					select {
 					case ch <- it:
 					case <-r.ctx.Done():
-						ch <- StreamItem{Err: ErrAborted()}
+						select {
+						case ch <- StreamItem{Err: ErrAborted()}:
+						default:
+						}
 						return
 					}
 				}
@@ -272,13 +285,28 @@ func (r *Response) EventStream(schema Schema) <-chan StreamItem {
 				if s := dec.Flush(); s != "" {
 					p.Feed(s)
 					for _, it := range out {
-						ch <- it
+						select {
+						case ch <- it:
+						case <-r.ctx.Done():
+							select {
+							case ch <- StreamItem{Err: ErrAborted()}:
+							default:
+							}
+							return
+						}
 					}
 				}
 				return
 			}
 			if err != nil {
-				ch <- StreamItem{Err: r.streamReadError(err)}
+				select {
+				case ch <- StreamItem{Err: r.streamReadError(err)}:
+				case <-r.ctx.Done():
+					select {
+					case ch <- StreamItem{Err: ErrAborted()}:
+					default:
+					}
+				}
 				return
 			}
 		}

@@ -246,7 +246,7 @@ func (s *Service) Clusters() []Cluster {
 	s.mu.Lock()
 	convSessions := make(map[string]*Session, len(s.byConv))
 	for convID, sid := range s.byConv {
-		if sess := s.sessions[sid]; sess != nil {
+		if sess := s.sessionLocked(sid); sess != nil {
 			convSessions[convID] = cloneSession(sess)
 		}
 	}

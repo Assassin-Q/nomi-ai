@@ -524,10 +524,14 @@ func DecodeChat(body any) *ir.Request {
 			parts = append(parts, chatContent(m.Get("content"))...)
 			for _, tc := range u.AsArr(m.Get("tool_calls")) {
 				fn := u.AsObj(tc.Get("function"))
-				parts = append(parts, ir.Part{
+				p := ir.Part{
 					Kind: "tool_call", ID: sp(cid(tc.Get("id"))), Name: sp(u.Str(fn.Get("name"))),
 					Args: sp(u.Stringify(u.ParseArgs(fn.Get("arguments")))),
-				})
+				}
+				if sig := u.Str(u.AsObj(u.AsObj(tc.Get("extra_content")).Get("google")).Get("thought_signature")); sig != "" {
+					p.Signature = sp(sig)
+				}
+				parts = append(parts, p)
 			}
 			pushMessage(&messages, "assistant", parts)
 		case "tool":
@@ -642,7 +646,7 @@ func DecodeGemini(body any, opts GeminiOpts) *ir.Request {
 			if text, ok := p.Get("text").(string); ok {
 				if p.Get("thought") == true {
 					parts = append(parts, ir.Part{Kind: "thinking", Text: sp(text), Signature: sig})
-				} else if text != "" {
+				} else if text != "" || sig != nil {
 					parts = append(parts, ir.Part{Kind: "text", Text: sp(text), Signature: sig})
 				}
 			} else if u.Truthy(p.Get("inlineData")) {

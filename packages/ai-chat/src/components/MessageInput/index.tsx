@@ -142,7 +142,7 @@ const MessageInputImpl: React.FC<MessageInputProps> = ({
   useLocale();
   const bindings = useShortcutBindings();
   // 单测等未传 draftStore 时用组件内私有桶，行为等同原来的本地 useState
-  const localDraftStore = useRef(createComposerDraftStore()).current;
+  const [localDraftStore] = useState(createComposerDraftStore);
   const activeDraftStore = draftStore ?? localDraftStore;
   const activeDraftKey = draftKey ?? SHARED_UNSENT;
   // 锁住的草稿（放回等确认期间）：这个输入栏读写它自己的那份，不改已经交出去的那份

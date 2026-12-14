@@ -100,7 +100,69 @@ export function isRuntimeStateSnapshot(value: unknown): value is RuntimeStateSna
   );
 }
 
-/** 将内核 runtimeState 字段投影到 ManagedRuntimeView 上 */
+function sameJsonValue(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true;
+  if (a === null || b === null || typeof a !== 'object' || typeof b !== 'object') return false;
+  if (Array.isArray(a) || Array.isArray(b)) {
+    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++) {
+      if (!sameJsonValue(a[i], b[i])) return false;
+    }
+    return true;
+  }
+  const ao = a as Record<string, unknown>;
+  const bo = b as Record<string, unknown>;
+  const aKeys = Object.keys(ao);
+  const bKeys = Object.keys(bo);
+  if (aKeys.length !== bKeys.length) return false;
+  for (const k of aKeys) {
+    if (!Object.prototype.hasOwnProperty.call(bo, k) || !sameJsonValue(ao[k], bo[k])) {
+      return false;
+    }
+  }
+  return true;
+}
+
+export function sameManagedRuntimeView(
+  a: ManagedRuntimeView | null,
+  b: ManagedRuntimeView | null,
+): boolean {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  return (
+    a.supported === b.supported &&
+    a.managed === b.managed &&
+    a.backend === b.backend &&
+    a.source === b.source &&
+    a.phase === b.phase &&
+    a.recovery === b.recovery &&
+    a.generation === b.generation &&
+    a.detail === b.detail &&
+    a.busy === b.busy &&
+    a.error === b.error &&
+    a.model === b.model &&
+    a.accountId === b.accountId &&
+    a.permissionMode === b.permissionMode &&
+    a.effort === b.effort &&
+    a.longContext === b.longContext &&
+    a.contextLimit === b.contextLimit &&
+    a.contextTokens === b.contextTokens &&
+    a.contextWindow === b.contextWindow &&
+    a.choices === b.choices &&
+    sameJsonValue(a.token, b.token) &&
+    sameJsonValue(a.status, b.status) &&
+    sameJsonValue(a.notice, b.notice) &&
+    sameJsonValue(a.commands, b.commands) &&
+    sameJsonValue(a.approvals, b.approvals) &&
+    sameJsonValue(a.approvalDetails, b.approvalDetails) &&
+    sameJsonValue(a.failedRequest, b.failedRequest) &&
+    sameJsonValue(a.pendingSwitch, b.pendingSwitch) &&
+    sameJsonValue(a.lastSwitch, b.lastSwitch) &&
+    sameJsonValue(a.capabilities, b.capabilities)
+  );
+}
+
+/** 将内核 runtimeState 字段投影到 ManagedRuntimeView 上（不带高频流式正文/轨迹，避免触发控件重渲染风暴） */
 function projectRuntimeFields(
   base: ManagedRuntimeView,
   state: RuntimeStateSnapshot,
@@ -119,9 +181,6 @@ function projectRuntimeFields(
     effort: state.effort,
     longContext: state.longContext,
     contextLimit: state.contextLimit,
-    partial: state.partial,
-    thinking: state.thinking,
-    thinkingActive: state.thinkingActive,
     contextTokens: state.contextTokens,
     contextWindow: state.contextWindow,
     status: state.status,
@@ -130,7 +189,6 @@ function projectRuntimeFields(
     token: state.token,
     approvals: state.approvals,
     approvalDetails: state.approvalDetails,
-    trace: state.trace,
     failedRequest: state.failedRequest,
     pendingSwitch: state.pendingSwitch,
     lastSwitch: state.lastSwitch,
@@ -191,6 +249,9 @@ export function applyRuntimeState(
     backend: state.backend,
     error: undefined,
   };
+  if (sameManagedRuntimeView(prev, updated)) {
+    return prev;
+  }
   if (conversationId) {
     setManagedViewCache(conversationId, updated);
   }
@@ -225,6 +286,9 @@ export function mergeRunningRuntimeState(
     prev.generation === state.generation
   ) {
     const updated = projectRuntimeFields(prev, state, true);
+    if (sameManagedRuntimeView(prev, updated)) {
+      return prev;
+    }
     setManagedViewCache(conversationId, updated);
     return updated;
   }

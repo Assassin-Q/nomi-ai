@@ -242,6 +242,8 @@ class _BotRunsScreenState extends State<BotRunsScreen> {
   late List<BotRunSummary> _runs = List.of(widget.initialRuns);
   bool _loading = false;
   int _filter = 0; // 0: all, 1: active, 2: failed
+  Future<void>? _refreshTask;
+  int _reqSeq = 0;
 
   @override
   void initState() {
@@ -251,20 +253,30 @@ class _BotRunsScreenState extends State<BotRunsScreen> {
     });
   }
 
-  Future<void> _refresh() async {
-    final client = AppScope.of(context).client;
-    if (client.phase != Phase.online) return;
-    setState(() => _loading = true);
+  Future<void> _refresh() {
+    if (_refreshTask != null) return _refreshTask!;
+    final task = _doRefresh();
+    _refreshTask = task;
+    return task;
+  }
+
+  Future<void> _doRefresh() async {
+    final seq = ++_reqSeq;
     try {
+      final client = AppScope.of(context).client;
+      if (client.phase != Phase.online) return;
+      setState(() => _loading = true);
       final tl = await client.getBotTimeline(widget.bot.id);
-      if (mounted && tl != null) {
+      if (mounted && seq == _reqSeq) {
         setState(() {
-          _runs = tl.runs.reversed.toList();
+          if (tl != null) _runs = tl.runs.reversed.toList();
           _loading = false;
         });
       }
     } on Object {
-      if (mounted) setState(() => _loading = false);
+      if (mounted && seq == _reqSeq) setState(() => _loading = false);
+    } finally {
+      _refreshTask = null;
     }
   }
 
@@ -385,6 +397,8 @@ class _BotDlqScreenState extends State<BotDlqScreen> {
   bool _loading = true;
   bool _busy = false;
   List<BotDlqItem> _items = const [];
+  Future<void>? _refreshTask;
+  int _reqSeq = 0;
 
   @override
   void initState() {
@@ -394,22 +408,32 @@ class _BotDlqScreenState extends State<BotDlqScreen> {
     });
   }
 
-  Future<void> _refresh() async {
-    final client = AppScope.of(context).client;
-    if (client.phase != Phase.online) {
-      if (mounted) setState(() => _loading = false);
-      return;
-    }
+  Future<void> _refresh() {
+    if (_refreshTask != null) return _refreshTask!;
+    final task = _doRefresh();
+    _refreshTask = task;
+    return task;
+  }
+
+  Future<void> _doRefresh() async {
+    final seq = ++_reqSeq;
     try {
+      final client = AppScope.of(context).client;
+      if (client.phase != Phase.online) {
+        if (mounted) setState(() => _loading = false);
+        return;
+      }
       final list = await client.listBotDlq(botId: widget.botId);
-      if (mounted) {
+      if (mounted && seq == _reqSeq) {
         setState(() {
           _items = list;
           _loading = false;
         });
       }
     } on Object {
-      if (mounted) setState(() => _loading = false);
+      if (mounted && seq == _reqSeq) setState(() => _loading = false);
+    } finally {
+      _refreshTask = null;
     }
   }
 
@@ -549,6 +573,8 @@ class _BotLedgerScreenState extends State<BotLedgerScreen> {
   final _searchCtrl = TextEditingController();
   bool _loading = true;
   List<BotLedgerRecord> _records = const [];
+  Timer? _searchDebounce;
+  int _reqSeq = 0;
 
   @override
   void initState() {
@@ -560,8 +586,16 @@ class _BotLedgerScreenState extends State<BotLedgerScreen> {
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
     _searchCtrl.dispose();
     super.dispose();
+  }
+
+  void _onSearchChanged() {
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 250), () {
+      if (mounted) unawaited(_refresh());
+    });
   }
 
   Future<void> _refresh() async {
@@ -570,16 +604,17 @@ class _BotLedgerScreenState extends State<BotLedgerScreen> {
       if (mounted) setState(() => _loading = false);
       return;
     }
+    final seq = ++_reqSeq;
     try {
       final list = await client.listBotLedger(botId: widget.botId, query: _searchCtrl.text.trim());
-      if (mounted) {
+      if (mounted && seq == _reqSeq) {
         setState(() {
           _records = list;
           _loading = false;
         });
       }
     } on Object {
-      if (mounted) setState(() => _loading = false);
+      if (mounted && seq == _reqSeq) setState(() => _loading = false);
     }
   }
 
@@ -608,7 +643,7 @@ class _BotLedgerScreenState extends State<BotLedgerScreen> {
               child: TextField(
                 key: const Key('bot-ledger-search'),
                 controller: _searchCtrl,
-                onChanged: (_) => unawaited(_refresh()),
+                onChanged: (_) => _onSearchChanged(),
                 decoration: InputDecoration(
                   hintText: s.botsLedgerSearchHint,
                   isDense: true,
@@ -697,6 +732,7 @@ class _BlackboardsScreenState extends State<BlackboardsScreen> {
   List<BlackboardSummary> _boards = const [];
   String _selectedId = '';
   BlackboardEntriesData? _detail;
+  int _reqSeq = 0;
 
   @override
   void initState() {
@@ -712,9 +748,10 @@ class _BlackboardsScreenState extends State<BlackboardsScreen> {
       if (mounted) setState(() => _loading = false);
       return;
     }
+    final seq = ++_reqSeq;
     try {
       final list = await client.listBlackboards();
-      if (!mounted) return;
+      if (!mounted || seq != _reqSeq) return;
       final nextId = (_selectedId.isNotEmpty && list.any((b) => b.id == _selectedId))
           ? _selectedId
           : (list.isNotEmpty ? list.first.id : '');
@@ -722,7 +759,7 @@ class _BlackboardsScreenState extends State<BlackboardsScreen> {
       if (nextId.isNotEmpty) {
         detail = await client.getBlackboardEntries(nextId);
       }
-      if (!mounted) return;
+      if (!mounted || seq != _reqSeq) return;
       setState(() {
         _boards = list;
         _selectedId = nextId;
@@ -730,7 +767,7 @@ class _BlackboardsScreenState extends State<BlackboardsScreen> {
         _loading = false;
       });
     } on Object {
-      if (mounted) setState(() => _loading = false);
+      if (mounted && seq == _reqSeq) setState(() => _loading = false);
     }
   }
 

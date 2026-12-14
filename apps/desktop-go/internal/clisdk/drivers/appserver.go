@@ -36,7 +36,8 @@ type appTurn struct {
 	localID      string
 	serverID     *string
 	started      *util.Future[struct{}]
-	text         string
+	text         strings.Builder
+	hasNonSpace  bool
 	lastItem     *string
 	totalsBefore *CodexTokenTotals
 	lastError    *string
@@ -140,7 +141,12 @@ func (d *AppServerDriver) CurrentTurnID() *string {
 func (d *AppServerDriver) buildEmitLocked(ev Json) SessionEvent {
 	turn := d.turn
 	if turn != nil {
-		turn.text = clisdk.AppendText(turn.text, ev)
+		clisdk.AppendTextTo(&turn.text, ev)
+		if !turn.hasNonSpace && turn.text.Len() > 0 {
+			if strings.TrimSpace(util.Str(ev.Get("text"))) != "" {
+				turn.hasNonSpace = true
+			}
+		}
 	}
 	e := O("kind", "harness", "event", ev)
 	if turn != nil {
@@ -313,7 +319,7 @@ func (d *AppServerDriver) onNotification(method string, params Json) {
 			itemID = &s
 		}
 		delta, _ := params.Get("delta").(string)
-		if !eqStrPtr(itemID, turn.lastItem) && strings.TrimSpace(turn.text) != "" {
+		if !eqStrPtr(itemID, turn.lastItem) && turn.hasNonSpace {
 			emitEvs = append(emitEvs, d.buildEmitLocked(O("type", "text-delta", "text", "\n\n")))
 		}
 		turn.lastItem = itemID
@@ -526,7 +532,7 @@ func (d *AppServerDriver) finishLocked(turn *appTurn, done any) ([]*util.Future[
 	if d.ThreadID != nil {
 		tid = *d.ThreadID
 	}
-	r := O("turnId", turn.localID, "stopReason", status, "text", turn.text, "sessionId", tid)
+	r := O("turnId", turn.localID, "stopReason", status, "text", turn.text.String(), "sessionId", tid)
 	if turn.serverID != nil && *turn.serverID != "" {
 		r.Set("cliTurnId", *turn.serverID)
 	} else if turn.serverID == nil {

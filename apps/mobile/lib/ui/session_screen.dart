@@ -83,6 +83,7 @@ class _SessionScreenState extends State<SessionScreen> {
   String? _lastId;
   String? _pendingBottom;
   final _anchor = _Anchor();
+  String _lastComposerText = '';
 
   @override
   void initState() {
@@ -93,13 +94,20 @@ class _SessionScreenState extends State<SessionScreen> {
   }
 
   void _onTextChanged() {
-    final trimmedLeft = _text.text.trimLeft();
-    final slashCandidate = trimmedLeft.startsWith('/') && !trimmedLeft.contains(' ') && !trimmedLeft.contains('\n');
-    if (slashCandidate != _showSlash) {
-      _showSlash = slashCandidate;
+    final rawText = _text.text;
+    var nextSlash = _showSlash;
+    if (rawText != _lastComposerText) {
+      _lastComposerText = rawText;
+      final trimmedLeft = rawText.trimLeft();
+      nextSlash = trimmedLeft.startsWith('/') && !trimmedLeft.contains(' ') && !trimmedLeft.contains('\n');
     }
-    _atQuery = widget.summary.id.startsWith('c:') ? _atQueryOf(_text) : null;
-    setState(() {});
+    final nextAt = widget.summary.id.startsWith('c:') ? _atQueryOf(_text) : null;
+    if (nextSlash != _showSlash || nextAt != _atQuery) {
+      setState(() {
+        _showSlash = nextSlash;
+        _atQuery = nextAt;
+      });
+    }
   }
 
   static String? _atQueryOf(TextEditingController ctrl) {
@@ -2572,53 +2580,60 @@ class Composer extends StatelessWidget {
     final s = S.of(context);
     final c = context.colors;
     final t = context.type;
-    final hasText = controller.text.trim().isNotEmpty;
-    final hasContent = hasText || attachments.isNotEmpty;
-    final canSend = online && !sending && hasContent;
-    final showStop = online && running && !hasContent;
 
     final fallbackBackend = backendName(backend).isNotEmpty ? backendName(backend) : 'Nomi';
     final modelText = modelDisplay.isNotEmpty ? modelDisplay : fallbackBackend;
     final effortText = effort.isNotEmpty ? s.effortLabel(effort) : '';
     final fullLabel = effortText.isNotEmpty ? '$modelText · $effortText' : modelText;
     final folderText = projectLabel.isNotEmpty ? projectLabel : s.folderUnbound;
+    final thumbCacheW = (56 * MediaQuery.devicePixelRatioOf(context).clamp(1.0, 3.0)).round();
 
-    final Widget action = showStop
-        ? IconButton(
-            key: const Key('composer-stop'),
-            tooltip: s.stop,
-            onPressed: onStop,
-            style: IconButton.styleFrom(
-              backgroundColor: c.brand,
-              foregroundColor: c.onBrand,
-              fixedSize: const Size.square(32),
-              minimumSize: const Size.square(32),
-              padding: EdgeInsets.zero,
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            ),
-            icon: NomiIcon(NomiIconData.playerStop, size: IconSizes.sm, color: c.onBrand),
-          )
-        : IconButton(
-            key: const Key('composer-send'),
-            tooltip: s.send,
-            onPressed: canSend ? onSend : null,
-            style: IconButton.styleFrom(
-              backgroundColor: c.accent,
-              foregroundColor: c.onAccent,
-              disabledBackgroundColor: c.border,
-              disabledForegroundColor: c.surface,
-              fixedSize: const Size.square(32),
-              minimumSize: const Size.square(32),
-              padding: EdgeInsets.zero,
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            ),
-            icon: NomiIcon(
-              NomiIconData.arrowUp,
-              size: IconSizes.md,
-              color: canSend ? c.onAccent : c.surface,
-              strokeWidth: 2.0,
-            ),
-          );
+    Widget buildActionButton(bool hasText) {
+      final hasContent = hasText || attachments.isNotEmpty;
+      final canSend = online && !sending && hasContent;
+      final showStop = online && running && !hasContent;
+      final Widget action = showStop
+          ? IconButton(
+              key: const Key('composer-stop'),
+              tooltip: s.stop,
+              onPressed: onStop,
+              style: IconButton.styleFrom(
+                backgroundColor: c.brand,
+                foregroundColor: c.onBrand,
+                fixedSize: const Size.square(32),
+                minimumSize: const Size.square(32),
+                padding: EdgeInsets.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              icon: NomiIcon(NomiIconData.playerStop, size: IconSizes.sm, color: c.onBrand),
+            )
+          : IconButton(
+              key: const Key('composer-send'),
+              tooltip: s.send,
+              onPressed: canSend ? onSend : null,
+              style: IconButton.styleFrom(
+                backgroundColor: c.accent,
+                foregroundColor: c.onAccent,
+                disabledBackgroundColor: c.border,
+                disabledForegroundColor: c.surface,
+                fixedSize: const Size.square(32),
+                minimumSize: const Size.square(32),
+                padding: EdgeInsets.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              icon: NomiIcon(
+                NomiIconData.arrowUp,
+                size: IconSizes.md,
+                color: canSend ? c.onAccent : c.surface,
+                strokeWidth: 2.0,
+              ),
+            );
+      return AnimatedSwitcher(
+        duration: Motion.fast,
+        transitionBuilder: (child, a) => ScaleTransition(scale: a, child: child),
+        child: KeyedSubtree(key: ValueKey(showStop), child: action),
+      );
+    }
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(Space.page, Space.x2, Space.page, Space.x2_5),
@@ -2819,10 +2834,12 @@ class Composer extends StatelessWidget {
                             ClipRRect(
                               borderRadius: BorderRadius.circular(Radii.sm),
                               child: Image.memory(
-                                Uint8List.fromList(attachments[i].bytes),
+                                attachments[i].bytes,
                                 width: 56,
                                 height: 56,
                                 fit: BoxFit.cover,
+                                cacheWidth: thumbCacheW,
+                                gaplessPlayback: true,
                               ),
                             ),
                             Positioned(
@@ -3043,10 +3060,9 @@ class Composer extends StatelessWidget {
                         ),
                         const SizedBox(width: Space.x1),
                       ],
-                      AnimatedSwitcher(
-                        duration: Motion.fast,
-                        transitionBuilder: (child, a) => ScaleTransition(scale: a, child: child),
-                        child: KeyedSubtree(key: ValueKey(showStop), child: action),
+                      ValueListenableBuilder<TextEditingValue>(
+                        valueListenable: controller,
+                        builder: (_, value, _) => buildActionButton(value.text.trim().isNotEmpty),
                       ),
                     ],
                   ),
@@ -3076,36 +3092,80 @@ class _MessageImagesStrip extends StatelessWidget {
   }
 }
 
-class _MessageImageThumb extends StatelessWidget {
+class _MessageImageThumb extends StatefulWidget {
   const _MessageImageThumb({required this.image});
   final MessageImage image;
 
   @override
-  Widget build(BuildContext context) {
-    if (image.localBytes != null && image.localBytes!.isNotEmpty) {
-      final bytes = Uint8List.fromList(image.localBytes!);
-      return _wrapPreview(context, bytes, Image.memory(bytes, width: 120, height: 90, fit: BoxFit.cover));
+  State<_MessageImageThumb> createState() => _MessageImageThumbState();
+}
+
+class _MessageImageThumbState extends State<_MessageImageThumb> {
+  Uint8List? _bytes;
+
+  @override
+  void initState() {
+    super.initState();
+    _resolveBytes();
+  }
+
+  @override
+  void didUpdateWidget(_MessageImageThumb oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.image.localBytes, widget.image.localBytes) ||
+        oldWidget.image.thumb != widget.image.thumb) {
+      _resolveBytes();
     }
-    if (image.thumb.startsWith('data:image/')) {
+  }
+
+  void _resolveBytes() {
+    final local = widget.image.localBytes;
+    if (local != null && local.isNotEmpty) {
+      _bytes = local;
+      return;
+    }
+    final thumb = widget.image.thumb;
+    if (thumb.startsWith('data:image/')) {
       try {
-        final bytes = UriData.parse(image.thumb).contentAsBytes();
-        return _wrapPreview(context, bytes, Image.memory(bytes, width: 120, height: 90, fit: BoxFit.cover));
+        _bytes = UriData.parse(thumb).contentAsBytes();
+        return;
       } on Object {
         // Fall through to remote asset URL.
       }
-    }
-    if (image.thumb.isNotEmpty) {
+    } else if (thumb.isNotEmpty) {
       try {
-        final bytes = base64Decode(image.thumb);
-        return _wrapPreview(context, bytes, Image.memory(bytes, width: 120, height: 90, fit: BoxFit.cover));
+        _bytes = base64Decode(thumb);
+        return;
       } on Object {
         // Ignore invalid base64.
       }
     }
-    if (image.url.isNotEmpty) {
+    _bytes = null;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bytes = _bytes;
+    if (bytes != null && bytes.isNotEmpty) {
+      final dpr = MediaQuery.devicePixelRatioOf(context).clamp(1.0, 3.0);
+      final thumbCacheW = (120 * dpr).round();
+      return _wrapPreview(
+        context,
+        bytes,
+        Image.memory(
+          bytes,
+          width: 120,
+          height: 90,
+          fit: BoxFit.cover,
+          cacheWidth: thumbCacheW,
+          gaplessPlayback: true,
+        ),
+      );
+    }
+    if (widget.image.url.isNotEmpty) {
       return SizedBox(
         width: 140,
-        child: MarkdownImage(src: image.url),
+        child: MarkdownImage(src: widget.image.url),
       );
     }
     return const SizedBox.shrink();
@@ -3115,10 +3175,18 @@ class _MessageImageThumb extends StatelessWidget {
     return GestureDetector(
       onTap: () => showDialog<void>(
         context: context,
-        builder: (ctx) => GestureDetector(
-          onTap: () => Navigator.of(ctx).pop(),
-          child: InteractiveViewer(child: Center(child: Image.memory(bytes))),
-        ),
+        builder: (ctx) {
+          final fullCacheW =
+              (MediaQuery.sizeOf(ctx).width * MediaQuery.devicePixelRatioOf(ctx).clamp(1.0, 3.0) * 2)
+                  .round()
+                  .clamp(720, 2400);
+          return GestureDetector(
+            onTap: () => Navigator.of(ctx).pop(),
+            child: InteractiveViewer(
+              child: Center(child: Image.memory(bytes, cacheWidth: fullCacheW)),
+            ),
+          );
+        },
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(Radii.sm),

@@ -98,6 +98,10 @@ class MainActivity : FlutterActivity() {
                     fgStartRequestedThisTransition = false
                     backgroundChannel?.invokeMethod("onForegroundServiceFailed", null)
                 }
+                KeepAliveService.ACTION_FGS_STOPPED -> {
+                    fgStartRequestedThisTransition = false
+                    backgroundChannel?.invokeMethod("onForegroundServiceStopped", null)
+                }
             }
         }
     }
@@ -251,6 +255,7 @@ class MainActivity : FlutterActivity() {
         val filter = IntentFilter().apply {
             addAction(KeepAliveService.ACTION_FGS_STARTED)
             addAction(KeepAliveService.ACTION_FGS_FAILED)
+            addAction(KeepAliveService.ACTION_FGS_STOPPED)
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             registerReceiver(actionReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
@@ -847,7 +852,12 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onResume() {
+        val shouldStop = fgStartRequestedThisTransition || KeepAliveService.isRunning
         fgStartRequestedThisTransition = false
+        if (shouldStop) {
+            KeepAliveService.stop(this)
+            backgroundChannel?.invokeMethod("onForegroundServiceStopped", null)
+        }
         super.onResume()
         notifyCapabilitiesChanged()
         drainPendingNotificationAction()

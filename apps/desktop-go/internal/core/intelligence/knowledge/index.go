@@ -1,6 +1,7 @@
 package knowledge
 
 import (
+	"container/heap"
 	"database/sql"
 	"encoding/binary"
 	"encoding/json"
@@ -160,14 +161,97 @@ func initSchema(db *sql.DB) error {
 			vec BLOB
 		)`,
 		`CREATE INDEX IF NOT EXISTS idx_chunks_doc_ord ON chunks(doc_id, ord)`,
-		`CREATE VIRTUAL TABLE IF NOT EXISTS chunks_fts USING fts5(chunk_id UNINDEXED, tokens, tokenize="unicode61 tokenchars '_'")`,
 	}
 	for _, stmt := range stmts {
 		if _, err := db.Exec(stmt); err != nil {
 			return err
 		}
 	}
-	return nil
+	return ensureFTSRowidV2(db)
+}
+
+func ensureFTSRowidV2(db *sql.DB) error {
+	var done string
+	if err := db.QueryRow(`SELECT v FROM meta WHERE k = 'fts_rowid_v2'`).Scan(&done); err == nil && done == "1" {
+		_, err = db.Exec(`CREATE VIRTUAL TABLE IF NOT EXISTS chunks_fts USING fts5(tokens, tokenize="unicode61 tokenchars '_'")`)
+		return err
+	}
+	tx, err := db.Begin()
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	if _, err := tx.Exec(`DROP TABLE IF EXISTS chunks_fts_v2`); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`CREATE VIRTUAL TABLE chunks_fts_v2 USING fts5(tokens, tokenize="unicode61 tokenchars '_'")`); err != nil {
+		return err
+	}
+	stmt, err := tx.Prepare(`INSERT INTO chunks_fts_v2(rowid, tokens) VALUES(?, ?)`)
+	if err != nil {
+		return err
+	}
+	defer stmt.Close()
+
+	type ftsBatchRow struct {
+		rid   int64
+		title string
+		text  string
+	}
+	var lastRowID int64
+	for {
+		rows, err := tx.Query(
+			`SELECT c.rowid, d.title, c.text
+			 FROM chunks c
+			 JOIN docs d ON d.id = c.doc_id
+			 WHERE c.rowid > ?
+			 ORDER BY c.rowid ASC
+			 LIMIT 500`,
+			lastRowID,
+		)
+		if err != nil {
+			return err
+		}
+		var batch []ftsBatchRow
+		for rows.Next() {
+			var r ftsBatchRow
+			if err := rows.Scan(&r.rid, &r.title, &r.text); err != nil {
+				_ = rows.Close()
+				return err
+			}
+			batch = append(batch, r)
+			lastRowID = r.rid
+		}
+		if err := rows.Err(); err != nil {
+			_ = rows.Close()
+			return err
+		}
+		_ = rows.Close()
+		if len(batch) == 0 {
+			break
+		}
+		for _, r := range batch {
+			toks := strings.Join(Tokenize(r.title+"\n"+r.text), " ")
+			if _, err := stmt.Exec(r.rid, toks); err != nil {
+				return err
+			}
+		}
+		if len(batch) < 500 {
+			break
+		}
+	}
+	_ = stmt.Close()
+	if _, err := tx.Exec(`DROP TABLE IF EXISTS chunks_fts`); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`ALTER TABLE chunks_fts_v2 RENAME TO chunks_fts`); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`INSERT OR REPLACE INTO meta(k, v) VALUES('fts_rowid_v2', '1')`); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 func (x *KnowledgeIndex) Close() error {
@@ -293,7 +377,7 @@ func (x *KnowledgeIndex) migrateLegacyJSON(legacyJSON string) {
 }
 
 func putTx(tx *sql.Tx, d *DocRec) error {
-	if _, err := tx.Exec(`DELETE FROM chunks_fts WHERE chunk_id IN (SELECT id FROM chunks WHERE doc_id = ?)`, d.ID); err != nil {
+	if _, err := tx.Exec(`DELETE FROM chunks_fts WHERE rowid IN (SELECT rowid FROM chunks WHERE doc_id = ?)`, d.ID); err != nil {
 		return err
 	}
 	if _, err := tx.Exec(`DELETE FROM docs WHERE id = ?`, d.ID); err != nil {
@@ -322,7 +406,7 @@ func putTx(tx *sql.Tx, d *DocRec) error {
 		return err
 	}
 	defer stmtChunk.Close()
-	stmtFTS, err := tx.Prepare(`INSERT INTO chunks_fts(chunk_id, tokens) VALUES(?, ?)`)
+	stmtFTS, err := tx.Prepare(`INSERT INTO chunks_fts(rowid, tokens) VALUES(?, ?)`)
 	if err != nil {
 		return err
 	}
@@ -338,15 +422,41 @@ func putTx(tx *sql.Tx, d *DocRec) error {
 		if len(vec) > 0 {
 			vecBlob = encodeVecBytes(vec)
 		}
-		if _, err := stmtChunk.Exec(c.ID, d.ID, i, c.Text, c.Page, c.Offset, vecBlob); err != nil {
+		res, err := stmtChunk.Exec(c.ID, d.ID, i, c.Text, c.Page, c.Offset, vecBlob)
+		if err != nil {
+			return err
+		}
+		rid, err := res.LastInsertId()
+		if err != nil {
 			return err
 		}
 		toks := strings.Join(Tokenize(d.Title+"\n"+c.Text), " ")
-		if _, err := stmtFTS.Exec(c.ID, toks); err != nil {
+		if _, err := stmtFTS.Exec(rid, toks); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// GetMeta 仅查询 docs 表元数据（不读取分块正文与向量 BLOB），用于增量索引比对与打开文件。
+func (x *KnowledgeIndex) GetMeta(id string) (*DocRec, bool) {
+	x.mu.RLock()
+	defer x.mu.RUnlock()
+	if x.closed || x.db == nil {
+		return nil, false
+	}
+	var d DocRec
+	var ocrInt int
+	err := x.db.QueryRow(
+		`SELECT id, source_id, path, title, ext, mtime, size, indexed_at, status, error, ocr, embed_model, chunk_count
+		 FROM docs WHERE id = ?`, id,
+	).Scan(&d.ID, &d.SourceID, &d.Path, &d.Title, &d.Ext, &d.Mtime, &d.Size, &d.IndexedAt, &d.Status, &d.Error, &ocrInt, &d.EmbedModel, &d.ChunkCount)
+	if err != nil {
+		return nil, false
+	}
+	d.Ocr = ocrInt != 0
+	d.Chunks = []*ChunkRec{}
+	return &d, true
 }
 
 func (x *KnowledgeIndex) Get(id string) (*DocRec, bool) {
@@ -464,7 +574,7 @@ func (x *KnowledgeIndex) Remove(id string) {
 	if err != nil {
 		return
 	}
-	if _, err := tx.Exec(`DELETE FROM chunks_fts WHERE chunk_id IN (SELECT id FROM chunks WHERE doc_id = ?)`, id); err != nil {
+	if _, err := tx.Exec(`DELETE FROM chunks_fts WHERE rowid IN (SELECT rowid FROM chunks WHERE doc_id = ?)`, id); err != nil {
 		_ = tx.Rollback()
 		return
 	}
@@ -485,7 +595,7 @@ func (x *KnowledgeIndex) RemoveSource(sourceID string) int {
 	if err != nil {
 		return 0
 	}
-	if _, err := tx.Exec(`DELETE FROM chunks_fts WHERE chunk_id IN (SELECT c.id FROM chunks c JOIN docs d ON c.doc_id = d.id WHERE d.source_id = ?)`, sourceID); err != nil {
+	if _, err := tx.Exec(`DELETE FROM chunks_fts WHERE rowid IN (SELECT c.rowid FROM chunks c JOIN docs d ON c.doc_id = d.id WHERE d.source_id = ?)`, sourceID); err != nil {
 		_ = tx.Rollback()
 		return 0
 	}
@@ -578,9 +688,9 @@ func (x *KnowledgeIndex) searchBM25Locked(query string, sourceIDs []string) []Sc
 	clause, sArgs := sourceClause("d", sourceIDs)
 	args := append([]any{expr}, sArgs...)
 	rows, err := x.db.Query(
-		`SELECT f.chunk_id, -bm25(chunks_fts) AS score
+		`SELECT c.id, -bm25(chunks_fts) AS score
 		 FROM chunks_fts f
-		 JOIN chunks c ON c.id = f.chunk_id
+		 JOIN chunks c ON c.rowid = f.rowid
 		 JOIN docs d ON d.id = c.doc_id
 		 WHERE chunks_fts MATCH ?`+clause+`
 		 ORDER BY score DESC, d.seq ASC, c.ord ASC
@@ -599,6 +709,50 @@ func (x *KnowledgeIndex) searchBM25Locked(query string, sourceIDs []string) []Sc
 		}
 	}
 	return out
+}
+
+func cosineVecBlob(a []float32, blob []byte) float64 {
+	n := min(len(a), len(blob)/4)
+	if n == 0 {
+		return 0
+	}
+	var dot, na, nb float64
+	for i := 0; i < n; i++ {
+		x := float64(a[i])
+		y := float64(math.Float32frombits(binary.LittleEndian.Uint32(blob[4*i:])))
+		dot += x * y
+		na += x * x
+		nb += y * y
+	}
+	if na != 0 && nb != 0 {
+		return dot / math.Sqrt(na*nb)
+	}
+	return 0
+}
+
+type vecCand struct {
+	id    string
+	score float64
+	ord   int
+}
+
+type vecCandHeap []vecCand
+
+func (h vecCandHeap) Len() int { return len(h) }
+func (h vecCandHeap) Less(i, j int) bool {
+	if h[i].score != h[j].score {
+		return h[i].score < h[j].score
+	}
+	return h[i].ord > h[j].ord
+}
+func (h vecCandHeap) Swap(i, j int) { h[i], h[j] = h[j], h[i] }
+func (h *vecCandHeap) Push(x any)   { *h = append(*h, x.(vecCand)) }
+func (h *vecCandHeap) Pop() any {
+	old := *h
+	n := len(old)
+	x := old[n-1]
+	*h = old[:n-1]
+	return x
 }
 
 func (x *KnowledgeIndex) searchVecLocked(qv []float32, embedModel string, sourceIDs []string) []Scored {
@@ -627,32 +781,39 @@ func (x *KnowledgeIndex) searchVecLocked(qv []float32, embedModel string, source
 	}
 	defer rows.Close()
 
-	scored := []Scored{}
+	var top vecCandHeap
+	ord := 0
 	for rows.Next() {
 		var id string
 		var blob []byte
 		if err := rows.Scan(&id, &blob); err == nil && len(blob) >= 4 {
-			if sc := Cosine(qv, decodeVecBytes(blob)); sc > 0 {
-				scored = append(scored, Scored{ID: id, Score: sc})
+			if sc := cosineVecBlob(qv, blob); sc > 0.2 {
+				if len(top) < 60 {
+					heap.Push(&top, vecCand{id: id, score: sc, ord: ord})
+				} else if sc > top[0].score {
+					top[0] = vecCand{id: id, score: sc, ord: ord}
+					heap.Fix(&top, 0)
+				}
 			}
+			ord++
 		}
 	}
-	sort.SliceStable(scored, func(i, j int) bool { return scored[i].Score > scored[j].Score })
-	if len(scored) > 60 {
-		scored = scored[:60]
-	}
-	f := []Scored{}
-	for _, s := range scored {
-		if s.Score > 0.2 {
-			f = append(f, s)
+	sort.Slice(top, func(i, j int) bool {
+		if top[i].score != top[j].score {
+			return top[i].score > top[j].score
 		}
+		return top[i].ord < top[j].ord
+	})
+	out := make([]Scored, len(top))
+	for i, c := range top {
+		out[i] = Scored{ID: c.id, Score: c.score}
 	}
-	return f
+	return out
 }
 
 func (x *KnowledgeIndex) Search(query string, o SearchOpts) []Hit {
-	x.mu.Lock()
-	defer x.mu.Unlock()
+	x.mu.RLock()
+	defer x.mu.RUnlock()
 	if x.closed || x.db == nil {
 		return []Hit{}
 	}

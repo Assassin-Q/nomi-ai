@@ -180,8 +180,7 @@ func jsRealpath(p string) (string, error) {
 }
 
 type partialTurn struct {
-	text    string
-	breaks  []float64
+	cursor  cli.TextCursor
 	events  []*util.Obj
 	context *turnContextUsage
 	q       *turnQuality

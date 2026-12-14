@@ -1,6 +1,6 @@
 import { Icon } from '@nomi-ai/ui';
 import { IconFileCode2 as FileCode2 } from '@tabler/icons-react';
-import React, { createContext, useContext } from 'react';
+import React, { createContext, memo, useContext, useMemo } from 'react';
 
 import { useResourceContext } from '../../contexts/ResourceContext';
 import { resolveConversationFile, useWorkspaceFileIndex } from '../../services/workspaceFileIndex';
@@ -10,15 +10,18 @@ import styles from './Markdown.module.css';
 /** 当 <code> 已经处于 <a> 内部（如 [`label`](path)）时，不再重复绑定文件点击交互 */
 export const InsideConversationLinkContext = createContext(false);
 
-export const ConversationInlineCode: React.FC<
+const ConversationInlineCodeInner: React.FC<
   React.HTMLAttributes<HTMLElement> & { text: string }
 > = ({ text, children, className, ...rest }) => {
   const insideLink = useContext(InsideConversationLinkContext);
   const context = useResourceContext();
-  const roots = useWorkspaceFileIndex(insideLink ? null : context?.scope);
+  const scope = context?.scope;
+  const roots = useWorkspaceFileIndex(insideLink ? null : scope);
 
-  const resolved =
-    !insideLink && context ? resolveConversationFile(text, context.scope, roots) : null;
+  const resolved = useMemo(
+    () => (!insideLink && scope ? resolveConversationFile(text, scope, roots) : null),
+    [insideLink, scope, text, roots],
+  );
 
   if (!resolved || !context) {
     return (
@@ -57,3 +60,5 @@ export const ConversationInlineCode: React.FC<
     </code>
   );
 };
+
+export const ConversationInlineCode = memo(ConversationInlineCodeInner);

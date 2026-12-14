@@ -102,6 +102,14 @@ const smooth01 = (x: number) => {
 
 type Ctx = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
+function expandTriPt(x: number, y: number, cx: number, cy: number, out: number[]): void {
+  const vx = x - cx;
+  const vy = y - cy;
+  const l = Math.hypot(vx, vy) || 1;
+  out[0] = x + (vx / l) * 0.7;
+  out[1] = y + (vy / l) * 0.7;
+}
+
 /** Draw one source triangle mapped onto a destination triangle (affine), slightly expanded to hide seams. */
 function tri(
   ctx: Ctx,
@@ -130,16 +138,9 @@ function tri(
   // expand the clip triangle ~0.6px from its centroid so neighbours overlap (no hairline gaps)
   const cx = (dx0 + dx1 + dx2) / 3;
   const cy = (dy0 + dy1 + dy2) / 3;
-  const ex = (x: number, y: number, out: number[]) => {
-    const vx = x - cx;
-    const vy = y - cy;
-    const l = Math.hypot(vx, vy) || 1;
-    out[0] = x + (vx / l) * 0.7;
-    out[1] = y + (vy / l) * 0.7;
-  };
-  ex(dx0, dy0, T0);
-  ex(dx1, dy1, T1);
-  ex(dx2, dy2, T2);
+  expandTriPt(dx0, dy0, cx, cy, T0);
+  expandTriPt(dx1, dy1, cx, cy, T1);
+  expandTriPt(dx2, dy2, cx, cy, T2);
   ctx.save();
   ctx.beginPath();
   ctx.moveTo(T0[0], T0[1]);
@@ -568,10 +569,11 @@ export function bodySideFill(
   radius = 240,
 ): CanvasImageSource | null {
   const key = body as object;
-  const entry: Record<string, CanvasImageSource | null> = sideFillCache.get(key) ?? {};
-  sideFillCache.set(key, entry);
+  let entry: Record<string, CanvasImageSource | null> = sideFillCache.get(key) ?? {};
   const ck = shoulder ? `${side}p${Math.round(radius)}` : side;
   if (entry[ck] !== undefined) return entry[ck] ?? null;
+  if (Object.keys(entry).length >= 16) entry = {};
+  sideFillCache.set(key, entry);
   let out: CanvasImageSource | null;
   try {
     const bw = (body as { width: number }).width;

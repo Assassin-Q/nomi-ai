@@ -42,7 +42,7 @@
   z-index: 2;
   opacity: 0.22;
   transition: opacity var(--cd-duration-smooth) var(--cd-ease-out);
-  animation: cdComposerPrismSlide 8s linear infinite;
+  animation: cdComposerPrismSlide 8s linear 1;
   animation-play-state: paused;
 }
 
@@ -60,7 +60,7 @@
       transparent 340deg
     );
     background-size: auto;
-    animation: cdComposerPrismFlow 8s linear infinite;
+    animation: cdComposerPrismFlow 8s linear 1;
     animation-play-state: paused;
   }
 }

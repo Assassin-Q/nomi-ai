@@ -82,6 +82,7 @@ func probeHTTP(ctx context.Context, d ExternalAgentDriver, start time.Time) Prob
 		res.Error = err.Error()
 		return res
 	}
+	defer client.CloseIdleConnections()
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, targetURL, nil)
 	if err != nil {

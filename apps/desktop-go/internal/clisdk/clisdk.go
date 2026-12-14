@@ -94,10 +94,13 @@ func AnswerAllows(a Ev, options []Ev) *bool {
 
 var crlfSplit = regexp.MustCompile(`\r?\n`)
 
+const maxLineSplitterBytes = 32 << 20
+
 // LineSplitter splits a byte stream into lines.
 type LineSplitter struct {
-	mu    sync.Mutex
-	parts []string
+	mu       sync.Mutex
+	parts    []string
+	bufBytes int
 }
 
 // Push returns the newly completed lines (CRLF stripped).
@@ -108,20 +111,40 @@ func (l *LineSplitter) Push(chunk string) []string {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if !strings.Contains(chunk, "\n") {
+		if l.bufBytes+len(chunk) > maxLineSplitterBytes {
+			// Guard against an unterminated giant line triggering OOM.
+			l.parts = nil
+			l.bufBytes = 0
+			return []string{}
+		}
 		l.parts = append(l.parts, chunk)
+		l.bufBytes += len(chunk)
 		return []string{}
 	}
 	text := chunk
 	if len(l.parts) > 0 {
-		text = strings.Join(l.parts, "") + chunk
+		if l.bufBytes+len(chunk) > maxLineSplitterBytes {
+			l.parts = nil
+			l.bufBytes = 0
+			text = chunk
+		} else {
+			text = strings.Join(l.parts, "") + chunk
+		}
 	}
 	lines := crlfSplit.Split(text, -1)
 	rest := lines[len(lines)-1]
 	lines = lines[:len(lines)-1]
 	if rest != "" {
-		l.parts = []string{rest}
+		if len(rest) > maxLineSplitterBytes {
+			l.parts = nil
+			l.bufBytes = 0
+		} else {
+			l.parts = []string{rest}
+			l.bufBytes = len(rest)
+		}
 	} else {
 		l.parts = nil
+		l.bufBytes = 0
 	}
 	return lines
 }
@@ -132,6 +155,7 @@ func (l *LineSplitter) Take() string {
 	defer l.mu.Unlock()
 	rest := strings.Join(l.parts, "")
 	l.parts = nil
+	l.bufBytes = 0
 	return rest
 }
 
@@ -221,6 +245,19 @@ func AppendText(text string, ev Ev) string {
 		return util.Str(ev.Get("text"))
 	}
 	return text
+}
+
+// AppendTextTo appends the text of ev directly into sb without O(N^2) string copying.
+func AppendTextTo(sb *strings.Builder, ev Ev) {
+	switch ev.Get("type") {
+	case "text-delta":
+		sb.WriteString(util.Str(ev.Get("text")))
+	case "text":
+		if sb.Len() > 0 {
+			sb.WriteString("\n\n")
+		}
+		sb.WriteString(util.Str(ev.Get("text")))
+	}
 }
 
 // JSThrow = util.JSError（解析器以 panic(JSThrow) 表示 JS 抛出；事件源用 util.Dispatch 处理）。

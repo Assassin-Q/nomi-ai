@@ -7,6 +7,7 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"errors"
+	"io"
 	"math"
 	"net/http"
 	"sort"
@@ -76,6 +77,47 @@ func post(ctx context.Context, client *http.Client, ep Endpoint, path string, bo
 	return client.Do(req)
 }
 
+const maxVectorRespBytes = 16 << 20
+
+func readErrorSnippet(r io.Reader) string {
+	raw, _ := io.ReadAll(io.LimitReader(r, 4096))
+	if len(raw) == 0 {
+		return ""
+	}
+	var payload struct {
+		Error   any    `json:"error"`
+		Message string `json:"message"`
+		Detail  string `json:"detail"`
+	}
+	msg := ""
+	if json.Unmarshal(raw, &payload) == nil {
+		switch e := payload.Error.(type) {
+		case map[string]any:
+			if m, ok := e["message"].(string); ok {
+				msg = m
+			}
+		case string:
+			msg = e
+		}
+		if msg == "" {
+			if payload.Message != "" {
+				msg = payload.Message
+			} else if payload.Detail != "" {
+				msg = payload.Detail
+			}
+		}
+	}
+	if msg == "" {
+		msg = string(raw)
+	}
+	msg = strings.Join(strings.Fields(msg), " ")
+	runes := []rune(msg)
+	if len(runes) > 120 {
+		return string(runes[:120]) + "…"
+	}
+	return msg
+}
+
 func Embed(ctx context.Context, client *http.Client, T i18n.Translate, ep Endpoint, inputs []string) ([][]float32, error) {
 	res, err := post(ctx, client, ep, "/embeddings", map[string]any{"model": ep.Model, "input": inputs})
 	if err != nil {
@@ -83,7 +125,11 @@ func Embed(ctx context.Context, client *http.Client, T i18n.Translate, ep Endpoi
 	}
 	defer res.Body.Close()
 	if res.StatusCode < 200 || res.StatusCode > 299 {
-		return nil, errors.New(T("electron.common.embeddings-request-failed-http", res.StatusCode))
+		msg := T("electron.common.embeddings-request-failed-http", res.StatusCode)
+		if detail := readErrorSnippet(res.Body); detail != "" {
+			msg += ": " + detail
+		}
+		return nil, errors.New(msg)
 	}
 	var j struct {
 		Data []struct {
@@ -91,7 +137,7 @@ func Embed(ctx context.Context, client *http.Client, T i18n.Translate, ep Endpoi
 			Index     float64   `json:"index"`
 		} `json:"data"`
 	}
-	if err := json.NewDecoder(res.Body).Decode(&j); err != nil {
+	if err := json.NewDecoder(io.LimitReader(res.Body, maxVectorRespBytes)).Decode(&j); err != nil {
 		return nil, err
 	}
 	if j.Data == nil || len(j.Data) != len(inputs) {
@@ -112,7 +158,11 @@ func Rerank(ctx context.Context, client *http.Client, T i18n.Translate, ep Endpo
 	}
 	defer res.Body.Close()
 	if res.StatusCode < 200 || res.StatusCode > 299 {
-		return nil, errors.New(T("electron.common.rerank-request-failed-http", res.StatusCode))
+		msg := T("electron.common.rerank-request-failed-http", res.StatusCode)
+		if detail := readErrorSnippet(res.Body); detail != "" {
+			msg += ": " + detail
+		}
+		return nil, errors.New(msg)
 	}
 	var j struct {
 		Results []struct {
@@ -121,7 +171,7 @@ func Rerank(ctx context.Context, client *http.Client, T i18n.Translate, ep Endpo
 			Score          *float64 `json:"score"`
 		} `json:"results"`
 	}
-	if err := json.NewDecoder(res.Body).Decode(&j); err != nil {
+	if err := json.NewDecoder(io.LimitReader(res.Body, maxVectorRespBytes)).Decode(&j); err != nil {
 		return nil, err
 	}
 	if j.Results == nil {

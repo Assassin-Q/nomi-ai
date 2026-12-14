@@ -115,7 +115,11 @@ const InteractionLite: FC<InteractionLiteProps> = ({ canvasRef, geometry, regist
       }
     };
 
+    let uiRectsCache: Box[] | null = null;
+    let uiRectsAt = 0;
     const uiRects = () => {
+      const now = performance.now();
+      if (uiRectsCache && now - uiRectsAt < 64) return uiRectsCache;
       const out: Box[] = [];
       document.querySelectorAll<HTMLElement>('[data-mascot-ui]').forEach((el) => {
         const r = el.getBoundingClientRect();
@@ -124,6 +128,8 @@ const InteractionLite: FC<InteractionLiteProps> = ({ canvasRef, geometry, regist
         if (cs.visibility === 'hidden' || Number(cs.opacity) < 0.05) return;
         out.push(r);
       });
+      uiRectsCache = out;
+      uiRectsAt = now;
       return out;
     };
 
@@ -139,14 +145,13 @@ const InteractionLite: FC<InteractionLiteProps> = ({ canvasRef, geometry, regist
       const el = document.elementFromPoint(x, y);
       if (el && el !== canvas && !el.contains(canvas)) return true;
       if (inPaddedRects(x, y, uiRects(), UI_PAD)) return true;
-      if (tainted) return geomHit(x, y);
-      const a = alphaAt(x, y, hitRadius(currentlyHit));
       // Rive's canvas may be GPU-backed or transparent even while the scene is
       // visible, so its pixels are not a reliable hit-test source. Use the
       // measured character geometry for that backend and keep alpha testing for
       // the legacy sprite renderer.
       const kind = (registry.current() as { kind?: string } | null)?.kind;
-      if (kind === 'rive') return geomHit(x, y);
+      if (kind === 'rive' || tainted) return geomHit(x, y);
+      const a = alphaAt(x, y, hitRadius(currentlyHit));
       return a < 0 ? geomHit(x, y) : a >= ALPHA_HIT;
     };
 
@@ -298,6 +303,7 @@ const InteractionLite: FC<InteractionLiteProps> = ({ canvasRef, geometry, regist
       lastHeadKey = '';
       lastCharKey = '';
       shapeRects = null;
+      uiRectsCache = null;
       wake();
     });
     /**
@@ -306,17 +312,17 @@ const InteractionLite: FC<InteractionLiteProps> = ({ canvasRef, geometry, regist
      */
     const IDLE_STEP_MS = 80;
     function schedule(): void {
-      if (raf || timer || disposed) return;
+      if (document.hidden || raf || timer || disposed) return;
       if (s.cursor.fresh || hyst.leaving || s.dragging || s.down) raf = requestAnimationFrame(run);
       else
         timer = window.setTimeout(() => {
           timer = 0;
-          if (!disposed) raf = requestAnimationFrame(run);
+          if (!disposed && !document.hidden) raf = requestAnimationFrame(run);
         }, IDLE_STEP_MS);
     }
     /** 有输入了：取消空闲定时，下一帧就跑 */
     function wake(): void {
-      if (raf || disposed) return;
+      if (document.hidden || raf || disposed) return;
       if (timer) {
         window.clearTimeout(timer);
         timer = 0;
@@ -406,32 +412,52 @@ const InteractionLite: FC<InteractionLiteProps> = ({ canvasRef, geometry, regist
       if (host && platform === 'linux' && now - s.shapeAt > 250 && !s.dragging) {
         s.shapeAt = now;
         let rects: Rect[] = [];
-        const cx = ctx();
-        if (cfg.clickThrough && cx && !document.querySelector('[role="dialog"]')) {
-          const r = canvas.getBoundingClientRect();
-          // 整张画布的 getImageData 很贵：角色像素（paintSeq）与画布尺寸 / 位置都没变时沿用上次的扫描结果
-          const seq = g?.paintSeq;
-          const canvasKey = `${canvas.width}x${canvas.height}@${r.left},${r.top},${r.width}`;
-          if (shapeRects && seq !== undefined && seq === shapeSeq && canvasKey === shapeCanvasKey) {
-            rects = [...shapeRects];
-          } else {
-            try {
-              const img = cx.getImageData(0, 0, canvas.width, canvas.height);
-              rects = alphaSpans(new Uint8Array(img.data.buffer), canvas.width, canvas.height, {
-                scale: r.width / Math.max(1, canvas.width),
-                offsetX: r.left,
-                offsetY: r.top,
-                topDown: true,
-              });
-              shapeRects = [...rects];
-              shapeSeq = seq;
-              shapeCanvasKey = canvasKey;
-            } catch {
-              const bb = g?.body;
-              rects = bb
-                ? [{ x: bb.left, y: bb.top, width: bb.right - bb.left, height: bb.bottom - bb.top }]
-                : [];
-              shapeRects = null;
+        const kind = (b as { kind?: string } | null)?.kind;
+        const cx = kind === 'rive' ? null : ctx();
+        if (cfg.clickThrough && !document.querySelector('[role="dialog"]')) {
+          if (kind === 'rive') {
+            const bb = g?.body;
+            rects = bb
+              ? [{ x: bb.left, y: bb.top, width: bb.right - bb.left, height: bb.bottom - bb.top }]
+              : [];
+          } else if (cx) {
+            const r = canvas.getBoundingClientRect();
+            // 整张画布的 getImageData 很贵：角色像素（paintSeq）与画布尺寸 / 位置都没变时沿用上次的扫描结果
+            const seq = g?.paintSeq;
+            const canvasKey = `${canvas.width}x${canvas.height}@${r.left},${r.top},${r.width}`;
+            if (
+              shapeRects &&
+              seq !== undefined &&
+              seq === shapeSeq &&
+              canvasKey === shapeCanvasKey
+            ) {
+              rects = [...shapeRects];
+            } else {
+              try {
+                const img = cx.getImageData(0, 0, canvas.width, canvas.height);
+                rects = alphaSpans(new Uint8Array(img.data.buffer), canvas.width, canvas.height, {
+                  scale: r.width / Math.max(1, canvas.width),
+                  offsetX: r.left,
+                  offsetY: r.top,
+                  topDown: true,
+                });
+                shapeRects = [...rects];
+                shapeSeq = seq;
+                shapeCanvasKey = canvasKey;
+              } catch {
+                const bb = g?.body;
+                rects = bb
+                  ? [
+                      {
+                        x: bb.left,
+                        y: bb.top,
+                        width: bb.right - bb.left,
+                        height: bb.bottom - bb.top,
+                      },
+                    ]
+                  : [];
+                shapeRects = null;
+              }
             }
           }
           if (rects.length) {
@@ -479,10 +505,15 @@ const InteractionLite: FC<InteractionLiteProps> = ({ canvasRef, geometry, regist
       }
       if (region === 'head' && pat.feed(c.x, t)) react('pat', 'head', 1500);
     };
-    raf = requestAnimationFrame(run);
+    const onVisibility = () => {
+      if (!document.hidden) wake();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    raf = document.hidden ? 0 : requestAnimationFrame(run);
 
     return () => {
       disposed = true;
+      document.removeEventListener('visibilitychange', onVisibility);
       cancelAnimationFrame(raf);
       window.clearTimeout(timer);
       offResize();

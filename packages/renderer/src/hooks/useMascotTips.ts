@@ -45,15 +45,32 @@ export function useMascotTips(): void {
     };
 
     let lastActive = Date.now();
+    let idleTimer: ReturnType<typeof setTimeout> | undefined;
+    const clearIdleTimer = () => {
+      if (idleTimer !== undefined) {
+        clearTimeout(idleTimer);
+        idleTimer = undefined;
+      }
+    };
+    const scheduleIdle = () => {
+      clearIdleTimer();
+      if (document.hidden) return;
+      const remaining = Math.max(0, IDLE_AFTER_MS - (Date.now() - lastActive));
+      idleTimer = setTimeout(() => {
+        idleTimer = undefined;
+        if (document.hidden) return;
+        const elapsed = Date.now() - lastActive;
+        if (elapsed >= IDLE_AFTER_MS) {
+          say(IDLE_TIPS, 6000, 5);
+          lastActive = Date.now();
+        }
+        scheduleIdle();
+      }, remaining);
+    };
     const onActive = () => {
       lastActive = Date.now();
     };
-    const idle = setInterval(() => {
-      if (Date.now() - lastActive > IDLE_AFTER_MS) {
-        say(IDLE_TIPS, 6000, 5);
-        lastActive = Date.now();
-      }
-    }, 5000);
+    scheduleIdle();
 
     const onSay = (e: Event) => {
       const d = (
@@ -62,17 +79,22 @@ export function useMascotTips(): void {
       if (d?.text) say(d.text, d.ms ?? 4000, d.priority ?? 9, d.clip);
     };
     const onVisible = () => {
-      if (!document.hidden) say(MESSAGES.visibility, 4000, 9);
+      if (document.hidden) {
+        clearIdleTimer();
+        return;
+      }
+      say(MESSAGES.visibility, 4000, 9);
+      scheduleIdle();
     };
 
-    window.addEventListener('mouseover', onOver);
-    window.addEventListener('mousemove', onActive);
+    window.addEventListener('mouseover', onOver, { passive: true });
+    window.addEventListener('mousemove', onActive, { passive: true });
     window.addEventListener('keydown', onActive);
     window.addEventListener('mascot:say', onSay);
     document.addEventListener('visibilitychange', onVisible);
     return () => {
       clearTimeout(greet);
-      clearInterval(idle);
+      clearIdleTimer();
       window.removeEventListener('mouseover', onOver);
       window.removeEventListener('mousemove', onActive);
       window.removeEventListener('keydown', onActive);

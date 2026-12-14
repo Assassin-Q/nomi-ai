@@ -89,10 +89,14 @@ export const BotChatPanel: React.FC<BotChatPanelProps> = ({
     [botId, runs],
   );
 
-  const timeline = [
-    ...orderedRuns.map((run) => ({ time: run.startedAt, run })),
-    ...route.dialogue.map((turn) => ({ time: turn.createdAt, turn })),
-  ].sort((a, b) => a.time - b.time);
+  const timeline = useMemo(
+    () =>
+      [
+        ...orderedRuns.map((run) => ({ time: run.startedAt, run })),
+        ...route.dialogue.map((turn) => ({ time: turn.createdAt, turn })),
+      ].sort((a, b) => a.time - b.time),
+    [orderedRuns, route.dialogue],
+  );
 
   // 清理已出现在 runs 中的乐观消息
   const pendingOptimistic = useMemo(() => {
@@ -100,52 +104,108 @@ export const BotChatPanel: React.FC<BotChatPanelProps> = ({
     return optimistic.filter((o) => !o.runId || !knownRunIds.has(o.runId));
   }, [optimistic, orderedRuns]);
 
-  // 自动拉取每个运行的检查点详情，运行中每 1.5s 轮询更新
+  // 自动拉取每个运行的检查点详情，运行中每 1.5s 轮询更新（后台暂停 + 防并发重入）
   useEffect(() => {
     let alive = true;
+    let inflight = false;
+    const liveIds = new Set(orderedRuns.map((r) => r.id));
+    for (const id of loadedTerminalRef.current) {
+      if (!liveIds.has(id)) loadedTerminalRef.current.delete(id);
+    }
+
     const fetchMissingOrActive = async () => {
+      if (inflight || (typeof document !== 'undefined' && document.hidden)) return;
       const targets = orderedRuns.filter((r) => {
         const active =
           r.status === 'queued' || r.status === 'running' || r.status === 'waiting_approval';
         if (active) return true;
         return !loadedTerminalRef.current.has(r.id);
       });
-      if (targets.length === 0) return;
-      for (const r of targets.slice(-8)) {
-        try {
-          const detail = await onGetRunDetail(r.id);
-          if (!alive || !detail) continue;
-          setDetailsByRunId((prev) => ({ ...prev, [r.id]: detail }));
-          const terminal =
-            detail.run.status !== 'queued' &&
-            detail.run.status !== 'running' &&
-            detail.run.status !== 'waiting_approval';
-          if (terminal) {
-            loadedTerminalRef.current.add(r.id);
-            if (botId) {
-              const preview = extractRunPreviewText(detail.run, detail);
-              if (preview) writeBotPreview(botId, preview);
+      if (targets.length === 0) {
+        await Promise.resolve();
+        if (!alive) return;
+        setDetailsByRunId((prev) => {
+          let hasStale = false;
+          for (const id of Object.keys(prev)) {
+            if (!liveIds.has(id)) {
+              hasStale = true;
+              break;
             }
           }
-        } catch {
-          /* ignore background poll failure */
+          if (!hasStale) return prev;
+          const next: Record<string, BotRunDetail> = {};
+          for (const id of Object.keys(prev)) {
+            if (liveIds.has(id)) next[id] = prev[id]!;
+          }
+          return next;
+        });
+        return;
+      }
+      inflight = true;
+      try {
+        const updates: Record<string, BotRunDetail> = {};
+        let hasUpdate = false;
+        for (const r of targets.slice(-8)) {
+          try {
+            const detail = await onGetRunDetail(r.id);
+            if (!alive || !detail) continue;
+            updates[r.id] = detail;
+            hasUpdate = true;
+            const terminal =
+              detail.run.status !== 'queued' &&
+              detail.run.status !== 'running' &&
+              detail.run.status !== 'waiting_approval';
+            if (terminal) {
+              loadedTerminalRef.current.add(r.id);
+              if (botId) {
+                const preview = extractRunPreviewText(detail.run, detail);
+                if (preview) writeBotPreview(botId, preview);
+              }
+            }
+          } catch {
+            /* ignore background poll failure */
+          }
         }
+        if (alive && hasUpdate) {
+          setDetailsByRunId((prev) => {
+            const next: Record<string, BotRunDetail> = {};
+            for (const id of Object.keys(prev)) {
+              if (liveIds.has(id)) next[id] = prev[id]!;
+            }
+            return { ...next, ...updates };
+          });
+        }
+      } finally {
+        inflight = false;
       }
     };
 
+    const onVisible = () => {
+      if (!document.hidden) void fetchMissingOrActive();
+    };
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onVisible);
+    }
     void fetchMissingOrActive();
     const hasActive = orderedRuns.some(
       (r) => r.status === 'queued' || r.status === 'running' || r.status === 'waiting_approval',
     );
-    if (!hasActive)
+    if (!hasActive) {
       return () => {
         alive = false;
+        if (typeof document !== 'undefined') {
+          document.removeEventListener('visibilitychange', onVisible);
+        }
       };
+    }
     const timer = setInterval(() => {
       void fetchMissingOrActive();
     }, 1500);
     return () => {
       alive = false;
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onVisible);
+      }
       clearInterval(timer);
     };
   }, [botId, onGetRunDetail, orderedRuns]);

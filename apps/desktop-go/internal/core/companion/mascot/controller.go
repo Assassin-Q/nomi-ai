@@ -153,36 +153,39 @@ type Controller struct {
 	hooks    *ScaleHooks
 	platform string
 
-	cfg            InteractionConfig
-	body           BodyState
-	box            *CharacterBox
-	staleSize      *Size
-	workAreas      []Rect
-	lastScreen     ScreenEvent
-	lastScreenAt   float64
-	cancel         func()
-	gen            uint64 // schedule 的代号：过期的定时回调直接丢弃
-	lastActivityAt float64
-	last           float64
-	acc            float64
-	frame          int
-	ignoring       bool
-	hitKnown       bool
-	shapeRects     int
-	drag           *pt
-	dragPoint      *pt
-	appliedDrag    *pt
-	lastDragMoveAt float64
-	dragWinSize    *Size
-	dragUnlocked   bool
-	requested      *pt
-	tracker        *VelocityTracker
-	prevV          pt
-	nextWanderAt   float64
-	lastCursor     pt
-	lastCursorAt   float64
-	scale, pref    float64
-	started        bool
+	cfg              InteractionConfig
+	body             BodyState
+	box              *CharacterBox
+	staleSize        *Size
+	workAreas        []Rect
+	lastScreen       ScreenEvent
+	lastScreenAt     float64
+	cancel           func()
+	gen              uint64 // schedule 的代号：过期的定时回调直接丢弃
+	lastActivityAt   float64
+	last             float64
+	acc              float64
+	frame            int
+	ignoring         bool
+	hitKnown         bool
+	shapeRects       int
+	drag             *pt
+	dragPoint        *pt
+	appliedDrag      *pt
+	lastDragMoveAt   float64
+	dragWinSize      *Size
+	dragUnlocked     bool
+	requested        *pt
+	tracker          *VelocityTracker
+	prevV            pt
+	nextWanderAt     float64
+	lastCursor       pt
+	lastCursorAt     float64
+	lastCursorInside bool
+	lastBodySent     BodyEvent
+	hasBodySent      bool
+	scale, pref      float64
+	started          bool
 }
 
 func NewController(win Win, host Host, rnd func() float64, hooks *ScaleHooks, platform string) *Controller {
@@ -236,6 +239,9 @@ func (c *Controller) Start() {
 	c.last = c.host.Now()
 	c.lastActivityAt = c.last
 	c.nextWanderAt = c.last + 15000
+	c.lastCursorInside = false
+	c.lastBodySent = BodyEvent{}
+	c.hasBodySent = false
 	c.schedule(tickMS)
 }
 
@@ -794,14 +800,17 @@ func (c *Controller) tick() {
 	if moving {
 		c.lastActivityAt = now
 	}
-	if moving || c.frame%30 == 0 {
-		if !finite(ax) {
-			ax = 0
-		}
-		if !finite(ay) {
-			ay = 0
-		}
-		c.send("mascot.body", BodyEvent{Mode: c.body.Mode, VX: c.body.VX, VY: c.body.VY, AX: ax, AY: ay, Dir: jsSign(c.body.VX)})
+	if !finite(ax) {
+		ax = 0
+	}
+	if !finite(ay) {
+		ay = 0
+	}
+	bodyEv := BodyEvent{Mode: c.body.Mode, VX: c.body.VX, VY: c.body.VY, AX: ax, AY: ay, Dir: jsSign(c.body.VX)}
+	if moving || !c.hasBodySent || bodyEv != c.lastBodySent {
+		c.lastBodySent = bodyEv
+		c.hasBodySent = true
+		c.send("mascot.body", bodyEv)
 	}
 	for _, e := range events {
 		c.send("mascot.physicsEvent", e)
@@ -809,13 +818,20 @@ func (c *Controller) tick() {
 
 	rx := cx - jsRound(c.body.X)
 	ry := cy - jsRound(c.body.Y)
-	if rx != c.lastCursor.X || ry != c.lastCursor.Y {
-		c.lastActivityAt = now
-		if now-c.lastCursorAt >= cursorMS || math.IsNaN(c.lastCursor.X) {
+	if rx != c.lastCursor.X || ry != c.lastCursor.Y || math.IsNaN(c.lastCursor.X) {
+		w, h := c.win.GetSize()
+		inside := rx >= 0 && ry >= 0 && rx < float64(w) && ry < float64(h)
+		leftOrEntered := inside != c.lastCursorInside
+		if inside || leftOrEntered || c.drag != nil {
+			c.lastActivityAt = now
+		}
+		if leftOrEntered || ((inside || c.cfg.GlobalLook) && (now-c.lastCursorAt >= cursorMS || math.IsNaN(c.lastCursor.X))) {
 			c.lastCursorAt = now
 			c.lastCursor = pt{rx, ry}
-			w, h := c.win.GetSize()
-			c.send("mascot.cursor", CursorEvent{X: rx, Y: ry, Inside: rx >= 0 && ry >= 0 && rx < float64(w) && ry < float64(h)})
+			c.lastCursorInside = inside
+			c.send("mascot.cursor", CursorEvent{X: rx, Y: ry, Inside: inside})
+		} else if !inside {
+			c.lastCursor = pt{rx, ry}
 		}
 	}
 	c.sendScreen(now)

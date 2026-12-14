@@ -343,9 +343,13 @@ export function resolveConversationFile(
       }
       if (rel.includes('/')) {
         const suffix = `/${rel}`;
+        const slash = rel.lastIndexOf('/');
+        const base = slash >= 0 ? rel.slice(slash + 1) : rel;
         const hits: Array<{ root: string; file: string }> = [];
         for (const entry of roots) {
-          for (const f of entry.files) {
+          const list = entry.byBase.get(base);
+          if (!list) continue;
+          for (const f of list) {
             if (f.endsWith(suffix)) hits.push({ root: entry.root, file: f });
           }
         }

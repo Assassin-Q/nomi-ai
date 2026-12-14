@@ -2,9 +2,11 @@ package knowledge
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/core/foundation/deps"
@@ -206,5 +208,56 @@ func TestMemoryIndexSingleDocBM25(t *testing.T) {
 	hits := idx.Search("sqlite", SearchOpts{Limit: 3})
 	if len(hits) != 1 || hits[0].Score <= 0 {
 		t.Fatalf("expected positive score for single-doc FTS5 hit, got %+v", hits)
+	}
+}
+
+func TestGetMetaAndFTSRowidV2Migration(t *testing.T) {
+	dbPath := filepath.Join(t.TempDir(), "index.db")
+	db, err := sql.Open("sqlite", sqliteFileURI(dbPath)+"?_foreign_keys=on&_txlock=immediate")
+	if err != nil {
+		t.Fatalf("open legacy db: %v", err)
+	}
+	legacyStmts := []string{
+		`CREATE TABLE meta (k TEXT PRIMARY KEY, v TEXT NOT NULL)`,
+		`CREATE TABLE docs (
+			seq INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT UNIQUE NOT NULL, source_id TEXT NOT NULL,
+			path TEXT NOT NULL, title TEXT NOT NULL, ext TEXT NOT NULL, mtime REAL NOT NULL,
+			size INTEGER NOT NULL, indexed_at INTEGER NOT NULL, status TEXT NOT NULL,
+			error TEXT NOT NULL DEFAULT '', ocr INTEGER NOT NULL DEFAULT 0,
+			embed_model TEXT NOT NULL DEFAULT '', chunk_count INTEGER NOT NULL DEFAULT 0
+		)`,
+		`CREATE TABLE chunks (
+			id TEXT PRIMARY KEY, doc_id TEXT NOT NULL REFERENCES docs(id) ON DELETE CASCADE,
+			ord INTEGER NOT NULL, text TEXT NOT NULL, page INTEGER NOT NULL DEFAULT 0,
+			offset INTEGER NOT NULL DEFAULT 0, vec BLOB
+		)`,
+		`CREATE VIRTUAL TABLE chunks_fts USING fts5(chunk_id UNINDEXED, tokens, tokenize="unicode61 tokenchars '_'")`,
+		`INSERT INTO docs(id, source_id, path, title, ext, mtime, size, indexed_at, status, embed_model, chunk_count)
+		 VALUES('d1', 's1', '/kb/a.md', '迁移测试', '.md', 100, 10, 100, 'ok', 'm1', 1)`,
+		`INSERT INTO chunks(id, doc_id, ord, text) VALUES('d1:0', 'd1', 0, '旧版 UNINDEXED 迁移验证文本')`,
+		`INSERT INTO chunks_fts(chunk_id, tokens) VALUES('d1:0', '` + strings.Join(Tokenize("迁移测试\n旧版 UNINDEXED 迁移验证文本"), " ") + `')`,
+	}
+	for _, s := range legacyStmts {
+		if _, err := db.Exec(s); err != nil {
+			_ = db.Close()
+			t.Fatalf("exec legacy sql failed: %v", err)
+		}
+	}
+	_ = db.Close()
+
+	idx := NewIndex(dbPath)
+	defer idx.Close()
+
+	meta, ok := idx.GetMeta("d1")
+	if !ok || meta.Mtime != 100 || meta.EmbedModel != "m1" || meta.ChunkCount != 1 || len(meta.Chunks) != 0 {
+		t.Fatalf("unexpected GetMeta result: %+v ok=%v", meta, ok)
+	}
+	hits := idx.Search("迁移验证", SearchOpts{Limit: 5})
+	if len(hits) != 1 || hits[0].ChunkID != "d1:0" {
+		t.Fatalf("expected migrated hit d1:0, got %+v", hits)
+	}
+	idx.Remove("d1")
+	if after := idx.Search("迁移验证", SearchOpts{Limit: 5}); len(after) != 0 {
+		t.Fatalf("expected 0 hits after Remove, got %+v", after)
 	}
 }

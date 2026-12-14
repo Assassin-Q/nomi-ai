@@ -162,7 +162,7 @@
 }
 .cd-voice-status.is-wake-armed .cd-voice-dot {
   background: var(--cd-color-warning);
-  animation-duration: 2.6s;
+  animation: none;
 }
 @keyframes cd-voice-pulse {
   50% {

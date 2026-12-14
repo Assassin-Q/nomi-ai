@@ -33,9 +33,11 @@ type AggregateResult struct {
 }
 
 type aggBlock struct {
-	tool           bool
-	text           string
-	id, name, args string
+	tool     bool
+	text     strings.Builder
+	id, name string
+	sig      string
+	args     strings.Builder
 }
 
 // EventsToJson is eventsToJson.
@@ -59,17 +61,22 @@ func EventsToJson(to string, evs []events.NormEvent, model string, customTools m
 			}
 		case events.Text:
 			if n := len(blocks); n > 0 && !blocks[n-1].tool {
-				blocks[n-1].text += ev.Text
+				blocks[n-1].text.WriteString(ev.Text)
 			} else {
-				blocks = append(blocks, &aggBlock{text: ev.Text})
+				b := &aggBlock{}
+				b.text.WriteString(ev.Text)
+				blocks = append(blocks, b)
 			}
 		case events.ToolStart:
-			b := &aggBlock{tool: true, id: strOr(ev.ID, ""), name: ev.Name}
+			b := &aggBlock{tool: true, id: strOr(ev.ID, ""), name: ev.Name, sig: ev.Signature}
 			tools[ev.Key] = b
 			blocks = append(blocks, b)
 		case events.ToolArgs:
 			if b := tools[ev.Key]; b != nil {
-				b.args += ev.Delta
+				b.args.WriteString(ev.Delta)
+				if ev.Signature != "" {
+					b.sig = ev.Signature
+				}
 			}
 		case events.Finish:
 			reason = ev.Reason
@@ -84,7 +91,7 @@ func EventsToJson(to string, evs []events.NormEvent, model string, customTools m
 	var tb strings.Builder
 	for _, b := range blocks {
 		if !b.tool {
-			tb.WriteString(b.text)
+			tb.WriteString(b.text.String())
 		}
 	}
 	text := tb.String()
@@ -106,9 +113,9 @@ func EventsToJson(to string, evs []events.NormEvent, model string, customTools m
 		content := []any{}
 		for _, b := range blocks {
 			if !b.tool {
-				content = append(content, u.NewObj("type", "text", "text", b.text))
+				content = append(content, u.NewObj("type", "text", "text", b.text.String()))
 			} else {
-				content = append(content, u.NewObj("type", "tool_use", "id", response.EscapeCallID(b.id), "name", b.name, "input", parseArgsObject(b.args)))
+				content = append(content, u.NewObj("type", "tool_use", "id", response.EscapeCallID(b.id), "name", b.name, "input", parseArgsObject(b.args.String())))
 			}
 		}
 		return AggregateResult{true, 200, u.NewObj("id", idOr("msg"), "type", "message", "role", "assistant", "model", model,
@@ -118,7 +125,11 @@ func EventsToJson(to string, evs []events.NormEvent, model string, customTools m
 		var calls []any
 		for _, b := range blocks {
 			if b.tool {
-				calls = append(calls, u.NewObj("id", b.id, "type", "function", "function", u.NewObj("name", b.name, "arguments", orEmpty(b.args))))
+				tcObj := u.NewObj("id", b.id, "type", "function", "function", u.NewObj("name", b.name, "arguments", orEmpty(b.args.String())))
+				if b.sig != "" {
+					tcObj.Set("extra_content", u.NewObj("google", u.NewObj("thought_signature", b.sig)))
+				}
+				calls = append(calls, tcObj)
 			}
 		}
 		var c any
@@ -137,9 +148,13 @@ func EventsToJson(to string, evs []events.NormEvent, model string, customTools m
 		parts := []any{}
 		for _, b := range blocks {
 			if !b.tool {
-				parts = append(parts, u.NewObj("text", b.text))
+				parts = append(parts, u.NewObj("text", b.text.String()))
 			} else {
-				parts = append(parts, u.NewObj("functionCall", u.NewObj("id", b.id, "name", b.name, "args", parseArgsObject(b.args))))
+				part := u.NewObj("functionCall", u.NewObj("id", b.id, "name", b.name, "args", parseArgsObject(b.args.String())))
+				if b.sig != "" {
+					part.Set("thoughtSignature", b.sig)
+				}
+				parts = append(parts, part)
 			}
 		}
 		fr := "STOP"
@@ -156,21 +171,21 @@ func EventsToJson(to string, evs []events.NormEvent, model string, customTools m
 		switch {
 		case !b.tool:
 			output = append(output, u.NewObj("type", "message", "id", rid("msg"), "status", "completed", "role", "assistant",
-				"content", []any{u.NewObj("type", "output_text", "text", b.text, "annotations", []any{})}))
+				"content", []any{u.NewObj("type", "output_text", "text", b.text.String(), "annotations", []any{})}))
 		case customTools[b.name]:
 			iid := rid("ctc")
 			if b.id != "" {
 				iid = "ctc_" + response.EscapeCallID(b.id)
 			}
 			output = append(output, u.NewObj("type", "custom_tool_call", "id", iid, "call_id", b.id, "name", b.name,
-				"input", CustomToolInput(b.args), "status", "completed"))
+				"input", CustomToolInput(b.args.String()), "status", "completed"))
 		default:
 			iid := rid("fc")
 			if b.id != "" {
 				iid = "fc_" + response.EscapeCallID(b.id)
 			}
 			output = append(output, u.NewObj("type", "function_call", "id", iid, "call_id", b.id, "name", b.name,
-				"arguments", orEmpty(b.args), "status", "completed"))
+				"arguments", orEmpty(b.args.String()), "status", "completed"))
 		}
 	}
 	incomplete := reason == "max_tokens"

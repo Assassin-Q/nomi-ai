@@ -50,6 +50,59 @@ func FoldAssistantEvent(prev string, breaks []float64, ev *util.Obj) (string, []
 	return prev, append([]float64{}, breaks...), ev
 }
 
+// TextCursor 是流式累加助手正文、断点及 UTF-16 长度的可变光标，避免每 token O(N^2) 拼接与切片拷贝。
+type TextCursor struct {
+	sb       strings.Builder
+	utf16Len int
+	breaks   []float64
+}
+
+func (c *TextCursor) String() string    { return c.sb.String() }
+func (c *TextCursor) UTF16Len() int     { return c.utf16Len }
+func (c *TextCursor) Breaks() []float64 { return append([]float64{}, c.breaks...) }
+
+func (c *TextCursor) Reset(s string) {
+	c.sb.Reset()
+	c.sb.WriteString(s)
+	c.utf16Len = util.UTF16Len(s)
+}
+
+func (c *TextCursor) Fold(ev *util.Obj) *util.Obj {
+	t, _ := ev.Get("type").(string)
+	text, _ := ev.Get("text").(string)
+	switch {
+	case t == "text-delta":
+		if text != "" {
+			c.sb.WriteString(text)
+			c.utf16Len += util.UTF16Len(text)
+		}
+		return ev
+	case t == "text" || t == "done":
+		kind := "segment"
+		if t == "done" {
+			kind = "final"
+		}
+		prev := c.sb.String()
+		s, b := MergeAssistantText(prev, text, c.breaks, kind)
+		c.breaks = b
+		if s != prev {
+			if strings.HasPrefix(s, prev) {
+				tail := s[len(prev):]
+				c.sb.WriteString(tail)
+				c.utf16Len += util.UTF16Len(tail)
+			} else {
+				c.Reset(s)
+			}
+		}
+		return ev
+	case (t == "tool" || t == "thinking" || t == "interject" || t == "agent-text" || t == "agent-input" || t == "plan") && isUndefined(ev, "textAt"):
+		cl := ev.Clone()
+		cl.Set("textAt", float64(c.utf16Len))
+		return cl
+	}
+	return ev
+}
+
 // isUndefined：o[k] === undefined（缺失或显式 undefined；null 不算）。
 func isUndefined(o *util.Obj, k string) bool {
 	v, ok := o.Lookup(k)

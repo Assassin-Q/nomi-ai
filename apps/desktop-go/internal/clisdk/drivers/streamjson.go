@@ -39,7 +39,7 @@ type controlWaiter struct {
 
 type streamTurn struct {
 	id        string
-	text      string
+	text      strings.Builder
 	sessionID *string
 	lastError *string
 	settled   bool
@@ -124,7 +124,7 @@ func (d *StreamJsonDriver) onExit(code *int, err error) {
 	if turn != nil && !turn.settled {
 		turn.settled = true
 		shouldSettleTurn = true
-		turnText = turn.text
+		turnText = turn.text.String()
 		turnLastError = turn.lastError
 		turnID = turn.id
 		turnSID = turn.sessionID
@@ -193,7 +193,7 @@ func (d *StreamJsonDriver) onLine(line string, final bool) {
 			permEv = e
 		}
 		if turn != nil {
-			turn.text = clisdk.AppendText(turn.text, ev)
+			clisdk.AppendTextTo(&turn.text, ev)
 			if ev.Get("type") == "error" {
 				if m, ok := ev.Get("message").(string); ok {
 					turn.lastError = &m
@@ -216,8 +216,8 @@ func (d *StreamJsonDriver) onLine(line string, final bool) {
 				turn.settled = true
 				d.turn = nil
 				r := O("turnId", turn.id, "stopReason", "end_turn")
-				if turn.text != "" {
-					r.Set("text", turn.text)
+				if turn.text.Len() > 0 {
+					r.Set("text", turn.text.String())
 				} else if ev.Has("text") {
 					r.Set("text", ev.Get("text"))
 				}

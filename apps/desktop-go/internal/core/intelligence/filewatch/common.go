@@ -50,6 +50,14 @@ func skipName(name string) bool {
 	return name == "" || strings.HasPrefix(name, ".") || name == "node_modules"
 }
 
+func skipDirName(name string) bool {
+	switch name {
+	case "node_modules", "target", "dist", "build", "out", "__pycache__", "venv", "vendor", "coverage":
+		return true
+	}
+	return skipName(name)
+}
+
 func cleanRoots(roots []string) []string {
 	out := make([]string, 0, len(roots))
 	seen := map[string]struct{}{}

@@ -141,6 +141,11 @@ func stripSignatures(v any) (any, bool) {
 				var ch bool
 				next, ch = stripSignatures(e)
 				changed = changed || ch
+				if ch && (k == "google" || k == "extra_content") {
+					if no, ok := next.(*u.Obj); ok && len(no.Keys()) == 0 {
+						continue
+					}
+				}
 			}
 			out.Set(k, next)
 		}

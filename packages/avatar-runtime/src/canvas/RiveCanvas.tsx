@@ -71,10 +71,22 @@ export const RiveCanvas: React.FC<RiveCanvasProps> = ({
   const { riveWasmUrl, mark, debugHandles, runtime } = useAvatarContext();
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const geomCacheRef = useRef<{ value: SpriteGeometry; at: number; dirty: boolean }>({
+    value: { head: null, body: null, box: null },
+    at: 0,
+    dirty: true,
+  });
   const geometry = useMemo(
     () => ({
       get current(): SpriteGeometry {
-        return measureGeometry(wrapRef.current);
+        const cache = geomCacheRef.current;
+        const now = performance.now();
+        if (cache.dirty || now - cache.at > 16 || !cache.value.head) {
+          cache.value = measureGeometry(wrapRef.current);
+          cache.at = now;
+          cache.dirty = false;
+        }
+        return cache.value;
       },
     }),
     [],
@@ -122,6 +134,7 @@ export const RiveCanvas: React.FC<RiveCanvasProps> = ({
       // Rebuilding Rive's surface for an unchanged viewport is expensive and
       // accumulates enough work to delay animation and voice playback.
       if (rive && (forceSurface || changed)) rive.resizeDrawingSurfaceToCanvas();
+      geomCacheRef.current.dirty = true;
     };
     place();
     try {

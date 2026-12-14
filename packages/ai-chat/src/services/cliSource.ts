@@ -32,8 +32,17 @@ export const CLI_KINDS: readonly CliKind[] = BUILTIN_CLI_ORDER;
 
 export const isCliKind = (b: string): b is CliKind => (CLI_KINDS as readonly string[]).includes(b);
 
-export const tabSourceOf = (tab: Pick<HarnessTabMeta, 'source'> | null | undefined): TabSource =>
-  tab?.source === 'thirdParty' ? 'thirdParty' : tab?.source === 'local' ? 'local' : 'official';
+export const tabSourceOf = (
+  tab: (Pick<HarnessTabMeta, 'source'> & { backend?: string }) | null | undefined,
+): TabSource => {
+  if (tab?.backend && thirdPartyOnly(tab.backend)) return 'thirdParty';
+  if (tab?.backend && localOnly(tab.backend)) return 'local';
+  return tab?.source === 'thirdParty'
+    ? 'thirdParty'
+    : tab?.source === 'local'
+      ? 'local'
+      : 'official';
+};
 
 export interface CodingModelChoice {
   /** `供应商/模型` */

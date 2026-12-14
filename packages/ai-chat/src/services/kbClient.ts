@@ -65,6 +65,7 @@ export interface KbState {
   stats: { docs: number; chunks: number; vectors: number; errors: number };
   progress: KbProgress;
   embedStatus: { active: boolean; reason?: string };
+  rerankStatus?: { active: boolean; reason?: string };
   localOnly: boolean;
   providers: Array<{ id: string; name: string; baseURL: string; local: boolean }>;
   ocr: KbOcrAsset[];

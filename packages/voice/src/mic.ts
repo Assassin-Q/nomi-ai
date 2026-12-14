@@ -50,7 +50,7 @@ export class MicCapture {
   private ctx?: AudioContext;
   private node?: AudioNode;
   private src?: MediaStreamAudioSourceNode;
-  private pending = new Float32Array(0);
+  private pending: Float32Array = new Float32Array(0);
   /**
    * 启动代次：start() 与 stop() 都会 +1。start 的每个 await 之后都比较自己的代次，
    * 不一致就只释放「本次启动自己拿到的」stream / context，再抛 MicCancelled（#20）。
@@ -85,65 +85,99 @@ export class MicCapture {
       stream.getTracks().forEach((t) => t.stop());
       throw new MicCancelled();
     }
-    const ctx = new AudioContext();
-    const src = ctx.createMediaStreamSource(stream);
-    this.stream = stream;
-    this.ctx = ctx;
-    this.src = src;
-    const rate = ctx.sampleRate;
-    const onSamples = (input: Float32Array) => {
-      if (cancelled()) return;
-      h.onLevel?.(levelOf(input));
-      const res = resampleTo16k(input, rate);
-      const merged = new Float32Array(this.pending.length + res.length);
-      merged.set(this.pending);
-      merged.set(res, this.pending.length);
-      let o = 0;
-      for (; o + FRAME <= merged.length; o += FRAME) h.onFrame(merged.slice(o, o + FRAME));
-      this.pending = merged.slice(o);
-    };
+    let ctx: AudioContext | undefined;
+    let src: MediaStreamAudioSourceNode | undefined;
     // 本次启动自己的资源释放（stop() 已经接管了 this.* 时，这里只是补刀：都是幂等的）
     const releaseOwn = () => {
       try {
-        src.disconnect();
+        src?.disconnect();
       } catch {
         /* ignore */
       }
       stream.getTracks().forEach((t) => t.stop());
-      void ctx.close().catch(() => undefined);
+      if (ctx) void ctx.close().catch(() => undefined);
     };
-    // 首选 AudioWorklet（音频线程，不丢帧）；不支持时退回 ScriptProcessor
     try {
-      await ctx.audioWorklet.addModule(new URL('./capture-worklet.js', import.meta.url).href);
-      if (cancelled()) {
-        releaseOwn();
-        throw new MicCancelled();
+      ctx = new AudioContext();
+      src = ctx.createMediaStreamSource(stream);
+      this.stream = stream;
+      this.ctx = ctx;
+      this.src = src;
+      const rate = ctx.sampleRate;
+      const onSamples = (input: Float32Array) => {
+        if (cancelled()) return;
+        h.onLevel?.(levelOf(input));
+        const res = resampleTo16k(input, rate);
+        let merged: Float32Array;
+        if (this.pending.length === 0) {
+          merged = res;
+        } else {
+          merged = new Float32Array(this.pending.length + res.length);
+          merged.set(this.pending);
+          merged.set(res, this.pending.length);
+        }
+        let o = 0;
+        for (; o + FRAME <= merged.length; o += FRAME) h.onFrame(merged.slice(o, o + FRAME));
+        this.pending = o === 0 ? merged : merged.slice(o);
+      };
+      // 首选 AudioWorklet（音频线程，不丢帧）；不支持时退回 ScriptProcessor
+      try {
+        await ctx.audioWorklet.addModule(new URL('./capture-worklet.js', import.meta.url).href);
+        if (cancelled()) {
+          releaseOwn();
+          throw new MicCancelled();
+        }
+        const node = new AudioWorkletNode(ctx, 'cd-capture', {
+          numberOfInputs: 1,
+          numberOfOutputs: 0,
+        });
+        node.port.onmessage = (ev: MessageEvent<Float32Array>) => onSamples(ev.data);
+        this.node = node;
+        src.connect(node);
+      } catch (e) {
+        if (e instanceof MicCancelled) throw e;
+        if (cancelled()) {
+          releaseOwn();
+          throw new MicCancelled();
+        }
+        const sp = ctx.createScriptProcessor(4096, 1, 1);
+        sp.onaudioprocess = (ev) => onSamples(new Float32Array(ev.inputBuffer.getChannelData(0)));
+        this.node = sp;
+        src.connect(sp);
+        // ScriptProcessor 需要连到 destination 才会被驱动；输出全 0，不会出声
+        sp.connect(ctx.destination);
       }
-      const node = new AudioWorkletNode(ctx, 'cd-capture', {
-        numberOfInputs: 1,
-        numberOfOutputs: 0,
-      });
-      node.port.onmessage = (ev: MessageEvent<Float32Array>) => onSamples(ev.data);
-      this.node = node;
-      src.connect(node);
     } catch (e) {
       if (e instanceof MicCancelled) throw e;
-      if (cancelled()) {
-        releaseOwn();
-        throw new MicCancelled();
-      }
-      const sp = ctx.createScriptProcessor(4096, 1, 1);
-      sp.onaudioprocess = (ev) => onSamples(new Float32Array(ev.inputBuffer.getChannelData(0)));
-      this.node = sp;
-      src.connect(sp);
-      // ScriptProcessor 需要连到 destination 才会被驱动；输出全 0，不会出声
-      sp.connect(ctx.destination);
+      releaseOwn();
+      if (this.stream === stream) this.stream = undefined;
+      if (this.ctx === ctx) this.ctx = undefined;
+      if (this.src === src) this.src = undefined;
+      this.node = undefined;
+      this.pending = new Float32Array(0);
+      if (cancelled()) throw new MicCancelled();
+      throw e instanceof MicError ? e : micErrorFrom(e);
     }
   }
 
   async stop(): Promise<void> {
     this.token += 1; // 取消仍在启动中的 start()
-    this.node?.disconnect();
+    const node = this.node;
+    if (node) {
+      const port = (node as Partial<AudioWorkletNode>).port;
+      if (port) {
+        port.onmessage = null;
+        try {
+          port.close();
+        } catch {
+          /* ignore */
+        }
+      }
+      if ('onaudioprocess' in node) {
+        (node as ScriptProcessorNode).onaudioprocess = null;
+      }
+      node.disconnect();
+    }
     this.src?.disconnect();
     this.stream?.getTracks().forEach((t) => t.stop());
     const ctx = this.ctx;

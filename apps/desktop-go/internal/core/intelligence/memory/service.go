@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha1"
 	"encoding/hex"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"sort"
@@ -77,6 +78,13 @@ type Service struct {
 	convGen   map[string]int
 	saveTimer *time.Timer
 	lastError string
+	bmSnap    *bmSnapshot
+	dataVer   uint64
+}
+
+func (s *Service) invalidateBMLocked() {
+	s.bmSnap = nil
+	s.dataVer++
 }
 
 func New(d Deps) *Service {
@@ -103,16 +111,16 @@ func New(d Deps) *Service {
 	}
 	if b, err := os.ReadFile(s.file("memory.json")); err == nil {
 		var raw struct {
-			Episodes  any       `json:"episodes"`
-			Facts     any       `json:"facts"`
-			Forgotten Forgotten `json:"forgotten"`
+			Episodes  []json.RawMessage `json:"episodes"`
+			Facts     []json.RawMessage `json:"facts"`
+			Forgotten Forgotten         `json:"forgotten"`
 		}
 		if deps.UnmarshalLoose(b, &raw) == nil {
-			if arr, ok := raw.Episodes.([]any); ok {
-				s.data.Episodes = decodeArr[Episode](arr)
+			if raw.Episodes != nil {
+				s.data.Episodes = decodeRawArr[Episode](raw.Episodes)
 			}
-			if arr, ok := raw.Facts.([]any); ok {
-				s.data.Facts = decodeArr[Fact](arr)
+			if raw.Facts != nil {
+				s.data.Facts = decodeRawArr[Fact](raw.Facts)
 			}
 			s.data.Forgotten = raw.Forgotten
 		}
@@ -120,17 +128,28 @@ func New(d Deps) *Service {
 	// 早期没合并的重复事实：加载时并掉，有变化才写回
 	if kept, dropped := DedupeFacts(s.data.Facts); len(dropped) > 0 {
 		s.data.Facts = kept
+		s.invalidateBMLocked()
 		s.persistLocked(false)
 	}
+	for i := range s.data.Episodes {
+		if s.data.Episodes[i].Vec != "" {
+			s.data.Episodes[i].decodedVec = knowledge.B64ToVec(s.data.Episodes[i].Vec)
+		}
+	}
+	for i := range s.data.Facts {
+		if s.data.Facts[i].Vec != "" {
+			s.data.Facts[i].decodedVec = knowledge.B64ToVec(s.data.Facts[i].Vec)
+		}
+	}
+	s.bmSnap = nil
 	s.syncFacade()
 	return s
 }
 
-func decodeArr[T any](arr []any) []T {
+func decodeRawArr[T any](arr []json.RawMessage) []T {
 	out := make([]T, 0, len(arr))
-	for _, x := range arr {
+	for _, b := range arr {
 		var v T
-		b := []byte(deps.MustStringify(x, ""))
 		_ = deps.UnmarshalLoose(b, &v)
 		out = append(out, v)
 	}
@@ -360,7 +379,7 @@ func (s *Service) Ingest(ctx context.Context, conversationID string, msgs []Turn
 	if prev != nil {
 		ep = *prev
 		ep.Title, ep.Summary, ep.Keywords = p.Title, p.Summary, p.Keywords
-		ep.UpdatedAt, ep.MessageCount, ep.WindowSig, ep.Edited, ep.Vec, ep.Since = now, total, sig, false, "", since
+		ep.UpdatedAt, ep.MessageCount, ep.WindowSig, ep.Edited, ep.Vec, ep.decodedVec, ep.Since = now, total, sig, false, "", nil, since
 	} else {
 		ep = Episode{ID: s.d.NewID(), ConversationID: conversationID, Title: p.Title, Summary: p.Summary,
 			Keywords: p.Keywords, CreatedAt: now, UpdatedAt: now, MessageCount: total, WindowSig: sig, Since: since}
@@ -417,6 +436,7 @@ func (s *Service) Ingest(ctx context.Context, conversationID string, msgs []Turn
 	}
 	s.data.Facts = append(s.data.Facts, newFacts...)
 	s.trimLocked()
+	s.invalidateBMLocked()
 	s.persistLocked(false)
 	s.lastError = ""
 	s.mu.Unlock()
@@ -484,9 +504,11 @@ func (s *Service) embedItems(ctx context.Context, eps []Episode, facts []Fact) {
 	}
 	for i := range eps {
 		eps[i].Vec = knowledge.VecToB64(vecs[i])
+		eps[i].decodedVec = vecs[i]
 	}
 	for i := range facts {
 		facts[i].Vec = knowledge.VecToB64(vecs[len(eps)+i])
+		facts[i].decodedVec = vecs[len(eps)+i]
 	}
 }
 
@@ -536,14 +558,17 @@ func (s *Service) BackfillVectors(ctx context.Context) int {
 	for i := range s.data.Episodes {
 		if v := vm["e"+s.data.Episodes[i].ID]; v != "" {
 			s.data.Episodes[i].Vec = v
+			s.data.Episodes[i].decodedVec = knowledge.B64ToVec(v)
 		}
 	}
 	for i := range s.data.Facts {
 		if v := vm["f"+s.data.Facts[i].ID]; v != "" {
 			s.data.Facts[i].Vec = v
+			s.data.Facts[i].decodedVec = knowledge.B64ToVec(v)
 		}
 	}
 	if n > 0 {
+		s.invalidateBMLocked()
 		s.persistLocked(false)
 	}
 	return n
@@ -581,6 +606,12 @@ func (s *Service) ContextExcluding(ctx context.Context, query string, exclude []
 	st := s.settings
 	allEps := append([]Episode{}, s.data.Episodes...)
 	allFacts := append([]Fact{}, s.data.Facts...)
+	snap := s.bmSnap
+	if snap != nil && (snap.epCount != len(s.data.Episodes) || snap.factCount != len(s.data.Facts)) {
+		snap = nil
+		s.bmSnap = nil
+	}
+	ver := s.dataVer
 	s.mu.Unlock()
 	if !st.Enabled {
 		return Context{Text: "", Used: []Used{}, IDs: []string{}}
@@ -596,6 +627,14 @@ func (s *Service) ContextExcluding(ctx context.Context, query string, exclude []
 	facts := []Fact{}
 	eps := []Episode{}
 	if st.Recall && deps.Trim(query) != "" && (len(allEps) > 0 || len(allFacts) > 0) {
+		if snap == nil {
+			snap = buildBMSnapshot(allEps, allFacts)
+			s.mu.Lock()
+			if s.dataVer == ver && s.bmSnap == nil && snap.epCount == len(s.data.Episodes) && snap.factCount == len(s.data.Facts) {
+				s.bmSnap = snap
+			}
+			s.mu.Unlock()
+		}
 		hasVec := false
 		for _, e := range allEps {
 			hasVec = hasVec || e.Vec != ""
@@ -609,7 +648,7 @@ func (s *Service) ContextExcluding(ctx context.Context, query string, exclude []
 				qvec = v[0]
 			}
 		}
-		hits := Recall(query, allEps, allFacts, RecallOpts{TopK: st.TopK + 2, Qvec: qvec})
+		hits := recallWithSnap(query, allEps, allFacts, RecallOpts{TopK: st.TopK + 2, Qvec: qvec}, snap)
 		for _, h := range hits {
 			if h.Kind != "episode" || len(eps) >= st.TopK {
 				continue
@@ -779,6 +818,7 @@ func (s *Service) UpdateEpisode(ctx context.Context, id string, patch any) (Epis
 		e.Edited = true
 		e.UpdatedAt = s.d.Now()
 		e.Vec = ""
+		e.decodedVec = nil
 		b := []Episode{e}
 		s.embedItems(ctx, b, nil)
 		e = b[0]
@@ -789,6 +829,7 @@ func (s *Service) UpdateEpisode(ctx context.Context, id string, patch any) (Epis
 			s.data.Episodes[i] = e
 		}
 	}
+	s.invalidateBMLocked()
 	s.persistLocked(false)
 	s.mu.Unlock()
 	s.syncFacade()
@@ -825,10 +866,11 @@ func (s *Service) UpsertFact(ctx context.Context, input any) (Fact, error) {
 	// 用户自己写的以用户为准：从「已忘记」里拿掉
 	s.data.Forgotten.unforgetFact(text)
 	if found {
-		f.Text, f.Kind, f.Source, f.UpdatedAt, f.Vec = text, kind, "user", now, ""
+		f.Text, f.Kind, f.Source, f.UpdatedAt, f.Vec, f.decodedVec = text, kind, "user", now, "", nil
 	} else {
 		f = Fact{ID: s.d.NewID(), Text: text, Kind: kind, Source: "user", CreatedAt: now, UpdatedAt: now}
 		s.data.Facts = append(s.data.Facts, f)
+		s.invalidateBMLocked()
 	}
 	s.mu.Unlock()
 	b := []Fact{f}
@@ -840,6 +882,7 @@ func (s *Service) UpsertFact(ctx context.Context, input any) (Fact, error) {
 			s.data.Facts[i] = f
 		}
 	}
+	s.invalidateBMLocked()
 	s.persistLocked(false)
 	s.mu.Unlock()
 	s.syncFacade()
@@ -888,6 +931,7 @@ func (s *Service) Remove(kind, id string) bool {
 	}
 	ok := len(s.data.Episodes)+len(s.data.Facts) < before
 	if ok {
+		s.invalidateBMLocked()
 		s.persistLocked(false)
 	}
 	s.mu.Unlock()
@@ -917,6 +961,7 @@ func (s *Service) ClearAll() bool {
 	s.data = store{V: 1, Episodes: []Episode{}, Facts: []Fact{}, Forgotten: s.data.Forgotten}
 	// 在途的摘要（包括还没有摘要的对话的第一次）作废
 	s.clearGen++
+	s.invalidateBMLocked()
 	s.persistLocked(true)
 	s.mu.Unlock()
 	s.audit("memory_clear", deps.O(), "ok", nil)
@@ -1000,75 +1045,6 @@ func (s *Service) ExportData() ExportData {
 type ExportResult struct {
 	OK   bool   `json:"ok"`
 	Path string `json:"path,omitempty"`
-}
-
-func (s *Service) ExportToFile(ctx context.Context, format string) (ExportResult, error) {
-	stamp := time.UnixMilli(s.d.Now()).UTC().Format("2006-01-02")
-	filter := deps.FileFilter{Name: "JSON", Extensions: []string{"json"}}
-	if format == "md" {
-		filter = deps.FileFilter{Name: "Markdown", Extensions: []string{"md"}}
-	}
-	fp, err := s.d.Ports.SaveFile(ctx, s.d.T("electron.common.export-memories"), "nomi-memory-"+stamp+"."+format, []deps.FileFilter{filter})
-	if err != nil {
-		return ExportResult{}, err
-	}
-	if fp == "" {
-		return ExportResult{OK: false}, nil
-	}
-	data := s.ExportData()
-	var body string
-	if format == "md" {
-		s.mu.Lock()
-		facts := append([]Fact{}, s.data.Facts...)
-		eps := append([]Episode{}, s.data.Episodes...)
-		s.mu.Unlock()
-		body = ExportMarkdown(data.Persona, facts, eps, data.ExportedAt)
-	} else {
-		var bb []byte
-		bb, err = deps.Stringify(data, "  ")
-		body = string(bb)
-		if err != nil {
-			return ExportResult{}, err
-		}
-	}
-	if err := os.WriteFile(fp, []byte(body), 0o600); err != nil {
-		return ExportResult{}, err
-	}
-	h := sha1.Sum([]byte(fp))
-	s.audit("memory_export", deps.O("format", format, "sha", hex.EncodeToString(h[:])[:8]), "ok", nil)
-	return ExportResult{OK: true, Path: fp}, nil
-}
-
-type Stats struct {
-	Episodes int `json:"episodes"`
-	Facts    int `json:"facts"`
-	Vectors  int `json:"vectors"`
-}
-
-type State struct {
-	Settings     Settings `json:"settings"`
-	Stats        Stats    `json:"stats"`
-	Busy         []string `json:"busy"`
-	LastError    string   `json:"lastError"`
-	PersonaChars int      `json:"personaChars"`
-}
-
-func (s *Service) State() State {
-	s.mu.Lock()
-	st := State{Settings: s.settings, Stats: Stats{len(s.data.Episodes), len(s.data.Facts), 0}, Busy: append([]string{}, s.busy...), LastError: s.lastError}
-	for _, e := range s.data.Episodes {
-		if e.Vec != "" {
-			st.Stats.Vectors++
-		}
-	}
-	for _, f := range s.data.Facts {
-		if f.Vec != "" {
-			st.Stats.Vectors++
-		}
-	}
-	s.mu.Unlock()
-	st.PersonaChars = deps.Len16(s.Persona())
-	return st
 }
 
 func (s *Service) Start() { s.syncFacade() }

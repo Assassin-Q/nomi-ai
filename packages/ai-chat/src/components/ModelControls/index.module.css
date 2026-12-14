@@ -287,7 +287,7 @@
 }
 .crystalPrismSheen {
   position: absolute;
-  inset: -4px auto -4px -48%;
+  inset: -4px auto -4px 0;
   width: 46%;
   background: linear-gradient(
     90deg,
@@ -297,26 +297,31 @@
     color-mix(in srgb, var(--cd-prism-flow-3) 20%, transparent) 78%,
     transparent 100%
   );
-  transform: skewX(-24deg);
+  transform: translateX(-115%) skewX(-24deg);
   pointer-events: none;
   animation: crystalSheenSweep 4.4s var(--cd-ease-out) infinite;
+  animation-play-state: paused;
+}
+.capsuleSlider:hover .crystalPrismSheen,
+.capsuleSlider:focus-within .crystalPrismSheen {
+  animation-play-state: running;
 }
 @keyframes crystalSheenSweep {
   0%,
   24% {
-    left: -52%;
+    transform: translateX(-115%) skewX(-24deg);
     opacity: 0;
   }
   34% {
     opacity: 0.92;
   }
   68% {
-    left: 118%;
+    transform: translateX(255%) skewX(-24deg);
     opacity: 0.85;
   }
   74%,
   100% {
-    left: 125%;
+    transform: translateX(270%) skewX(-24deg);
     opacity: 0;
   }
 }
@@ -338,18 +343,45 @@
 }
 .starFlare {
   animation: capsuleStarPulse 2.4s ease-in-out infinite;
+  animation-play-state: paused;
 }
 .starFlareAlt {
   animation: capsuleStarPulse 3.1s ease-in-out 0.8s infinite;
+  animation-play-state: paused;
 }
 .starDustA {
   animation: capsuleStarPulse 2.9s ease-in-out 0.2s infinite;
+  animation-play-state: paused;
 }
 .starDustB {
   animation: capsuleStarPulse 3.5s ease-in-out 1.1s infinite;
+  animation-play-state: paused;
 }
 .starDustC {
   animation: capsuleStarPulse 4.1s ease-in-out 0.55s infinite;
+  animation-play-state: paused;
+}
+.capsuleSlider:hover .starFlare,
+.capsuleSlider:hover .starFlareAlt,
+.capsuleSlider:hover .starDustA,
+.capsuleSlider:hover .starDustB,
+.capsuleSlider:hover .starDustC,
+.capsuleSlider:focus-within .starFlare,
+.capsuleSlider:focus-within .starFlareAlt,
+.capsuleSlider:focus-within .starDustA,
+.capsuleSlider:focus-within .starDustB,
+.capsuleSlider:focus-within .starDustC {
+  animation-play-state: running;
+}
+@media (prefers-reduced-motion: reduce) {
+  .crystalPrismSheen,
+  .starFlare,
+  .starFlareAlt,
+  .starDustA,
+  .starDustB,
+  .starDustC {
+    animation: none;
+  }
 }
 @keyframes capsuleStarPulse {
   0%,

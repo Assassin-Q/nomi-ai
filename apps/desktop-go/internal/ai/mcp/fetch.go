@@ -184,15 +184,20 @@ func (r *fetchResponse) readErr(err error) error {
 	return &JSError{Name: "TypeError", Message: "terminated", Cause: err}
 }
 
+const maxMCPResponseBytes = 32 << 20
+
 // text = response.text()（UTF-8 解码，去 BOM）
 func (r *fetchResponse) text() (string, error) {
 	if r.Body == nil {
 		return "", nil
 	}
 	defer r.Body.Close()
-	b, err := io.ReadAll(r.Body)
+	b, err := io.ReadAll(io.LimitReader(r.Body, maxMCPResponseBytes+1))
 	if err != nil {
 		return "", r.readErr(err)
+	}
+	if len(b) > maxMCPResponseBytes {
+		return "", r.readErr(errors.New("response body exceeds limit"))
 	}
 	s := decodeUTF8(b)
 	return strings.TrimPrefix(s, "\uFEFF"), nil

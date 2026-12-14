@@ -551,6 +551,10 @@ loop:
 			break
 		}
 		l := int64(h[1] & 0x7f)
+		if op >= 0x8 && (!fin || l > 125) {
+			emitErr(errors.New("Invalid WebSocket control frame"), 1002)
+			break
+		}
 		switch l {
 		case 126:
 			var e [2]byte
@@ -563,15 +567,33 @@ loop:
 			if _, err := io.ReadFull(w.br, e[:]); err != nil {
 				break loop
 			}
-			l = int64(binary.BigEndian.Uint64(e[:]))
+			u64 := binary.BigEndian.Uint64(e[:])
+			if u64>>63 != 0 {
+				emitErr(errors.New("Invalid WebSocket frame: length MSB must be clear"), 1002)
+				break loop
+			}
+			l = int64(u64)
 		}
-		if op < 0x8 && w.maxPay > 0 && int64(len(msg))+l > w.maxPay {
+		maxLimit := w.maxPay
+		if maxLimit <= 0 {
+			maxLimit = 16 << 20
+		}
+		if l > maxLimit || (op < 0x8 && int64(len(msg))+l > maxLimit) {
 			emitErr(errMaxPayload, 1009)
 			break
 		}
-		payload := make([]byte, l)
-		if _, err := io.ReadFull(w.br, payload); err != nil {
-			break
+		var payload []byte
+		if l <= 64*1024 {
+			payload = make([]byte, l)
+			if _, rerr := io.ReadFull(w.br, payload); rerr != nil {
+				break
+			}
+		} else {
+			var rerr error
+			payload, rerr = io.ReadAll(io.LimitReader(w.br, l))
+			if rerr != nil || int64(len(payload)) != l {
+				break
+			}
 		}
 		switch op {
 		case 0x8:

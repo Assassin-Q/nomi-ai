@@ -23,10 +23,10 @@ type activeAttempt struct {
 	binding           Binding
 	plan              Plan
 	delivered         bool
-	text              string
+	text              strings.Builder
 	startedAt         int64
-	streamText        string
-	streamThinking    string
+	streamText        strings.Builder
+	streamThinking    strings.Builder
 	thinkingStartedAt int64
 	thinkingActive    bool
 	model             string
@@ -243,12 +243,12 @@ func (c *Session) State() SessionState {
 		s.Phase = PhaseUncertain
 	}
 	if a := c.active; a != nil {
-		s.Phase, s.Token, s.Recovery, s.Partial, s.Detail = a.phase, a.token, a.recovery, a.text, a.detail
+		s.Phase, s.Token, s.Recovery, s.Partial, s.Detail = a.phase, a.token, a.recovery, a.text.String(), a.detail
 		if a.phase == PhaseRunning || a.phase == PhaseCanceling {
-			if s.Partial == "" && a.streamText != "" {
-				s.Partial = a.streamText
+			if s.Partial == "" && a.streamText.Len() > 0 {
+				s.Partial = a.streamText.String()
 			}
-			s.Thinking = a.streamThinking
+			s.Thinking = a.streamThinking.String()
 		}
 		if a.phase == PhaseRunning {
 			s.ThinkingActive = a.thinkingActive

@@ -9,10 +9,17 @@ All notable changes to Nomi. Generated from [changesets](.changeset/) by
 
 - **ai-chat:** 个人菜单中折叠的 Antigravity CLI 卡片优先显示 Gemini 每周剩余额度。
 - **ai-chat:** 切换模型时自动同步过期的会话状态，在会话空闲且模型来源未变时重试一次。
+- **ai-chat:** 拖入对话或确认授权的文件和目录可持续读写，子目录无需重复确认，权限可在设置中撤销。
 - **ai-chat:** 拖入文件夹后在输入框显示可点击的目录引用，点击即可在右侧浏览文件和子目录。
 - **codex:** Codex 等待重试时显示请求重试进度，避免将服务过载误报为连接中断。
+- **coding,gateway:** 修复第三方专属 CLI 模型目录查询触发的崩溃，兼容 Gemini CLI 0.68 配置隔离与 OpenAI 工具调用 `thought_signature` 往返透传，并过滤 Codex 不支持的推理强度档位。
 - **desktop:** 减少流式对话同步时的模型目录读取和回放内存占用，降低手机中继认证失败后的重试频率。
 - **gateway:** 减少网关写盘，默认只为失败、中断、取消或重试的请求保存脱敏正文，保留正常用量统计。
+- **knowledge:** 知识库向量与重排序接口连续请求失败 3 次后自动熔断停止请求，修改配置或点击测试连接后自动恢复。
+
+### Performance
+
+- **desktop,ai-chat,mobile:** 优化桌面内核、对话与角色视图及移动端的 CPU 热点、缓存上限、协程生命周期与轮询开销。
 
 ### Maintenance
 

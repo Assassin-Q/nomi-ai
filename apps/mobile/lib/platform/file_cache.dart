@@ -82,7 +82,7 @@ class FileCache implements Cache {
   @override
   Future<void> saveTranscript(String id, List<HistoryMessage> messages) => _serialized(() async {
         // pending local echoes are not facts from the computer: never persist them
-        final keep = messages.where((m) => !m.pending).map((m) => m.toJson()).toList();
+        final keep = trimTranscriptForCache(messages).map((m) => m.toJson()).toList();
         await _write(_transcript(id), jsonEncode(keep));
         await _prune();
       });

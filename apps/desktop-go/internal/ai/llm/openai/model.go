@@ -397,7 +397,7 @@ var acceptedGrace = 50 * time.Millisecond
 // until the first output chunk (or the accepted grace elapses), throwing the
 // first error frame seen before that. The returned channel replays the
 // buffered chunks followed by the rest of in.
-func (m *ResponsesModel) peekEarlyError(in <-chan llm.StreamItem, body any, headers map[string]string) (<-chan llm.StreamItem, int, error) {
+func (m *ResponsesModel) peekEarlyError(ctx context.Context, in <-chan llm.StreamItem, body any, headers map[string]string) (<-chan llm.StreamItem, int, error) {
 	var buf []llm.StreamItem
 	accepted := false
 	handoff := func() <-chan llm.StreamItem {
@@ -405,10 +405,26 @@ func (m *ResponsesModel) peekEarlyError(in <-chan llm.StreamItem, body any, head
 		go func() {
 			defer close(out)
 			for _, it := range buf {
-				out <- it
+				select {
+				case out <- it:
+				case <-ctx.Done():
+					select {
+					case out <- llm.StreamItem{Err: llm.ErrAborted()}:
+					default:
+					}
+					return
+				}
 			}
 			for it := range in {
-				out <- it
+				select {
+				case out <- it:
+				case <-ctx.Done():
+					select {
+					case out <- llm.StreamItem{Err: llm.ErrAborted()}:
+					default:
+					}
+					return
+				}
 			}
 		}()
 		return out
@@ -429,9 +445,16 @@ func (m *ResponsesModel) peekEarlyError(in <-chan llm.StreamItem, body any, head
 				t.Stop()
 			case <-t.C:
 				return handoff(), len(buf), nil
+			case <-ctx.Done():
+				t.Stop()
+				return handoff(), len(buf), nil
 			}
 		} else {
-			it, ok = <-in
+			select {
+			case it, ok = <-in:
+			case <-ctx.Done():
+				return handoff(), len(buf), nil
+			}
 		}
 		if !ok {
 			return handoff(), len(buf), nil
@@ -445,8 +468,9 @@ func (m *ResponsesModel) peekEarlyError(in <-chan llm.StreamItem, body any, head
 			return handoff(), len(buf), nil
 		}
 		if isEarlyError(it.Value) {
+			err := m.earlyStreamError(it.Value, body, headers)
 			drain()
-			return nil, 0, m.earlyStreamError(it.Value, body, headers)
+			return nil, 0, err
 		}
 		if isOutputChunk(it.Value) {
 			return handoff(), len(buf), nil
@@ -465,18 +489,25 @@ func (m *ResponsesModel) DoStream(ctx context.Context, o llm.CallOptions) (*llm.
 	}
 	sb := a.body.Clone()
 	sb.Set("stream", true)
-	r, _, err := m.post(ctx, o, sb)
+	streamCtx, cancelStream := context.WithCancel(ctx)
+	r, _, err := m.post(streamCtx, o, sb)
 	if err != nil {
+		cancelStream()
 		return nil, err
 	}
 	// request.body is the args without `stream` (doStream returns `body`).
 	body := util.Stringify(a.body)
-	in, pre, err := m.peekEarlyError(r.EventStream(chunkSchema), a.body, r.Headers)
+	in, pre, err := m.peekEarlyError(streamCtx, r.EventStream(chunkSchema), a.body, r.Headers)
 	if err != nil {
+		cancelStream()
+		_ = r.Body.Close()
 		return nil, err
 	}
 	out := make(chan llm.StreamPart, 16)
-	go m.transform(ctx, o, a, r.Headers, in, pre, out)
+	go func() {
+		defer cancelStream()
+		m.transform(streamCtx, o, a, r.Headers, in, pre, out)
+	}()
 	return &llm.StreamResult{Stream: out, RequestBody: body, ResponseHeaders: r.Headers}, nil
 }
 
@@ -542,13 +573,19 @@ func (m *ResponsesModel) transform(ctx context.Context, o llm.CallOptions, a *ar
 			}
 		}
 		if ctx.Err() != nil {
-			out <- llm.StreamPart{Type: llm.PartStreamError, Err: llm.ErrAborted()}
+			select {
+			case out <- llm.StreamPart{Type: llm.PartStreamError, Err: llm.ErrAborted()}:
+			default:
+			}
 			panic(abortPanic{})
 		}
 		select {
 		case out <- p:
 		case <-ctx.Done():
-			out <- llm.StreamPart{Type: llm.PartStreamError, Err: llm.ErrAborted()}
+			select {
+			case out <- llm.StreamPart{Type: llm.PartStreamError, Err: llm.ErrAborted()}:
+			default:
+			}
 			panic(abortPanic{})
 		}
 	}

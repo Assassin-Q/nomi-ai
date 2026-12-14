@@ -208,7 +208,6 @@
   "ui.session-workspace.preview-diff-draft-close-message": "A Diff tab has unsaved edits. Closing discards them; go back to that tab and save first if you need them.",
   "ui.session-workspace.preview-directory-title": "Folder contents",
   "ui.session-workspace.preview-directory-truncated": "This directory is large; showing the first 4000 entries",
-  "ui.session-workspace.preview-directory-up": "Parent folder",
   "ui.session-workspace.preview-discard-draft": "Discard draft",
   "ui.session-workspace.preview-discard-draft-message": "The draft will not be written to the file. Copy it first if you still need it. You can close or switch after discarding.",
   "ui.session-workspace.preview-discard-draft-title": "Discard the unsaved draft?",

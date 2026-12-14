@@ -224,7 +224,11 @@ func (it *Iter) Next() (SessionEvent, bool) {
 		it.mu.Lock()
 		if len(it.queue) > 0 {
 			e := it.queue[0]
+			it.queue[0] = nil
 			it.queue = it.queue[1:]
+			if len(it.queue) == 0 {
+				it.queue = nil
+			}
 			it.mu.Unlock()
 			return e, true
 		}

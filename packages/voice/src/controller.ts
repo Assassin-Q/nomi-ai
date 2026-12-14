@@ -56,6 +56,8 @@ export interface ControllerDeps {
 }
 
 const MIN_PTT_MS = 350;
+const MAX_PTT_MS = 5 * 60 * 1000;
+const MAX_CONTINUOUS_FRAMES = 256;
 
 export class VoiceController {
   private st: VoiceState = {
@@ -76,7 +78,8 @@ export class VoiceController {
   private vad: VadEngine | null = null;
   private seg: Segmenter | null = null;
   private awakeUntil = 0;
-  private queue: Promise<void> = Promise.resolve();
+  private continuousFrames: Float32Array[] = [];
+  private continuousDraining = false;
   /**
    * 会话代次：每次开始 / 停止一个会话（PTT 或免按键）都 +1。
    * 排队中的麦克风帧、飞行中的 VAD / 识别结果带着发起时的代次回来，代次不一致就丢弃，
@@ -272,16 +275,30 @@ export class VoiceController {
     // 与打开麦克风并行建连，减少首字等待
     if (this.settings.streaming && typeof this.d.api.streamStart === 'function')
       this.openStream(gen);
+    this.startedAt = this.now();
+    let lastLevelAt = 0;
     try {
       await this.mic.start({
         onFrame: (f) => {
           if (gen !== this.gen) return;
+          const elapsed = Math.max(0, this.now() - this.startedAt);
+          if (elapsed >= MAX_PTT_MS) {
+            void this.pttStop(false);
+            return;
+          }
           this.chunks.push(f);
           this.pushStream(f, gen);
-          this.set({ elapsedMs: this.now() - this.startedAt });
+          if (Math.floor(elapsed / 100) !== Math.floor(this.st.elapsedMs / 100)) {
+            this.set({ elapsedMs: elapsed });
+          }
         },
         onLevel: (level) => {
-          if (gen === this.gen) this.set({ level });
+          if (gen !== this.gen) return;
+          const now = this.now();
+          if (now - lastLevelAt >= 50 && Math.abs(level - this.st.level) >= 0.02) {
+            lastLevelAt = now;
+            this.set({ level });
+          }
         },
       });
       // 启动期间被取消 / 被新会话取代：状态已由取消方处理，不能再切回 recording
@@ -391,15 +408,17 @@ export class VoiceController {
             : Math.min(0.9, this.settings.vadThreshold + 0.1),
         maxSpeechMs: mode === 'wake' ? 6000 : 30_000,
       });
+      this.continuousFrames = [];
       await this.mic.start({
         onFrame: (f) => {
           if (gen !== this.gen) return;
-          this.queue = this.queue
-            .then(() => this.onContinuousFrame(f, gen))
-            .catch((e) => this.fail(e));
-        },
-        onLevel: (level) => {
-          if (gen === this.gen) this.set({ level });
+          if (this.continuousFrames.length >= MAX_CONTINUOUS_FRAMES) {
+            this.continuousFrames.shift();
+          }
+          this.continuousFrames.push(f);
+          if (!this.continuousDraining) {
+            void this.drainContinuous(gen);
+          }
         },
       });
       if (gen !== this.gen) return; // 启动期间已被停止 / 取代，状态由取消方处理
@@ -420,12 +439,31 @@ export class VoiceController {
   async stopContinuous(): Promise<void> {
     if (this.st.mode !== 'handsfree' && this.st.mode !== 'wake') return;
     this.gen += 1; // 之后到达的旧会话帧 / 识别结果一律丢弃
+    this.continuousFrames.length = 0;
     await this.mic.stop();
     this.vad?.dispose();
     this.vad = null;
     this.seg = null;
     this.awakeUntil = 0;
     this.set({ mode: 'off', phase: 'idle', level: 0, vad: null });
+  }
+
+  private async drainContinuous(gen: number): Promise<void> {
+    if (this.continuousDraining) return;
+    this.continuousDraining = true;
+    try {
+      while (gen === this.gen && this.continuousFrames.length > 0) {
+        const f = this.continuousFrames.shift()!;
+        await this.onContinuousFrame(f, gen);
+      }
+    } catch (e) {
+      this.fail(e);
+    } finally {
+      this.continuousDraining = false;
+      if (gen === this.gen && this.continuousFrames.length > 0) {
+        void this.drainContinuous(gen);
+      }
+    }
   }
 
   private restingPhase(): VoicePhase {

@@ -24,6 +24,7 @@ export const TERMINAL_CHUNK_MAX_BYTES = Math.min(
   TERMINAL_WRITE_MAX_BYTES,
   TERMINAL_WRITE_MAX_CHARS,
 );
+const MAX_TRACKED_TERMINAL_GENS = 256;
 
 /** 一个码位的 UTF-8 字节数 */
 function codePointBytes(cp: number): number {
@@ -173,7 +174,8 @@ export class TerminalInputWriter {
       state: this.states.get(id) ?? EMPTY_INPUT_STATE,
       stream,
     });
-    this.states.set(id, split.state);
+    if (split.state === EMPTY_INPUT_STATE) this.states.delete(id);
+    else this.states.set(id, split.state);
     if (!split.chunks.length) return Promise.resolve();
     const chunks = split.chunks;
     return new Promise<void>((resolve) => {
@@ -217,10 +219,21 @@ export class TerminalInputWriter {
   }
 
   private nextGen(id: string): void {
-    this.gens.set(id, (this.gens.get(id) ?? 0) + 1);
+    const next = (this.gens.get(id) ?? 0) + 1;
+    this.gens.delete(id);
+    this.gens.set(id, next);
     this.poisoned.delete(id);
     this.states.delete(id);
     this.queues.delete(id);
+    if (this.gens.size > MAX_TRACKED_TERMINAL_GENS) {
+      for (const oldId of this.gens.keys()) {
+        if (this.gens.size <= MAX_TRACKED_TERMINAL_GENS) break;
+        if (oldId === id || this.inFlight.has(oldId) || this.queues.has(oldId)) continue;
+        this.gens.delete(oldId);
+        this.poisoned.delete(oldId);
+        this.states.delete(oldId);
+      }
+    }
   }
 
   private async drain(id: string, q: { gen: number; jobs: Job[] }): Promise<void> {
@@ -268,6 +281,9 @@ export class TerminalInputWriter {
         job.resolve();
       }
     } finally {
+      if (this.queues.get(id) === q && q.jobs.length === 0) {
+        this.queues.delete(id);
+      }
       // 换代后旧任务在等待中退出：不碰新一代的任何状态
     }
   }

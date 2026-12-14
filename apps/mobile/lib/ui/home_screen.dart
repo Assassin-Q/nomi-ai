@@ -58,16 +58,62 @@ class _HomeShellState extends State<HomeShell> {
   bool? _lastSupportsBots;
   AgentFilter _filter = AgentFilter.all;
   Timer? _poll;
+  AppLifecycleListener? _lifecycle;
+  bool _foreground = true;
+  bool _pollInFlight = false;
 
   @override
   void initState() {
     super.initState();
-    _poll = Timer.periodic(const Duration(seconds: 20), (_) => refreshAll(AppScope.of(context).client, quiet: true));
+    final state = WidgetsBinding.instance.lifecycleState;
+    _foreground = state == null || state == AppLifecycleState.resumed || state == AppLifecycleState.inactive;
+    _lifecycle = AppLifecycleListener(
+      onHide: _onBackground,
+      onPause: _onBackground,
+      onShow: _onForeground,
+      onResume: _onForeground,
+    );
+    _startPoll();
+  }
+
+  void _startPoll() {
+    if (_poll != null || !_foreground) return;
+    _poll = Timer.periodic(const Duration(seconds: 20), (_) => unawaited(_tickPoll()));
+  }
+
+  void _stopPoll() {
+    _poll?.cancel();
+    _poll = null;
+  }
+
+  void _onBackground() {
+    _foreground = false;
+    _stopPoll();
+  }
+
+  void _onForeground() {
+    final wasBg = !_foreground;
+    _foreground = true;
+    _startPoll();
+    if (wasBg) unawaited(_tickPoll());
+  }
+
+  Future<void> _tickPoll() async {
+    if (!mounted || !_foreground || _pollInFlight) return;
+    final client = AppScope.of(context).client;
+    if (client.phase != Phase.online || client.isSuspended) return;
+    _pollInFlight = true;
+    try {
+      await refreshAll(client, quiet: true);
+    } finally {
+      _pollInFlight = false;
+    }
   }
 
   @override
   void dispose() {
-    _poll?.cancel();
+    _stopPoll();
+    _lifecycle?.dispose();
     super.dispose();
   }
 

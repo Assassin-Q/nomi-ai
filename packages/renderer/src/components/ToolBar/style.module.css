@@ -115,6 +115,9 @@
     transform var(--tb-dur) var(--tb-ease),
     visibility 0s linear var(--tb-dur);
 }
+.hidden .bar {
+  backdrop-filter: none;
+}
 .root[data-side='left'].hidden {
   transform: translateX(-6px) scale(0.96);
 }

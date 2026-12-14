@@ -40994,6 +40994,58 @@ func (x KbStateOutputEmbedStatus) MarshalJSON() ([]byte, error) {
 	return json.Marshal(m)
 }
 
+type KbStateOutputRerankStatus struct {
+	Active bool                       `json:"active"`
+	Reason *string                    `json:"reason,omitempty"`
+	Extra  map[string]json.RawMessage `json:"-"`
+}
+
+func (x *KbStateOutputRerankStatus) UnmarshalJSON(data []byte) error {
+	if bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		return nil
+	}
+	type plain KbStateOutputRerankStatus
+	var p plain
+	if err := json.Unmarshal(data, &p); err != nil {
+		return err
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err == nil {
+		for k := range raw {
+			switch k {
+			case "active", "reason":
+				delete(raw, k)
+			}
+		}
+		if len(raw) > 0 {
+			p.Extra = raw
+		}
+	}
+	*x = KbStateOutputRerankStatus(p)
+	return nil
+}
+
+func (x KbStateOutputRerankStatus) MarshalJSON() ([]byte, error) {
+	type plain KbStateOutputRerankStatus
+	b, err := json.Marshal(plain(x))
+	if err != nil || len(x.Extra) == 0 {
+		return b, err
+	}
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(b, &m); err != nil {
+		return nil, err
+	}
+	if m == nil {
+		m = make(map[string]json.RawMessage, len(x.Extra))
+	}
+	for k, v := range x.Extra {
+		if _, exists := m[k]; !exists {
+			m[k] = v
+		}
+	}
+	return json.Marshal(m)
+}
+
 type KbStateOutputProvidersItem struct {
 	Id      string                     `json:"id"`
 	Name    string                     `json:"name"`
@@ -41156,15 +41208,16 @@ func (x KbStateOutputOcrItem) MarshalJSON() ([]byte, error) {
 }
 
 type KbStateOutput struct {
-	Settings    KbStateOutputSettings        `json:"settings"`
-	Sources     []KbStateOutputSourcesItem   `json:"sources"`
-	Stats       KbStateOutputStats           `json:"stats"`
-	Progress    KbStateOutputProgress        `json:"progress"`
-	EmbedStatus KbStateOutputEmbedStatus     `json:"embedStatus"`
-	LocalOnly   bool                         `json:"localOnly"`
-	Providers   []KbStateOutputProvidersItem `json:"providers"`
-	Ocr         []KbStateOutputOcrItem       `json:"ocr"`
-	Extra       map[string]json.RawMessage   `json:"-"`
+	Settings     KbStateOutputSettings        `json:"settings"`
+	Sources      []KbStateOutputSourcesItem   `json:"sources"`
+	Stats        KbStateOutputStats           `json:"stats"`
+	Progress     KbStateOutputProgress        `json:"progress"`
+	EmbedStatus  KbStateOutputEmbedStatus     `json:"embedStatus"`
+	RerankStatus *KbStateOutputRerankStatus   `json:"rerankStatus,omitempty"`
+	LocalOnly    bool                         `json:"localOnly"`
+	Providers    []KbStateOutputProvidersItem `json:"providers"`
+	Ocr          []KbStateOutputOcrItem       `json:"ocr"`
+	Extra        map[string]json.RawMessage   `json:"-"`
 }
 
 func (x *KbStateOutput) UnmarshalJSON(data []byte) error {
@@ -41180,7 +41233,7 @@ func (x *KbStateOutput) UnmarshalJSON(data []byte) error {
 	if err := json.Unmarshal(data, &raw); err == nil {
 		for k := range raw {
 			switch k {
-			case "settings", "sources", "stats", "progress", "embedStatus", "localOnly", "providers", "ocr":
+			case "settings", "sources", "stats", "progress", "embedStatus", "rerankStatus", "localOnly", "providers", "ocr":
 				delete(raw, k)
 			}
 		}

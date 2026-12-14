@@ -370,6 +370,7 @@ func (r *runtime) runHTTP(ctx context.Context, prompt string, emit func(string))
 	if err != nil {
 		return err
 	}
+	defer client.CloseIdleConnections()
 
 	body := map[string]any{
 		"model":    "ext-default",

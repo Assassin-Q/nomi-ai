@@ -1,7 +1,6 @@
 import { Icon, t, useLocale, usePresence } from '@nomi-ai/ui';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
-import { useAiChat } from '../../contexts/AiChatContext';
 import type { ConvoOutcome } from '../../contexts/aiChatState';
 import {
   selectBusyConvos,
@@ -73,6 +72,8 @@ import { SidebarThreads } from './SidebarThreads';
 import type { Meta } from './types';
 import { useRowBackends } from './useRowBackends';
 import { useSessionActions } from './useSessionActions';
+
+const EMPTY_UNREAD: readonly string[] = [];
 import { useModeRedirect } from './useSidebarEndpoints';
 import { useSidebarHistory } from './useSidebarHistory';
 import { useSidebarRename } from './useSidebarRename';
@@ -200,8 +201,6 @@ const SidebarImpl: React.FC<SidebarProps> = ({
   useLocale();
   const hasUpdateBadge = useSidebarUpdateBadge();
   const { actions } = useAiChatActions();
-  // 旧接口（测试里 mock 的 useAiChat）没有 unreadConvos：只读内存里的手动未读
-  const legacyState = useAiChat().state;
   const ipc = useAiChatSelector(selectIpcClient);
   const messageCount = useAiChatSelector(selectMessageCount);
   const isLoading = useAiChatSelector(selectIsLoading);
@@ -215,11 +214,7 @@ const SidebarImpl: React.FC<SidebarProps> = ({
   const doneConvos = useAiChatSelector(selectDoneConvos);
   const convoOutcomes = useAiChatSelector(selectConvoOutcomes);
   // 手动「标记为未读」的会话：与刚跑完的完成点合起来就是行上的「未读」
-  const storeUnreadConvos = useAiChatSelector(selectUnreadConvos);
-  const unreadConvos = useMemo(
-    () => storeUnreadConvos ?? legacyState?.unreadConvos ?? [],
-    [storeUnreadConvos, legacyState],
-  );
+  const unreadConvos = useAiChatSelector(selectUnreadConvos) ?? EMPTY_UNREAD;
   const unreadSet = useMemo(
     () => new Set((unreadConvos ?? []).filter((id) => id !== '')),
     [unreadConvos],

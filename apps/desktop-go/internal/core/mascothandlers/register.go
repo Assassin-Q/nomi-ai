@@ -10,6 +10,7 @@ import (
 	"math"
 	"math/rand"
 	"runtime"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -68,6 +69,15 @@ func localImageDirOk(dir string) bool {
 
 func bad(err error) error { return &contract.Error{Code: "BAD_INPUT", Message: err.Error()} }
 
+type winSnap struct {
+	known     bool
+	alive     bool
+	visible   bool
+	minimized bool
+	resizable bool
+	bounds    shell.Rect
+}
+
 // Controller 持有桌面角色窗口的 mascot.Controller：窗口建好时新建并 start，
 // 关闭时 dispose；重建窗口（rive → svg）同样换一个新控制器。
 type Controller struct {
@@ -79,6 +89,13 @@ type Controller struct {
 	posT    *time.Timer
 	lastPos *shell.Rect
 	t0      time.Time
+
+	winMu sync.RWMutex
+	win   winSnap
+
+	dispMu   sync.Mutex
+	dispStop chan struct{}
+	dispDone chan struct{}
 }
 
 // SetRenderer 写 mascot.renderer 并广播；rive → svg 时重建桌面角色窗口，让 Rive 占的内存随旧 WebView 进程一起释放
@@ -129,29 +146,83 @@ func (c *Controller) current() *mascot.Controller {
 	return c.ctl
 }
 
+// CachedBounds 返回桌面角色窗口缓存的位置尺寸（零主线程 InvokeSync），未初始化时回退直接查询。
+func (c *Controller) CachedBounds() (shell.Rect, bool) {
+	c.winMu.RLock()
+	snap := c.win
+	c.winMu.RUnlock()
+	if snap.known {
+		return snap.bounds, snap.alive
+	}
+	_, b, ok := c.geom()
+	return b, ok
+}
+
+func (c *Controller) refreshWinSnap() {
+	_, b, ok := c.geom()
+	var vis, min, res bool
+	if wc := c.wc(); wc != nil {
+		vis, min = wc.Shown(shell.Mascot)
+		res = wc.Resizable(shell.Mascot)
+	}
+	c.winMu.Lock()
+	c.win = winSnap{known: true, alive: ok, visible: vis, minimized: min, resizable: res, bounds: b}
+	c.winMu.Unlock()
+}
+
 // WindowEvent 接外壳窗口生命周期（wailsshell.Config.OnWindow）
 func (c *Controller) WindowEvent(k shell.WindowKind, event string) {
 	if k != shell.Mascot {
 		return
 	}
-	if event == "moved" {
+	switch event {
+	case "moved", "resized":
 		c.windowMoved()
 		return
+	case "hidden":
+		c.winMu.Lock()
+		if c.win.known {
+			c.win.visible = false
+		}
+		c.winMu.Unlock()
+		return
+	case "minimized":
+		c.winMu.Lock()
+		if c.win.known {
+			c.win.minimized = true
+		}
+		c.winMu.Unlock()
+		return
+	}
+	if event == "shown" {
+		c.winMu.Lock()
+		if c.win.known {
+			c.win.visible = true
+			c.win.minimized = false
+		}
+		c.winMu.Unlock()
 	}
 	c.mu.Lock()
 	cur := c.ctl
 	switch event {
 	case "created":
+		c.refreshWinSnap()
 		c.ctl = mascot.NewController(&winAdapter{c}, &hostAdapter{c}, rand.Float64, c.hooks(), Platform())
 		next := c.ctl
 		c.mu.Unlock()
 		if cur != nil {
 			cur.Dispose()
 		}
+		c.startDisplayWatch()
 		next.Start()
 		return
 	case "closed":
 		c.ctl = nil
+		c.winMu.Lock()
+		c.win.known = true
+		c.win.alive = false
+		c.win.visible = false
+		c.winMu.Unlock()
 		// = releaseMascotWindow：销毁前把位置落盘（防抖的保存可能还没跑）
 		if c.posT != nil {
 			c.posT.Stop()
@@ -163,6 +234,9 @@ func (c *Controller) WindowEvent(k shell.WindowKind, event string) {
 		}
 	}
 	c.mu.Unlock()
+	if event == "closed" {
+		c.stopDisplayWatch()
+	}
 	if cur == nil {
 		return
 	}
@@ -174,22 +248,83 @@ func (c *Controller) WindowEvent(k shell.WindowKind, event string) {
 	}
 }
 
+func (c *Controller) startDisplayWatch() {
+	c.dispMu.Lock()
+	if c.dispStop != nil {
+		c.dispMu.Unlock()
+		return
+	}
+	stop := make(chan struct{})
+	done := make(chan struct{})
+	c.dispStop = stop
+	c.dispDone = done
+	c.dispMu.Unlock()
+	go c.watchDisplays(stop, done)
+}
+
+func (c *Controller) stopDisplayWatch() {
+	c.dispMu.Lock()
+	stop := c.dispStop
+	done := c.dispDone
+	c.dispStop = nil
+	c.dispDone = nil
+	c.dispMu.Unlock()
+	if stop != nil {
+		close(stop)
+	}
+	if done != nil {
+		<-done
+	}
+}
+
+// Close 停止显示监听与未触发定时器，防止退出后 goroutine 泄漏。
+func (c *Controller) Close() {
+	c.stopDisplayWatch()
+	c.mu.Lock()
+	if c.saveT != nil {
+		c.saveT.Stop()
+		c.saveT = nil
+	}
+	if c.posT != nil {
+		c.posT.Stop()
+		c.posT = nil
+	}
+	cur := c.ctl
+	c.ctl = nil
+	c.mu.Unlock()
+	if cur != nil {
+		cur.Dispose()
+	}
+}
+
 // watchDisplays：Wails 没有跨平台的 display-metrics-changed，轮询工作区变化
-func (c *Controller) watchDisplays() {
-	var last string
-	for range time.Tick(2 * time.Second) {
-		g := c.geomOnly()
-		if g == nil {
-			continue
-		}
-		b, _ := json.Marshal(g.WorkAreas())
-		if k := string(b); k != last {
-			if last != "" {
+func (c *Controller) watchDisplays(stop <-chan struct{}, done chan<- struct{}) {
+	defer close(done)
+	ticker := time.NewTicker(2 * time.Second)
+	defer ticker.Stop()
+	var last []shell.WorkArea
+	hasLast := false
+	for {
+		select {
+		case <-stop:
+			return
+		case <-ticker.C:
+			g := c.geomOnly()
+			if g == nil {
+				continue
+			}
+			areas := g.WorkAreas()
+			if !hasLast {
+				last = slices.Clone(areas)
+				hasLast = true
+				continue
+			}
+			if !slices.Equal(areas, last) {
+				last = slices.Clone(areas)
 				if ctl := c.current(); ctl != nil {
 					ctl.DisplaysChanged()
 				}
 			}
-			last = k
 		}
 	}
 }
@@ -228,6 +363,12 @@ func (c *Controller) WindowSize(work *shell.Rect) (int, int) {
 // windowMoved = onGeometryChange → 800ms 防抖保存 windowPosition；几何在锁外读（Bounds 要等主线程）
 func (c *Controller) windowMoved() {
 	_, b, ok := c.geom()
+	c.winMu.Lock()
+	if c.win.known {
+		c.win.bounds = b
+		c.win.alive = ok
+	}
+	c.winMu.Unlock()
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if ok {
@@ -260,30 +401,78 @@ func (c *Controller) WindowPosition() (int, int) {
 // winAdapter：桌面角色窗口；窗口不存在即 isDestroyed
 type winAdapter struct{ c *Controller }
 
-func (w *winAdapter) IsDestroyed() bool { _, _, ok := w.c.geom(); return !ok }
+func (w *winAdapter) snapshot() (winSnap, bool) {
+	w.c.winMu.RLock()
+	s := w.c.win
+	w.c.winMu.RUnlock()
+	return s, s.known
+}
+
+func (w *winAdapter) IsDestroyed() bool {
+	if s, ok := w.snapshot(); ok {
+		return !s.alive
+	}
+	_, _, ok := w.c.geom()
+	return !ok
+}
 func (w *winAdapter) GetPosition() (int, int) {
+	if s, ok := w.snapshot(); ok {
+		return s.bounds.X, s.bounds.Y
+	}
 	_, b, _ := w.c.geom()
 	return b.X, b.Y
 }
 func (w *winAdapter) GetSize() (int, int) {
+	if s, ok := w.snapshot(); ok {
+		return s.bounds.Width, s.bounds.Height
+	}
 	_, b, _ := w.c.geom()
 	return b.Width, b.Height
 }
 func (w *winAdapter) GetBounds() mascot.IRect {
+	if s, ok := w.snapshot(); ok {
+		return mascot.IRect{X: s.bounds.X, Y: s.bounds.Y, Width: s.bounds.Width, Height: s.bounds.Height}
+	}
 	_, b, _ := w.c.geom()
 	return mascot.IRect{X: b.X, Y: b.Y, Width: b.Width, Height: b.Height}
 }
 func (w *winAdapter) SetBounds(r mascot.IRect) {
 	if g := w.c.geomOnly(); g != nil {
-		g.SetBounds(shell.Mascot, shell.Rect{X: r.X, Y: r.Y, Width: r.Width, Height: r.Height})
+		rect := shell.Rect{X: r.X, Y: r.Y, Width: r.Width, Height: r.Height}
+		g.SetBounds(shell.Mascot, rect)
+		if runtime.GOOS == "windows" {
+			// Win32 边框漂移校准会紧接着调 GetBounds 检查实际尺寸，需同步刷新真实坐标
+			_, actual, ok := w.c.geom()
+			w.c.winMu.Lock()
+			if w.c.win.known {
+				w.c.win.bounds = actual
+				w.c.win.alive = ok
+			}
+			w.c.winMu.Unlock()
+		} else {
+			w.c.winMu.Lock()
+			if w.c.win.known {
+				w.c.win.bounds = rect
+			}
+			w.c.winMu.Unlock()
+		}
 	}
 }
 func (w *winAdapter) SetPosition(x, y int) {
 	if wc := w.c.wc(); wc != nil {
 		wc.SetPosition(shell.Mascot, x, y)
+		w.c.winMu.Lock()
+		if w.c.win.known {
+			w.c.win.bounds.X = x
+			w.c.win.bounds.Y = y
+		}
+		w.c.winMu.Unlock()
 	}
 }
 func (w *winAdapter) IsResizable() bool {
+	if s, ok := w.snapshot(); ok {
+		return s.resizable
+	}
 	if wc := w.c.wc(); wc != nil {
 		return wc.Resizable(shell.Mascot)
 	}
@@ -292,9 +481,17 @@ func (w *winAdapter) IsResizable() bool {
 func (w *winAdapter) SetResizable(b bool) {
 	if wc := w.c.wc(); wc != nil {
 		wc.SetResizable(shell.Mascot, b)
+		w.c.winMu.Lock()
+		if w.c.win.known {
+			w.c.win.resizable = b
+		}
+		w.c.winMu.Unlock()
 	}
 }
 func (w *winAdapter) IsVisible() bool {
+	if s, ok := w.snapshot(); ok {
+		return s.visible
+	}
 	if wc := w.c.wc(); wc != nil {
 		v, _ := wc.Shown(shell.Mascot)
 		return v
@@ -302,6 +499,9 @@ func (w *winAdapter) IsVisible() bool {
 	return false
 }
 func (w *winAdapter) IsMinimized() bool {
+	if s, ok := w.snapshot(); ok {
+		return s.minimized
+	}
 	if wc := w.c.wc(); wc != nil {
 		_, m := wc.Shown(shell.Mascot)
 		return m
@@ -409,7 +609,6 @@ func chatBgCall[In, Out any](svc *chatbg.Service, f func(s *chatbg.Service, in I
 func Install(d Deps) *Controller {
 	r := d.Router
 	c := &Controller{d: d, t0: time.Now()}
-	go c.watchDisplays()
 
 	// —— 渲染器设置
 	contract.CallTyped(r, gen.ProcMascotGetRenderer, func(context.Context, contract.Caller, gen.MascotGetRendererInputT) (gen.MascotGetRendererOutputT, error) {

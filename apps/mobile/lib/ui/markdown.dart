@@ -806,10 +806,51 @@ class _MathBlockState extends State<_MathBlock> {
 // ---- images ----
 
 /// Markdown image with the desktop's allowlist and placeholders. Tap to view larger.
-class MarkdownImage extends StatelessWidget {
+class MarkdownImage extends StatefulWidget {
   const MarkdownImage({super.key, required this.src, this.alt = ''});
   final String src;
   final String alt;
+
+  @override
+  State<MarkdownImage> createState() => _MarkdownImageState();
+}
+
+class _MarkdownImageState extends State<MarkdownImage> {
+  static const int _maxDataUriLen = 20 * 1024 * 1024;
+  String _safe = '';
+  Uint8List? _dataBytes;
+  bool _dataDecodeFailed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _syncSource();
+  }
+
+  @override
+  void didUpdateWidget(MarkdownImage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.src != widget.src) {
+      _syncSource();
+    }
+  }
+
+  void _syncSource() {
+    _safe = sanitizeImgSrc(widget.src);
+    _dataBytes = null;
+    _dataDecodeFailed = false;
+    if (_safe.toLowerCase().startsWith('data:image/')) {
+      if (_safe.length > _maxDataUriLen) {
+        _dataDecodeFailed = true;
+        return;
+      }
+      try {
+        _dataBytes = UriData.parse(_safe).contentAsBytes();
+      } on Object {
+        _dataDecodeFailed = true;
+      }
+    }
+  }
 
   Widget _note(BuildContext context, String key, NomiIconData icon, String text) {
     final c = context.colors;
@@ -837,39 +878,40 @@ class MarkdownImage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = S.of(context);
-    final safe = sanitizeImgSrc(src);
+    final safe = _safe;
     if (safe.isEmpty) {
-      return isLocalImagePath(src)
-          ? _note(context, 'md-img-local', NomiIconData.photoOff, s.mdImageLocal(src.trim()))
+      return isLocalImagePath(widget.src)
+          ? _note(context, 'md-img-local', NomiIconData.photoOff, s.mdImageLocal(widget.src.trim()))
           : _note(context, 'md-img-unsupported', NomiIconData.linkOff, s.mdImageUnsupported);
     }
     Widget failed(BuildContext context, Object _, StackTrace? _) =>
         _note(context, 'md-img-failed', NomiIconData.photoOff, s.mdImageFailed);
     final lower = safe.toLowerCase();
-    final ImageProvider provider;
+    final ImageProvider baseProvider;
     if (lower.startsWith('data:image/')) {
-      Uint8List bytes;
-      try {
-        bytes = UriData.parse(safe).contentAsBytes();
-      } on Object {
+      if (_dataDecodeFailed || _dataBytes == null) {
         return failed(context, 0, null);
       }
-      provider = MemoryImage(bytes);
+      baseProvider = MemoryImage(_dataBytes!);
     } else if (lower.startsWith('https://')) {
-      provider = NetworkImage(safe);
+      baseProvider = NetworkImage(safe);
     } else if (lower.startsWith('chat-asset://')) {
       final scope = context.dependOnInheritedWidgetOfExactType<AppScope>();
       if (scope == null) {
         return _note(context, 'md-img-remote', NomiIconData.deviceLaptop, s.mdImageOnComputer);
       }
-      return _ChatAssetMarkdownImage(assetUrl: safe, alt: alt);
+      return _ChatAssetMarkdownImage(assetUrl: safe, alt: widget.alt);
     } else {
       return _note(context, 'md-img-remote', NomiIconData.deviceLaptop, s.mdImageOnComputer);
     }
+    final dpr = MediaQuery.devicePixelRatioOf(context).clamp(1.0, 3.0);
+    final inlineCacheW = (MediaQuery.sizeOf(context).width * dpr).round().clamp(320, 1440);
+    final inlineProvider = ResizeImage.resizeIfNeeded(inlineCacheW, null, baseProvider);
+    final fullProvider = ResizeImage.resizeIfNeeded((inlineCacheW * 2).clamp(720, 2400), null, baseProvider);
     final image = Image(
       key: const ValueKey('md-img'),
-      image: provider,
-      semanticLabel: alt.isEmpty ? null : alt,
+      image: inlineProvider,
+      semanticLabel: widget.alt.isEmpty ? null : widget.alt,
       fit: BoxFit.contain,
       errorBuilder: failed,
     );
@@ -880,7 +922,7 @@ class MarkdownImage extends StatelessWidget {
           onTap: () => Navigator.of(ctx).pop(),
           child: InteractiveViewer(
             child: Center(
-              child: Image(image: provider, errorBuilder: failed),
+              child: Image(image: fullProvider, errorBuilder: failed),
             ),
           ),
         ),
@@ -920,14 +962,19 @@ class _ChatAssetMarkdownImageState extends State<_ChatAssetMarkdownImage> {
       builder: (context, snap) {
         final bytes = snap.data;
         if (bytes != null && bytes.isNotEmpty) {
-          final provider = MemoryImage(bytes);
+          final dpr = MediaQuery.devicePixelRatioOf(context).clamp(1.0, 3.0);
+          final inlineCacheW = (MediaQuery.sizeOf(context).width * dpr).round().clamp(320, 1440);
+          final baseProvider = MemoryImage(bytes);
+          final inlineProvider = ResizeImage.resizeIfNeeded(inlineCacheW, null, baseProvider);
+          final fullProvider =
+              ResizeImage.resizeIfNeeded((inlineCacheW * 2).clamp(720, 2400), null, baseProvider);
           return GestureDetector(
             onTap: () => showDialog<void>(
               context: context,
               builder: (ctx) => GestureDetector(
                 onTap: () => Navigator.of(ctx).pop(),
                 child: InteractiveViewer(
-                  child: Center(child: Image(image: provider)),
+                  child: Center(child: Image(image: fullProvider)),
                 ),
               ),
             ),
@@ -937,9 +984,14 @@ class _ChatAssetMarkdownImageState extends State<_ChatAssetMarkdownImage> {
                 borderRadius: BorderRadius.circular(Radii.sm),
                 child: Image(
                   key: const ValueKey('md-img'),
-                  image: provider,
+                  image: inlineProvider,
                   semanticLabel: widget.alt.isEmpty ? null : widget.alt,
                   fit: BoxFit.contain,
+                  errorBuilder: (ctx, _, _) => Container(
+                    key: const ValueKey('md-img-failed'),
+                    padding: const EdgeInsets.symmetric(horizontal: Space.x2, vertical: 3),
+                    child: Text(s.mdImageFailed, style: ctx.type.footnote),
+                  ),
                 ),
               ),
             ),

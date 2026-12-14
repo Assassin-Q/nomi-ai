@@ -1,15 +1,7 @@
 import { t } from '@nomi-ai/ui';
 import { useCallback, useEffect, useRef } from 'react';
 
-import {
-  selectBusyConvos,
-  selectIpcClient,
-  selectIsLoading,
-  selectViewConvoId,
-  shallowArrayEqual,
-  useAiChatActions,
-  useAiChatSelector,
-} from '../contexts/aiChatStore';
+import { useAiChatActions, useAiChatStore } from '../contexts/aiChatStore';
 import { swarmClient, type SwarmNotification } from '../services/swarmClient';
 
 /** 模块级单实例与 Actor 队列状态：防止分屏多列同时重复唤醒同一通知 */
@@ -17,6 +9,7 @@ let activeOwner: symbol | null = null;
 const inFlight = new Set<string>();
 const queues = new Map<string, SwarmNotification[]>();
 const seenIds = new Set<string>();
+const MAX_SEEN_IDS = 512;
 
 export function __resetSwarmMailboxForTests(): void {
   activeOwner = null;
@@ -28,6 +21,16 @@ export function __resetSwarmMailboxForTests(): void {
 function enqueueNotification(note: SwarmNotification): void {
   if (!note.autoWake || note.status !== 'unread' || !note.toConversationId) return;
   if (seenIds.has(note.id)) return;
+  if (seenIds.size >= MAX_SEEN_IDS) {
+    const queuedIds = new Set<string>();
+    for (const batch of queues.values()) {
+      for (const item of batch) queuedIds.add(item.id);
+    }
+    for (const id of seenIds) {
+      if (seenIds.size < MAX_SEEN_IDS) break;
+      if (!queuedIds.has(id)) seenIds.delete(id);
+    }
+  }
   seenIds.add(note.id);
   const q = queues.get(note.toConversationId) ?? [];
   q.push(note);
@@ -73,43 +76,33 @@ function buildWakePrompt(batch: readonly SwarmNotification[]): string {
  */
 export function useSwarmMailbox(): void {
   const ownerRef = useRef<symbol>(Symbol('swarm-mailbox'));
-  const busyConvos = useAiChatSelector(selectBusyConvos, shallowArrayEqual);
-  const isLoading = useAiChatSelector(selectIsLoading);
-  const viewConvoId = useAiChatSelector(selectViewConvoId);
-  const ipc = useAiChatSelector(selectIpcClient);
+  const store = useAiChatStore();
   const { actions } = useAiChatActions();
 
-  const busyRef = useRef<{
-    busyConvos: readonly string[];
-    isLoading: boolean;
-    viewConvoId: string | undefined;
-    sendHandoff: ((targetConvoId: string, content: string) => Promise<void>) | undefined;
-  }>({
-    busyConvos: busyConvos ?? [],
-    isLoading: Boolean(isLoading),
-    viewConvoId: viewConvoId ?? ipc?.currentConversationId?.(),
-    sendHandoff: actions.sendSwarmHandoffMessage,
-  });
+  const sendHandoffRef = useRef<
+    ((targetConvoId: string, content: string) => Promise<void>) | undefined
+  >(actions.sendSwarmHandoffMessage);
+  useEffect(() => {
+    sendHandoffRef.current = actions.sendSwarmHandoffMessage;
+  }, [actions.sendSwarmHandoffMessage]);
 
-  busyRef.current = {
-    busyConvos: busyConvos ?? [],
-    isLoading: Boolean(isLoading),
-    viewConvoId: viewConvoId ?? ipc?.currentConversationId?.(),
-    sendHandoff: actions.sendSwarmHandoffMessage,
-  };
-
-  const isTargetBusy = useCallback((targetId: string): boolean => {
-    const cur = busyRef.current;
-    if (inFlight.has(targetId)) return true;
-    if (cur.busyConvos.includes(targetId)) return true;
-    if (cur.isLoading && cur.viewConvoId === targetId) return true;
-    return false;
-  }, []);
+  const isTargetBusy = useCallback(
+    (targetId: string): boolean => {
+      if (inFlight.has(targetId)) return true;
+      const cur = store.get();
+      const busyConvos = cur.busyConvos ?? [];
+      if (busyConvos.includes(targetId)) return true;
+      const viewConvoId = cur.viewConvoId ?? cur.ipcClient?.currentConversationId?.();
+      if (cur.isLoading && viewConvoId === targetId) return true;
+      return false;
+    },
+    [store],
+  );
 
   const drainTarget = useCallback(
     async (targetId: string): Promise<void> => {
       if (activeOwner !== ownerRef.current) return;
-      const sendHandoff = busyRef.current.sendHandoff;
+      const sendHandoff = sendHandoffRef.current;
       if (!sendHandoff || isTargetBusy(targetId)) return;
       const batch = queues.get(targetId);
       if (!batch || batch.length === 0) return;
@@ -176,18 +169,19 @@ export function useSwarmMailbox(): void {
       void drainTarget(note.toConversationId);
     });
 
+    const offStore = store.subscribe(() => {
+      if (activeOwner === ownerRef.current && queues.size > 0) {
+        drainAll();
+      }
+    });
+
     return () => {
       alive = false;
       off();
+      offStore();
       if (activeOwner === ownerRef.current) {
         activeOwner = null;
       }
     };
-  }, [drainAll, drainTarget]);
-
-  useEffect(() => {
-    if (activeOwner === ownerRef.current && queues.size > 0) {
-      drainAll();
-    }
-  }, [busyConvos, isLoading, viewConvoId, drainAll]);
+  }, [store, drainAll, drainTarget]);
 }

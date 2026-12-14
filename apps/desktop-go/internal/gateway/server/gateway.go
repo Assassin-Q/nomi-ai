@@ -1002,6 +1002,7 @@ func (g *GatewayServer) proxy(req *http.Request, res *gwRes, cfg *config.Gateway
 	if err != nil {
 		var tl *BodyTooLargeError
 		if errors.As(err, &tl) {
+			req.Close = true
 			message := "Nomi 网关：请求体超过上限（最大 " + strconv.Itoa(maxBody) + " 字节）"
 			fail(413, message, nil)
 			reportLocal(413, message)
@@ -1999,10 +2000,13 @@ func (g *GatewayServer) respond(res *gwRes, ingress *upstream.Ingress, c *cand.C
 			return r
 		}
 		arm := func() {
-			if idle != nil {
-				idle.Stop()
+			d := time.Duration(idleMs * float64(time.Millisecond))
+			if idle == nil {
+				idle = time.AfterFunc(d, func() { idleFired.Store(true); abort() })
+				return
 			}
-			idle = time.AfterFunc(time.Duration(idleMs*float64(time.Millisecond)), func() { idleFired.Store(true); abort() })
+			idle.Stop()
+			idle.Reset(d)
 		}
 		defer func() {
 			if idle != nil {
@@ -2229,8 +2233,12 @@ func (g *GatewayServer) countTokens(res *gwRes, cfg *config.GatewayConfig, ingre
 			if err != nil {
 				return false
 			}
+			baseCtx := context.Background()
+			if res != nil && res.ctx != nil {
+				baseCtx = res.ctx
+			}
 			ms := upstream.ResolveFirstByteTimeoutMs(true, false, g.hooks.TimeoutHooks)
-			ctx, cancel := context.WithTimeout(context.Background(), time.Duration(ms*float64(time.Millisecond)))
+			ctx, cancel := context.WithTimeout(baseCtx, time.Duration(ms*float64(time.Millisecond)))
 			defer cancel()
 			hreq, err := http.NewRequestWithContext(ctx, "POST", target, strings.NewReader(u.Stringify(fixed)))
 			if err != nil {
@@ -2258,7 +2266,7 @@ func (g *GatewayServer) countTokens(res *gwRes, cfg *config.GatewayConfig, ingre
 			if up.StatusCode < 200 || up.StatusCode > 299 {
 				return false
 			}
-			text, err := jsDecodeAll(ChunksOf(up.Body))
+			text, err := jsDecodeAll(ChunksOf(io.NopCloser(io.LimitReader(up.Body, 4<<20))))
 			if err != nil {
 				return false
 			}

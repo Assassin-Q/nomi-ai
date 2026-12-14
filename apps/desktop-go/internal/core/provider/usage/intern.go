@@ -10,17 +10,25 @@ import (
 	"sync"
 )
 
-var (
-	internMu   sync.Mutex
-	keySeqs    = map[string][]string{}
-	strVals    = map[string]string{}
-	strPtrs    = map[string]*string{}
-	sigBuf     []byte
-	uniqFields = map[string]bool{"key": true, "rid": true, "logKey": true}
+const (
+	// internMaxLen：超过这个长度的值大概率不重复，不进表
+	internMaxLen  = 128
+	maxKeySeqs    = 512
+	maxInternStrs = 8192
+	maxInternPtrs = 8192
 )
 
-// internMaxLen：超过这个长度的值大概率不重复，不进表
-const internMaxLen = 128
+var (
+	internMu    sync.Mutex
+	keySeqsCur  = map[string][]string{}
+	keySeqsPrev map[string][]string
+	strValsCur  = map[string]string{}
+	strValsPrev map[string]string
+	strPtrsCur  = map[string]*string{}
+	strPtrsPrev map[string]*string
+	sigBuf      []byte
+	uniqFields  = map[string]bool{"key": true, "rid": true, "logKey": true}
+)
 
 // internKeys：相同的键序列共用一个切片（cap = len，追加时必然复制，不会改到别人）
 func internKeys(keys []string) []string {
@@ -30,24 +38,53 @@ func internKeys(keys []string) []string {
 	for _, k := range keys {
 		sigBuf = append(append(sigBuf, k...), 0)
 	}
-	if ks, ok := keySeqs[string(sigBuf)]; ok { // map[string(bytes)] 查找不分配
+	sig := string(sigBuf)
+	if ks, ok := keySeqsCur[sig]; ok { // map[string(bytes)] 查找不分配
 		return ks
+	}
+	if keySeqsPrev != nil {
+		if ks, ok := keySeqsPrev[sig]; ok {
+			if len(keySeqsCur) >= maxKeySeqs {
+				keySeqsPrev = keySeqsCur
+				keySeqsCur = make(map[string][]string, maxKeySeqs/4)
+			}
+			keySeqsCur[sig] = ks
+			return ks
+		}
 	}
 	ks := make([]string, len(keys))
 	for i, k := range keys {
 		ks[i] = internLocked(k)
 	}
 	ks = slices.Clip(ks)
-	keySeqs[string(sigBuf)] = ks
+	if len(keySeqsCur) >= maxKeySeqs {
+		keySeqsPrev = keySeqsCur
+		keySeqsCur = make(map[string][]string, maxKeySeqs/4)
+	}
+	keySeqsCur[sig] = ks
 	return ks
 }
 
 func internLocked(s string) string {
-	if v, ok := strVals[s]; ok {
+	if v, ok := strValsCur[s]; ok {
 		return v
 	}
+	if strValsPrev != nil {
+		if v, ok := strValsPrev[s]; ok {
+			if len(strValsCur) >= maxInternStrs {
+				strValsPrev = strValsCur
+				strValsCur = make(map[string]string, maxInternStrs/4)
+			}
+			strValsCur[v] = v
+			return v
+		}
+	}
 	s = strings.Clone(s)
-	strVals[s] = s
+	if len(strValsCur) >= maxInternStrs {
+		strValsPrev = strValsCur
+		strValsCur = make(map[string]string, maxInternStrs/4)
+	}
+	strValsCur[s] = s
 	return s
 }
 
@@ -68,10 +105,24 @@ func internStrp(field, s string) *string {
 	}
 	internMu.Lock()
 	defer internMu.Unlock()
-	if p, ok := strPtrs[s]; ok {
+	if p, ok := strPtrsCur[s]; ok {
 		return p
 	}
+	if strPtrsPrev != nil {
+		if p, ok := strPtrsPrev[s]; ok {
+			if len(strPtrsCur) >= maxInternPtrs {
+				strPtrsPrev = strPtrsCur
+				strPtrsCur = make(map[string]*string, maxInternPtrs/4)
+			}
+			strPtrsCur[*p] = p
+			return p
+		}
+	}
 	p := strp(internLocked(s))
-	strPtrs[*p] = p
+	if len(strPtrsCur) >= maxInternPtrs {
+		strPtrsPrev = strPtrsCur
+		strPtrsCur = make(map[string]*string, maxInternPtrs/4)
+	}
+	strPtrsCur[*p] = p
 	return p
 }

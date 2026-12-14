@@ -13,6 +13,69 @@ type storeIndex struct {
 	ByConversation map[string]string `json:"byConversation"`
 }
 
+const maxWarmColdSwarms = 8
+
+func isWarmStatus(st Status) bool {
+	return st == StatusProposing || st == StatusActive || st == StatusPaused || st == StatusMerging
+}
+
+func (s *Service) evictColdSessionsLocked(keepID string) {
+	if s.d.Root == "" {
+		return
+	}
+	var cold []*Session
+	for _, sess := range s.sessions {
+		if sess != nil && !isWarmStatus(sess.Status) {
+			cold = append(cold, sess)
+		}
+	}
+	if len(cold) <= maxWarmColdSwarms {
+		return
+	}
+	sort.Slice(cold, func(i, j int) bool {
+		if cold[i].ID == keepID && cold[j].ID != keepID {
+			return true
+		}
+		if cold[j].ID == keepID && cold[i].ID != keepID {
+			return false
+		}
+		if cold[i].UpdatedAt != cold[j].UpdatedAt {
+			return cold[i].UpdatedAt > cold[j].UpdatedAt
+		}
+		return cold[i].ID < cold[j].ID
+	})
+	for i := maxWarmColdSwarms; i < len(cold); i++ {
+		delete(s.sessions, cold[i].ID)
+	}
+}
+
+func (s *Service) sessionLocked(id string) *Session {
+	if id == "" {
+		return nil
+	}
+	if sess := s.sessions[id]; sess != nil {
+		return sess
+	}
+	if s.d.Root == "" {
+		return nil
+	}
+	b, err := os.ReadFile(s.sessionPath(id))
+	if err != nil {
+		return nil
+	}
+	var sess Session
+	if json.Unmarshal(b, &sess) != nil || sess.ID == "" {
+		return nil
+	}
+	s.sessions[sess.ID] = &sess
+	if s.summaries == nil {
+		s.summaries = map[string]Summary{}
+	}
+	s.summaries[sess.ID] = summarizeSession(&sess)
+	s.evictColdSessionsLocked(sess.ID)
+	return &sess
+}
+
 func (s *Service) sessionsDir() string {
 	if s.d.Root == "" {
 		return ""
@@ -139,6 +202,10 @@ func (s *Service) loadFromDisk() {
 				reconciled = true
 			}
 		}
+		if s.summaries == nil {
+			s.summaries = map[string]Summary{}
+		}
+		s.summaries[sess.ID] = summarizeSession(&sess)
 		s.sessions[sess.ID] = &sess
 		for _, w := range sess.Workers {
 			if w.TabID != "" {
@@ -147,7 +214,7 @@ func (s *Service) loadFromDisk() {
 		}
 		if sess.ConversationID != "" {
 			prevID := s.byConv[sess.ConversationID]
-			if prev, ok := s.sessions[prevID]; !ok || sess.UpdatedAt >= prev.UpdatedAt {
+			if prev, ok := s.summaries[prevID]; !ok || sess.UpdatedAt >= prev.UpdatedAt {
 				s.byConv[sess.ConversationID] = sess.ID
 			}
 		}
@@ -156,16 +223,36 @@ func (s *Service) loadFromDisk() {
 				_ = writeAtomic0600(p, raw)
 			}
 		}
+		if len(s.sessions) > maxWarmColdSwarms*2 {
+			s.evictColdSessionsLocked("")
+		}
 	}
+	s.evictColdSessionsLocked("")
+	needPersistIndex := false
 	if b, err := os.ReadFile(s.indexPath()); err == nil {
 		var idx storeIndex
 		if json.Unmarshal(b, &idx) == nil {
 			for convID, sid := range idx.ByConversation {
-				if _, exists := s.sessions[sid]; exists {
+				if _, exists := s.summaries[sid]; exists {
 					s.byConv[convID] = sid
+				} else {
+					needPersistIndex = true
 				}
 			}
+			for convID, sid := range s.byConv {
+				if idx.ByConversation[convID] != sid {
+					needPersistIndex = true
+					break
+				}
+			}
+		} else if len(s.byConv) > 0 {
+			needPersistIndex = true
 		}
+	} else if len(s.byConv) > 0 {
+		needPersistIndex = true
+	}
+	if needPersistIndex {
+		s.persistIndexLocked()
 	}
 	if b, err := os.ReadFile(s.notificationsPath()); err == nil {
 		var notes []Notification
@@ -263,12 +350,9 @@ func cloneSession(src *Session) *Session {
 	return &cp
 }
 
-func (s *Service) persistLocked(sess *Session) {
-	if s.d.Root == "" || sess == nil {
+func (s *Service) persistIndexLocked() {
+	if s.d.Root == "" {
 		return
-	}
-	if b, err := json.MarshalIndent(sess, "", "  "); err == nil {
-		_ = writeAtomic0600(s.sessionPath(sess.ID), b)
 	}
 	idx := storeIndex{ByConversation: make(map[string]string, len(s.byConv))}
 	for k, v := range s.byConv {
@@ -277,6 +361,23 @@ func (s *Service) persistLocked(sess *Session) {
 	if b, err := json.MarshalIndent(idx, "", "  "); err == nil {
 		_ = writeAtomic0600(s.indexPath(), b)
 	}
+}
+
+func (s *Service) persistLocked(sess *Session) {
+	if sess == nil {
+		return
+	}
+	if s.summaries == nil {
+		s.summaries = map[string]Summary{}
+	}
+	s.summaries[sess.ID] = summarizeSession(sess)
+	if s.d.Root == "" {
+		return
+	}
+	if b, err := json.MarshalIndent(sess, "", "  "); err == nil {
+		_ = writeAtomic0600(s.sessionPath(sess.ID), b)
+	}
+	s.evictColdSessionsLocked(sess.ID)
 }
 
 func (s *Service) persistNotificationsLocked() {

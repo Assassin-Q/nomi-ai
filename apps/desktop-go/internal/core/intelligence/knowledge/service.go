@@ -5,6 +5,7 @@ import (
 	"crypto/sha1"
 	"encoding/hex"
 	"errors"
+	"net/http"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -14,8 +15,8 @@ import (
 	"time"
 
 	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/core/foundation/deps"
-	dparse "github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/core/workspace/desktop/parse"
 	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/core/i18n"
+	dparse "github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/core/workspace/desktop/parse"
 	gnet "github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/gateway/net"
 	"golang.org/x/text/collate"
 	"golang.org/x/text/language"
@@ -115,6 +116,7 @@ type Deps struct {
 	Parse         ParseFunc
 	Ocr           OcrFunc
 	Download      Downloader
+	HTTPClient    *http.Client
 	Now           func() int64
 	NewID         func() string
 }
@@ -155,6 +157,10 @@ type Service struct {
 	bgWg      sync.WaitGroup
 	stop      chan struct{}
 	offBroker func()
+
+	breakerMu     sync.Mutex
+	embedBreaker  endpointBreaker
+	rerankBreaker endpointBreaker
 }
 
 func DocIDOf(p string) string {
@@ -295,12 +301,19 @@ func (s *Service) SetSettings(patch any) KbSettings {
 	}
 	cur := toMap(s.settings)
 	merged["sources"], merged["cloudConsent"] = cur["sources"], cur["cloudConsent"]
-	prev := embedKey(s.settings.Embed)
+	prevEmbed := embedKey(s.settings.Embed)
+	prevRerank := embedKey(s.settings.Rerank)
 	s.settings = SanitizeKbSettings(merged)
+	if prevEmbed != embedKey(s.settings.Embed) {
+		s.resetBreaker("embed")
+	}
+	if prevRerank != embedKey(s.settings.Rerank) {
+		s.resetBreaker("rerank")
+	}
 	s.saveLocked()
 	st := s.settings
 	s.mu.Unlock()
-	if prev != embedKey(st.Embed) && st.Embed.Enabled {
+	if prevEmbed != embedKey(st.Embed) && st.Embed.Enabled {
 		s.spawnBg(func() { s.Reindex(context.Background(), nil, false) })
 	}
 	return st
@@ -532,124 +545,6 @@ func (s *Service) OCR(ctx context.Context, file string) (string, error) {
 	return s.d.Ocr(ctx, file, langs, s.ocrDir())
 }
 
-// ---------- 模型端点 ----------
-
-type endpointX struct {
-	Endpoint
-	local bool
-	name  string
-}
-
-func (s *Service) endpoint(ref KbModelRef) *endpointX {
-	if !ref.Enabled || ref.ProviderID == "" || ref.Model == "" {
-		return nil
-	}
-	c := s.d.Credentials(ref.ProviderID)
-	if c == nil {
-		return nil
-	}
-	return &endpointX{Endpoint{c.BaseURL, c.APIKey, ref.Model}, IsLocalBaseURL(c.BaseURL), c.Name}
-}
-
-func (s *Service) allowRemote(ep *endpointX, providerID string) string {
-	if ep.local {
-		return ""
-	}
-	if s.broker().LocalOnly() {
-		return s.d.T("electron.common.only-local-models-wont-send-to", ep.name)
-	}
-	s.mu.Lock()
-	consent := append([]string{}, s.settings.CloudConsent...)
-	s.mu.Unlock()
-	for _, c := range consent {
-		if c == providerID {
-			return ""
-		}
-	}
-	return s.d.T("electron.common.you-haven-t-agreed-to-send-file-chunks", ep.name)
-}
-
-func (s *Service) embedEndpoint() *endpointX {
-	st := s.GetSettings()
-	ep := s.endpoint(st.Embed)
-	if ep == nil || s.allowRemote(ep, st.Embed.ProviderID) != "" {
-		return nil
-	}
-	return ep
-}
-
-// EmbedTexts：供长期记忆复用同一向量服务；未启用 / 未同意云端时返回 nil
-func (s *Service) EmbedTexts(ctx context.Context, texts []string) [][]float32 {
-	ep := s.embedEndpoint()
-	if ep == nil || len(texts) == 0 {
-		return nil
-	}
-	cctx, cancel := context.WithTimeout(ctx, 20*time.Second)
-	defer cancel()
-	v, err := Embed(cctx, nil, s.d.T, ep.Endpoint, texts)
-	if err != nil {
-		s.d.Logger.Warn("embedTexts failed", err.Error())
-		return nil
-	}
-	return v
-}
-
-type EmbedStatus struct {
-	Active bool   `json:"active"`
-	Reason string `json:"reason,omitempty"`
-}
-
-func (s *Service) EmbedStatus() EmbedStatus {
-	st := s.GetSettings()
-	if !st.Embed.Enabled {
-		return EmbedStatus{}
-	}
-	ep := s.endpoint(st.Embed)
-	if ep == nil {
-		return EmbedStatus{false, s.d.T("electron.common.please-choose-a-service-and-model")}
-	}
-	if r := s.allowRemote(ep, st.Embed.ProviderID); r != "" {
-		return EmbedStatus{false, r}
-	}
-	return EmbedStatus{Active: true}
-}
-
-type OkMsg struct {
-	OK      bool   `json:"ok"`
-	Message string `json:"message"`
-}
-
-func (s *Service) TestEndpoint(ctx context.Context, kind string) OkMsg {
-	st := s.GetSettings()
-	ref := st.Rerank
-	if kind == "embed" {
-		ref = st.Embed
-	}
-	ref.Enabled = true
-	ep := s.endpoint(ref)
-	T := s.d.T
-	if ep == nil {
-		return OkMsg{false, T("electron.common.please-choose-a-service-and-model-first")}
-	}
-	if why := s.allowRemote(ep, ref.ProviderID); why != "" {
-		return OkMsg{false, why}
-	}
-	cctx, cancel := context.WithTimeout(ctx, 20*time.Second)
-	defer cancel()
-	if kind == "embed" {
-		v, err := Embed(cctx, nil, T, ep.Endpoint, []string{T("electron.common.connection-test")})
-		if err != nil {
-			return OkMsg{false, err.Error()}
-		}
-		return OkMsg{true, T("electron.common.connected-embedding-dimension", len(v[0]))}
-	}
-	sc, err := Rerank(cctx, nil, T, ep.Endpoint, T("electron.common.test"), []string{T("electron.common.apple"), T("electron.common.banana")})
-	if err != nil {
-		return OkMsg{false, err.Error()}
-	}
-	return OkMsg{true, T("electron.common.connected-scores", len(sc))}
-}
-
 // ---------- 索引 ----------
 
 func (s *Service) Progress() KbProgress {
@@ -786,19 +681,34 @@ func (s *Service) reindex(parent context.Context, ids []string, force bool, read
 		upd(func() { p.Phase, p.Total = "index", len(ws) })
 		s.emitProgress()
 		ep := s.embedEndpoint()
+		trippedBefore, trippedReason := s.breakerTrippedReason("embed", settings.Embed.ProviderID, ep)
+		if trippedBefore {
+			ep = nil
+		}
 		embedModel := ""
 		if ep != nil {
 			embedModel = settings.Embed.ProviderID + ":" + ep.Model
 		}
 		var lastEmit int64
+		var abortErr string
 		for _, w := range ws {
 			if ctx.Err() != nil {
 				break
 			}
 			upd(func() { p.Current = filepath.Base(w.file) })
-			r, err := s.indexFile(ctx, w.src, w.file, embedModel, ep, force)
+			r, err := s.indexFile(ctx, w.src, w.file, settings.Embed.ProviderID, embedModel, ep, force)
 			if err != nil {
 				if ctx.Err() != nil {
+					break
+				}
+				var tripped *errEndpointTripped
+				if errors.As(err, &tripped) {
+					upd(func() {
+						p.Failed++
+						p.Done++
+					})
+					abortErr = tripped.Error()
+					s.d.Logger.Warn("知识库：向量请求触发熔断，停止索引", "file", w.file, "error", abortErr)
 					break
 				}
 				upd(func() { p.Failed++ })
@@ -826,9 +736,16 @@ func (s *Service) reindex(parent context.Context, ids []string, force bool, read
 			}
 		}
 		upd(func() {
-			if ctx.Err() != nil {
+			switch {
+			case abortErr != "":
+				p.Phase = "error"
+				p.Error = abortErr
+			case ctx.Err() != nil:
 				p.Phase = "cancelled"
-			} else {
+			case trippedBefore:
+				p.Phase = "error"
+				p.Error = trippedReason
+			default:
 				p.Phase = "done"
 			}
 		})
@@ -862,7 +779,7 @@ func contains(xs []string, v string) bool {
 	return false
 }
 
-func (s *Service) withVectors(ctx context.Context, chunks []Chunk, docID, title string, ep *endpointX) ([]*ChunkRec, error) {
+func (s *Service) withVectors(ctx context.Context, chunks []Chunk, docID, title, providerID string, ep *endpointX) ([]*ChunkRec, error) {
 	out := make([]*ChunkRec, len(chunks))
 	for i, c := range chunks {
 		out[i] = &ChunkRec{ID: docID + ":" + itoa(i), Text: c.Text, Page: c.Page, Offset: c.Offset}
@@ -876,7 +793,7 @@ func (s *Service) withVectors(ctx context.Context, chunks []Chunk, docID, title 
 		for j, c := range batch {
 			in[j] = title + "\n" + c.Text
 		}
-		vecs, err := Embed(ctx, nil, s.d.T, ep.Endpoint, in)
+		vecs, err := s.callEmbed(ctx, ep, providerID, in)
 		if err != nil {
 			return nil, err
 		}
@@ -887,7 +804,7 @@ func (s *Service) withVectors(ctx context.Context, chunks []Chunk, docID, title 
 	return out, nil
 }
 
-func (s *Service) indexFile(ctx context.Context, src KbSource, file, embedModel string, ep *endpointX, force bool) (string, error) {
+func (s *Service) indexFile(ctx context.Context, src KbSource, file, embedProviderID, embedModel string, ep *endpointX, force bool) (string, error) {
 	id := DocIDOf(file)
 	g := s.broker().Guard(ctx, file, "read")
 	if !g.OK {
@@ -899,7 +816,7 @@ func (s *Service) indexFile(ctx context.Context, src KbSource, file, embedModel 
 		return "", err
 	}
 	mtime := float64(st.ModTime().UnixNano()) / 1e6
-	prev, hasPrev := s.Index.Get(id)
+	prev, hasPrev := s.Index.GetMeta(id)
 	if !force && hasPrev && prev.Mtime == mtime && prev.Size == st.Size() && prev.EmbedModel == embedModel {
 		return "same", nil
 	}
@@ -933,7 +850,7 @@ func (s *Service) indexFile(ctx context.Context, src KbSource, file, embedModel 
 			chunks = ChunkText(r.Text, 800, 120, 0)
 		}
 	}
-	withVec, err := s.withVectors(ctx, chunks, id, base.Title, ep)
+	withVec, err := s.withVectors(ctx, chunks, id, base.Title, embedProviderID, ep)
 	if err != nil {
 		return "", err
 	}
@@ -1014,20 +931,23 @@ func (s *Service) Search(ctx context.Context, query string, limit int) SearchRes
 	modes := []string{"BM25"}
 	ep := s.embedEndpoint()
 	if ep != nil {
-		v, err := Embed(ctx, nil, s.d.T, ep.Endpoint, []string{q})
+		v, err := s.callEmbed(ctx, ep, st.Embed.ProviderID, []string{q})
 		if err == nil {
 			qv = v[0]
 			modes = append(modes, s.d.T("electron.common.vector"))
 		} else {
-			s.d.Logger.Warn("知识库：查询向量失败，只用 BM25", "error", err.Error())
+			var te *errEndpointTripped
+			if !errors.As(err, &te) {
+				s.d.Logger.Warn("知识库：查询向量失败，只用 BM25", "error", err.Error())
+			}
 		}
 	}
 	embedModel := ""
 	if ep != nil {
 		embedModel = st.Embed.ProviderID + ":" + ep.Model
 	}
-	rr := s.endpoint(st.Rerank)
-	useRerank := rr != nil && s.allowRemote(rr, st.Rerank.ProviderID) == ""
+	rr := s.rerankEndpoint()
+	useRerank := rr != nil
 	enabled := s.enabledSourceIDs()
 	revoked := s.revokedSourceIDs(ctx, enabled)
 	if len(revoked) > 0 {
@@ -1049,7 +969,7 @@ func (s *Service) Search(ctx context.Context, query string, limit int) SearchRes
 		for i, h := range hits {
 			docs[i] = h.Text
 		}
-		sc, err := Rerank(ctx, nil, s.d.T, rr.Endpoint, q, docs)
+		sc, err := s.callRerank(ctx, rr, st.Rerank.ProviderID, q, docs)
 		if err == nil {
 			for i := range hits {
 				hits[i].Score = sc[i]
@@ -1057,7 +977,10 @@ func (s *Service) Search(ctx context.Context, query string, limit int) SearchRes
 			sort.SliceStable(hits, func(i, j int) bool { return hits[i].Score > hits[j].Score })
 			modes = append(modes, s.d.T("electron.common.rerank"))
 		} else {
-			s.d.Logger.Warn("知识库：重排失败，使用融合排序", "error", err.Error())
+			var te *errEndpointTripped
+			if !errors.As(err, &te) {
+				s.d.Logger.Warn("知识库：重排失败，使用融合排序", "error", err.Error())
+			}
 		}
 	}
 	if len(hits) > limit {
@@ -1131,7 +1054,7 @@ func (s *Service) AskFromView(ctx context.Context, question string, history any)
 }
 
 func (s *Service) Open(ctx context.Context, docID, how string) OkErr {
-	d, ok := s.Index.Get(docID)
+	d, ok := s.Index.GetMeta(docID)
 	if !ok {
 		return OkErr{false, s.d.T("electron.common.source-is-no-longer-in-the-index")}
 	}
@@ -1176,14 +1099,15 @@ type DlProgress struct {
 }
 
 type KbState struct {
-	Settings    KbSettings   `json:"settings"`
-	Sources     []SourceStat `json:"sources"`
-	Stats       IndexStats   `json:"stats"`
-	Progress    KbProgress   `json:"progress"`
-	EmbedStatus EmbedStatus  `json:"embedStatus"`
-	LocalOnly   bool         `json:"localOnly"`
-	Providers   []ProviderX  `json:"providers"`
-	Ocr         []OcrState   `json:"ocr"`
+	Settings     KbSettings   `json:"settings"`
+	Sources      []SourceStat `json:"sources"`
+	Stats        IndexStats   `json:"stats"`
+	Progress     KbProgress   `json:"progress"`
+	EmbedStatus  EmbedStatus  `json:"embedStatus"`
+	RerankStatus EmbedStatus  `json:"rerankStatus"`
+	LocalOnly    bool         `json:"localOnly"`
+	Providers    []ProviderX  `json:"providers"`
+	Ocr          []OcrState   `json:"ocr"`
 }
 
 func (s *Service) State() KbState {
@@ -1203,7 +1127,7 @@ func (s *Service) State() KbState {
 	}
 	st := s.GetSettings()
 	out := KbState{Settings: st, Sources: []SourceStat{}, Stats: s.Index.Stats(), Progress: s.Progress(),
-		EmbedStatus: s.EmbedStatus(), LocalOnly: s.broker().LocalOnly(), Providers: []ProviderX{}, Ocr: []OcrState{}}
+		EmbedStatus: s.EmbedStatus(), RerankStatus: s.RerankStatus(), LocalOnly: s.broker().LocalOnly(), Providers: []ProviderX{}, Ocr: []OcrState{}}
 	for _, src := range st.Sources {
 		x := SourceStat{}
 		if b := by[src.ID]; b != nil {
@@ -1327,8 +1251,9 @@ func (s *Service) Dispose() {
 	}
 }
 
-// StartReindex：后台开始，立即返回当前进度
+// StartReindex：用户手动触发后台索引，先清除向量熔断并立即返回当前进度
 func (s *Service) StartReindex(force bool) KbProgress {
+	s.resetBreaker("embed")
 	ch := make(chan struct{})
 	s.mu.Lock()
 	if s.disposed {

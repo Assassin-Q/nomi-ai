@@ -221,7 +221,7 @@ func (s *Service) DiscoverablePeers(fromConvID, projectID string) []PeerConversa
 	inboundFrom := map[string]bool{}
 	if cur != "" {
 		if sid := s.byConv[cur]; sid != "" {
-			if sess := s.sessions[sid]; sess != nil {
+			if sess := s.sessionLocked(sid); sess != nil {
 				if proj == "" {
 					proj = sess.ProjectID
 				}
@@ -289,7 +289,7 @@ func (s *Service) canInvokePeerLocked(fromConvID, fromProjectID, toConvID string
 		return false
 	}
 	if sid := s.byConv[fromConvID]; sid != "" {
-		if sess := s.sessions[sid]; sess != nil {
+		if sess := s.sessionLocked(sid); sess != nil {
 			if fromProjectID == "" {
 				fromProjectID = sess.ProjectID
 			}
@@ -302,7 +302,7 @@ func (s *Service) canInvokePeerLocked(fromConvID, fromProjectID, toConvID string
 	}
 	// 对端直接联结了当前会话，或者曾经主动向当前会话发过通知，均允许回应/闭环
 	if sidTo := s.byConv[toConvID]; sidTo != "" {
-		if sessTo := s.sessions[sidTo]; sessTo != nil {
+		if sessTo := s.sessionLocked(sidTo); sessTo != nil {
 			for _, lp := range sessTo.LinkedPeers {
 				if lp.ConversationID == fromConvID {
 					return true
@@ -346,7 +346,7 @@ func (s *Service) LinkPeer(swarmID, fromConvID, peerConvID, title string, unlink
 	if sid == "" && strings.TrimSpace(fromConvID) != "" {
 		sid = s.byConv[strings.TrimSpace(fromConvID)]
 	}
-	sess := s.sessions[sid]
+	sess := s.sessionLocked(sid)
 	if sess == nil {
 		s.mu.Unlock()
 		return nil, ErrNotFound
@@ -432,7 +432,7 @@ func (s *Service) ConsultPeer(ctx context.Context, fromConvID, fromProjectID, to
 	}
 	var fromSwarmID string
 	if sid := s.byConv[fromID]; sid != "" {
-		if cur := s.sessions[sid]; cur != nil {
+		if cur := s.sessionLocked(sid); cur != nil {
 			fromSwarmID = cur.ID
 			if fromTitle == "" && cur.Title != "" {
 				fromTitle = cur.Title
@@ -479,7 +479,7 @@ func (s *Service) ConsultPeer(ctx context.Context, fromConvID, fromProjectID, to
 	s.consults = append(s.consults, rec)
 	s.persistConsultsLocked()
 	if fromSwarmID != "" {
-		if sess := s.sessions[fromSwarmID]; sess != nil {
+		if sess := s.sessionLocked(fromSwarmID); sess != nil {
 			sess.UpdatedAt = now
 			s.persistLocked(sess)
 			snap = s.snapshotWithOverlapsLocked(sess)
@@ -551,7 +551,7 @@ func (s *Service) NotifyPeer(in NotifyPeerInput) (*Notification, error) {
 	var fromSwarmID string
 	var sess *Session
 	if sid := s.byConv[fromID]; sid != "" {
-		if cur := s.sessions[sid]; cur != nil {
+		if cur := s.sessionLocked(sid); cur != nil {
 			sess = cur
 			fromSwarmID = cur.ID
 		}

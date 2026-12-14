@@ -16,6 +16,7 @@ import { t } from '@nomi-ai/ui';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 
 import { api, hasTransport } from '../../services/api';
+import { onHostTransportReconnect } from '../../services/hostReconnect';
 
 import { UserQuestionCard, type UserQuestionRequest, type UserQuestionSubmission } from './index';
 
@@ -59,9 +60,6 @@ export const applyQuestionEvent = (
 
 /** 失败后多久再补查一次 pending（断线重连期间会一直失败，到连上为止） */
 const RECHECK_MS = 3000;
-
-/** 轮询 pending 的间隔：事件通道没送到时的兜底（挂起的卡不多，一次查很轻） */
-const POLL_MS = 3000;
 
 function sameQuestionList(
   a: readonly UserQuestionRequest[],
@@ -188,12 +186,12 @@ export const UserQuestionDock: React.FC<{
     const onVisibility = () => {
       if (!document.hidden) pull();
     };
+    const offReconnect = onHostTransportReconnect(pull);
     document.addEventListener('visibilitychange', onVisibility);
     pull();
-    const timer = window.setInterval(pull, POLL_MS);
     return () => {
       aliveRef.current = false;
-      window.clearInterval(timer);
+      offReconnect();
       document.removeEventListener('visibilitychange', onVisibility);
       inFlightBuffers.clear();
       if (recheckRef.current !== null) window.clearTimeout(recheckRef.current);

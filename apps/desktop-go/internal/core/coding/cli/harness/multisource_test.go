@@ -382,3 +382,46 @@ func TestLocalOnlyCLIUsesLocalSourceAndRefusesThirdParty(t *testing.T) {
 		t.Fatalf("antigravity launch = %+v, want official=true sig=local", l)
 	}
 }
+
+func TestThirdPartyOnlyCatalogDoesNotPanicOnOfficialOrLocalSource(t *testing.T) {
+	o, _ := newMultiSourceOrch(t)
+	defer o.Dispose()
+
+	for _, backend := range []string{"gemini", "dsh"} {
+		for _, source := range []string{"", "official", "local"} {
+			cat, err := o.ModelCatalogFor(backend, false, source).Wait()
+			if err != nil {
+				t.Fatalf("ModelCatalogFor(%q, %q) unexpected error: %v", backend, source, err)
+			}
+			if cat == nil || str(cat, "backend") != backend {
+				t.Fatalf("ModelCatalogFor(%q, %q) = %s, want backend=%q", backend, source, util.Stringify(cat), backend)
+			}
+			if errStr := str(cat, "error"); errStr != "" {
+				t.Fatalf("ModelCatalogFor(%q, %q) returned error field %q", backend, source, errStr)
+			}
+		}
+		if ids := o.CachedModelIDs(backend, ""); len(ids) != 0 {
+			t.Fatalf("CachedModelIDs(%q) = %v, want empty", backend, ids)
+		}
+	}
+}
+
+func TestFinishEffectEmitRecoversFromApplyPendingProjectPanic(t *testing.T) {
+	o, _ := newMultiSourceOrch(t)
+	defer o.Dispose()
+
+	tab := o.CreateTab(util.NewObj("backend", "claude", "source", "official", "activate", false))
+	id := str(tab, "id")
+	deadDir := filepath.Join(t.TempDir(), "missing-project-root")
+	o.d.ProjectRoots = func(string) (string, []string) { return deadDir, nil }
+	o.mu.Lock()
+	o.tabLocked(id).Set("projectId", "proj-dead")
+	o.projectPending[id] = true
+	snap := o.tabLocked(id).Clone()
+	o.mu.Unlock()
+
+	eff := &finishEffect{tab: snap, applyProject: true}
+	eff.emitEffects(o)
+	// 等待后台 applyPendingProject 执行完成（若未 tryWarn 保护会直接崩溃整个测试进程）
+	o.applyPendingProject("non-existent-sync-barrier")
+}

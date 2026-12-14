@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../core/client.dart';
 import '../core/models.dart';
+import '../core/session_stream.dart';
 import '../core/signal.dart';
 import '../ui/prefs.dart';
 import 'island_policy.dart';
@@ -133,6 +134,7 @@ class LiveActivityController {
   bool _autoRequestedPermission = false;
 
   String? _observedStreamId;
+  SessionStream? _observedStream;
   bool _wasActiveOnPlatform = false;
   bool _disposed = false;
 
@@ -292,12 +294,18 @@ class LiveActivityController {
     _recompute(forcePlatform: true);
   }
 
+  void _onObservedStreamChanged() {
+    _recompute();
+  }
+
   void _attachOpenStreamListener() {
     final current = client.open;
     final id = current?.id;
-    if (id == _observedStreamId) return;
+    if (identical(current, _observedStream) && id == _observedStreamId) return;
+    _observedStream?.changed.unlisten(_onObservedStreamChanged);
+    _observedStream = current;
     _observedStreamId = id;
-    current?.changed.listen(_recompute);
+    current?.changed.listen(_onObservedStreamChanged);
   }
 
   void _recompute({bool forcePlatform = false}) {
@@ -603,6 +611,9 @@ class LiveActivityController {
     _disposed = true;
     _transientTimer?.cancel();
     _transientTimer = null;
+    _observedStream?.changed.unlisten(_onObservedStreamChanged);
+    _observedStream = null;
+    _observedStreamId = null;
     client.changed.unlisten(_onClientChanged);
     prefs.changed.unlisten(_recompute);
     try {

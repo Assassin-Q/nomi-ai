@@ -55,3 +55,42 @@ func TestEncodeChatReasoningPassbackOff(t *testing.T) {
 		t.Fatalf("未开启回传时不应出现 reasoning_content：%s", body)
 	}
 }
+
+func TestGeminiAndChatFunctionCallThoughtSignatureRoundTrip(t *testing.T) {
+	gemReq := u.NewObj("contents", []any{
+		u.NewObj("role", "user", "parts", []any{u.NewObj("text", "run ls")}),
+		u.NewObj("role", "model", "parts", []any{
+			u.NewObj("functionCall", u.NewObj("id", "c1", "name", "run_shell_command", "args", u.NewObj("cmd", "ls")), "thoughtSignature", "sig_abc_123"),
+		}),
+		u.NewObj("role", "user", "parts", []any{
+			u.NewObj("functionResponse", u.NewObj("id", "c1", "name", "run_shell_command", "response", u.NewObj("content", "ok"))),
+		}),
+	})
+	irReq := DecodeGemini(gemReq, GeminiOpts{})
+	chatBody := EncodeChat(irReq, nil, EncodeOptions{})
+	msgs, _ := chatBody.Get("messages").([]any)
+	if len(msgs) < 2 {
+		t.Fatalf("expected >=2 chat messages, got %s", u.Stringify(chatBody))
+	}
+	assistant := u.AsObj(msgs[1])
+	tcs, _ := assistant.Get("tool_calls").([]any)
+	if len(tcs) != 1 {
+		t.Fatalf("expected 1 tool_call, got %s", u.Stringify(assistant))
+	}
+	gotSig := u.Str(u.AsObj(u.AsObj(u.AsObj(tcs[0]).Get("extra_content")).Get("google")).Get("thought_signature"))
+	if gotSig != "sig_abc_123" {
+		t.Fatalf("EncodeChat extra_content.google.thought_signature = %q, want sig_abc_123", gotSig)
+	}
+
+	// 反向：OpenAI Chat -> IR -> Gemini generateContent
+	roundReq := DecodeChat(chatBody)
+	gemOut := EncodeGemini(roundReq)
+	contents, _ := gemOut.Get("contents").([]any)
+	if len(contents) < 2 {
+		t.Fatalf("expected >=2 gemini contents, got %s", u.Stringify(gemOut))
+	}
+	modelParts, _ := u.AsObj(contents[1]).Get("parts").([]any)
+	if len(modelParts) != 1 || u.Str(u.AsObj(modelParts[0]).Get("thoughtSignature")) != "sig_abc_123" {
+		t.Fatalf("EncodeGemini did not restore thoughtSignature: %s", u.Stringify(gemOut))
+	}
+}

@@ -24,6 +24,12 @@ func (o *Orchestrator) ModelCatalogFor(backend string, refresh bool, source stri
 	if source == "thirdParty" {
 		return util.ResolvedFuture(o.gatewayCatalog(backend))
 	}
+	if !isAccountBackend(backend) && !builtin.LocalOnly(backend) {
+		if builtin.WithThirdParty(backend) {
+			return util.ResolvedFuture(util.NewObj("backend", backend, "models", []any{}, "defaultModel", nil))
+		}
+		return util.ResolvedFuture[*util.Obj](nil)
+	}
 	if !cli.SupportsModelOverride(backend) {
 		// 官方来源列不出模型（CLI 没有选模型的参数）：能接第三方的仍给一个空目录，
 		// 输入栏照样显示模型按钮，可以在里面换到第三方供应商
@@ -67,6 +73,34 @@ func (o *Orchestrator) ModelCatalogFor(backend string, refresh bool, source stri
 		run := util.NewFuture[*util.Obj]()
 		o.modelCatalogInflight[cacheKey] = run
 		startBg := func() {
+			var result *util.Obj
+			var panicErr error
+			defer func() {
+				if r := recover(); r != nil {
+					if je, ok := asJSError(r); ok {
+						panicErr = je
+					} else {
+						o.mu.Lock()
+						if o.modelCatalogInflight[cacheKey] == run {
+							delete(o.modelCatalogInflight, cacheKey)
+						}
+						o.mu.Unlock()
+						run.Reject(errOf(r))
+						panic(r)
+					}
+				}
+				if panicErr != nil {
+					o.d.Logger.Warn("harness model discovery failed", util.NewObj("backend", backend, "error", errMsg(panicErr)))
+					o.mu.Lock()
+					if o.modelCatalogInflight[cacheKey] == run {
+						delete(o.modelCatalogInflight, cacheKey)
+					}
+					o.mu.Unlock()
+					run.Reject(panicErr)
+					return
+				}
+				run.Resolve(result)
+			}()
 			launchFn := func(b string) *tabLaunch {
 				if builtin.LocalOnly(b) || (useLocal && isAccountBackend(b)) {
 					return o.localLaunchFor(b)
@@ -131,7 +165,7 @@ func (o *Orchestrator) ModelCatalogFor(backend string, refresh bool, source stri
 				o.d.Logger.Warn("harness model discovery failed", util.NewObj("backend", backend, "error", e))
 				catalog = util.NewObj("backend", backend, "models", []any{}, "defaultModel", nil, "error", e)
 			}
-			result := catalog
+			result = catalog
 			o.mu.Lock()
 			if o.modelCatalogGen[cacheKey] == gen {
 				if truthy(catalog.Get("error")) {
@@ -167,7 +201,6 @@ func (o *Orchestrator) ModelCatalogFor(backend string, refresh bool, source stri
 				delete(o.modelCatalogInflight, cacheKey)
 			}
 			o.mu.Unlock()
-			run.Resolve(result)
 		}
 		return run, startBg
 	}
@@ -388,7 +421,7 @@ func (o *Orchestrator) CachedModelIDs(backend, source string) []string {
 	}
 	cat := o.cachedCatalogFor(backend, scope)
 	if cat == nil {
-		if source != "thirdParty" && cli.SupportsModelOverride(backend) {
+		if source != "thirdParty" && cli.SupportsModelOverride(backend) && (isAccountBackend(backend) || builtin.LocalOnly(backend)) {
 			if bins, _ := o.State().Get("bins").(*util.Obj); bins != nil && truthy(bins.Get(backend)) {
 				_ = o.ModelCatalogFor(backend, false, source)
 			}

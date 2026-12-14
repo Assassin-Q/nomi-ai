@@ -53,15 +53,6 @@ class _BotQuickCreateScreenState extends State<BotQuickCreateScreen> {
   @override
   void initState() {
     super.initState();
-    _inputCtrl.addListener(() {
-      if (mounted) setState(() {});
-    });
-    _nameCtrl.addListener(() {
-      if (mounted) setState(() {});
-    });
-    _promptCtrl.addListener(() {
-      if (mounted) setState(() {});
-    });
   }
 
   @override
@@ -429,7 +420,6 @@ class _BotQuickCreateScreenState extends State<BotQuickCreateScreen> {
     required String needsDesktopNote,
     String description = '',
   }) {
-    final canCreate = online && !_creating && _nameCtrl.text.trim().isNotEmpty && _promptCtrl.text.trim().isNotEmpty;
     return AppCard(
       key: const Key('bot-draft-preview-card'),
       child: Column(
@@ -437,7 +427,10 @@ class _BotQuickCreateScreenState extends State<BotQuickCreateScreen> {
         children: [
           Row(
             children: [
-              BotAvatarWidget(seed: _nameCtrl.text, icon: _icon, size: 40),
+              ValueListenableBuilder<TextEditingValue>(
+                valueListenable: _nameCtrl,
+                builder: (_, val, _) => BotAvatarWidget(seed: val.text, icon: _icon, size: 40),
+              ),
               const SizedBox(width: Space.x2_5),
               Expanded(
                 child: Text(s.botsDraftCardTitle, style: t.headline),
@@ -567,12 +560,19 @@ class _BotQuickCreateScreenState extends State<BotQuickCreateScreen> {
           const SizedBox(height: Space.x2_5),
           Text(s.botsDraftFooterNote, style: t.caption.copyWith(color: c.textTertiary)),
           const SizedBox(height: Space.x2_5),
-          FilledButton(
-            key: const Key('bot-draft-create-submit'),
-            onPressed: canCreate ? () => unawaited(_createBot(description: description)) : null,
-            child: _creating
-                ? SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: c.onAccent))
-                : Text(s.botsDraftSubmit),
+          ListenableBuilder(
+            listenable: Listenable.merge([_nameCtrl, _promptCtrl]),
+            builder: (_, _) {
+              final canCreate =
+                  online && !_creating && _nameCtrl.text.trim().isNotEmpty && _promptCtrl.text.trim().isNotEmpty;
+              return FilledButton(
+                key: const Key('bot-draft-create-submit'),
+                onPressed: canCreate ? () => unawaited(_createBot(description: description)) : null,
+                child: _creating
+                    ? SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: c.onAccent))
+                    : Text(s.botsDraftSubmit),
+              );
+            },
           ),
         ],
       ),
@@ -581,7 +581,6 @@ class _BotQuickCreateScreenState extends State<BotQuickCreateScreen> {
 
   Widget _buildComposer(S s, NomiColors c, bool online) {
     final listening = _speech?.listening == true;
-    final canSend = online && !_drafting && _inputCtrl.text.trim().isNotEmpty;
     return SafeArea(
       top: false,
       child: Padding(
@@ -621,18 +620,24 @@ class _BotQuickCreateScreenState extends State<BotQuickCreateScreen> {
                   color: listening ? c.accent : c.textSecondary,
                 ),
               ),
-              IconButton(
-                key: const Key('bot-create-send'),
-                onPressed: canSend ? () => unawaited(_sendDraftMessage()) : null,
-                style: IconButton.styleFrom(
-                  backgroundColor: canSend ? c.accent : c.surfaceMuted,
-                  foregroundColor: canSend ? c.onAccent : c.textTertiary,
-                ),
-                icon: NomiIcon(
-                  NomiIconData.send,
-                  size: IconSizes.sm,
-                  color: canSend ? c.onAccent : c.textTertiary,
-                ),
+              ValueListenableBuilder<TextEditingValue>(
+                valueListenable: _inputCtrl,
+                builder: (_, val, _) {
+                  final canSend = online && !_drafting && val.text.trim().isNotEmpty;
+                  return IconButton(
+                    key: const Key('bot-create-send'),
+                    onPressed: canSend ? () => unawaited(_sendDraftMessage()) : null,
+                    style: IconButton.styleFrom(
+                      backgroundColor: canSend ? c.accent : c.surfaceMuted,
+                      foregroundColor: canSend ? c.onAccent : c.textTertiary,
+                    ),
+                    icon: NomiIcon(
+                      NomiIconData.send,
+                      size: IconSizes.sm,
+                      color: canSend ? c.onAccent : c.textTertiary,
+                    ),
+                  );
+                },
               ),
             ],
           ),

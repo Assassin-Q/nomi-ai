@@ -200,7 +200,7 @@ func (o *Orchestrator) SendTab(id, prompt string, images []any, userInitiated bo
 			startedAt = nowMs()
 			delete(o.turnExits, id)
 			quality = o.qualityBaseLocked(current)
-			o.partial[id] = &partialTurn{text: "", breaks: []float64{}, events: []*util.Obj{}, q: &turnQuality{}}
+			o.partial[id] = &partialTurn{events: []*util.Obj{}, q: &turnQuality{}}
 			runCwd = str(current, "cwd")
 			permMode = str(current, "permissionMode")
 			currentSnap = current.Clone()
@@ -478,8 +478,8 @@ func (o *Orchestrator) turnFailed(id string, current *util.Obj, e error, modelOf
 	var partBreaks []float64
 	var partHasFirst bool
 	if part != nil {
-		partEvents, partCtx, partText = part.events, part.context.toObj(), part.text
-		partBreaks = append([]float64{}, part.breaks...)
+		partEvents, partCtx, partText = part.events, part.context.toObj(), part.cursor.String()
+		partBreaks = part.cursor.Breaks()
 		if part.q != nil {
 			partHasFirst = part.q.hasFirst
 		}
@@ -967,7 +967,7 @@ func (o *Orchestrator) emitEvent(tabID string, ev *util.Obj) {
 		noteQuality(part.q, ev, nowMs())
 	}
 	if part != nil {
-		part.text, part.breaks, outgoing = cli.FoldAssistantEvent(part.text, part.breaks, ev)
+		outgoing = part.cursor.Fold(ev)
 		if t := outgoing.Get("type"); t == "tool" || t == "thinking" || t == "interject" || t == "agent-text" || t == "agent-input" || t == "plan" {
 			part.events = appendPartTraceEvent(part.events, outgoing)
 		}

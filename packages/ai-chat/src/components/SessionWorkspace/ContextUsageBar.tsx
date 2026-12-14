@@ -44,6 +44,7 @@ import {
 import type { ConversationBackend } from '../../types/chat';
 import type { ConvMessage } from '../../types/conversation';
 import type { IPCClient } from '../../types/ipc';
+import { thirdPartyOnly } from '../../utils/cliCaps';
 
 import { ContextQuotaPopover } from './ContextQuotaPopover';
 import styles from './ContextVial.module.css';
@@ -147,11 +148,13 @@ export const ContextUsageBar: React.FC<{
     : isManagedCli && managed?.activeBackend
       ? (managed.activeBackend as ConversationBackend)
       : 'nomi';
-  const isThirdParty = tab
-    ? tabSourceOf(tab) === 'thirdParty'
-    : isManagedCli
-      ? managed?.view?.source === 'thirdParty'
-      : true;
+  const isThirdParty = thirdPartyOnly(activeBackend)
+    ? true
+    : tab
+      ? tabSourceOf(tab) === 'thirdParty'
+      : isManagedCli
+        ? managed?.view?.source === 'thirdParty'
+        : true;
   const showQuotaSection = !isThirdParty && isQuotaTool(activeBackend);
 
   const long = tab ? longContextFor(tab, gateway) : null;

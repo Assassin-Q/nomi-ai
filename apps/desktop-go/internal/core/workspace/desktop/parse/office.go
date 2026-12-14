@@ -30,6 +30,9 @@ func fromCodePoint(n float64, _ string) string {
 
 // UnescapeXML：解 XML 实体
 func UnescapeXML(s string) string {
+	if !strings.ContainsRune(s, '&') {
+		return s
+	}
 	s = reEnt.ReplaceAllStringFunc(s, func(m string) string { return ent[m[1:len(m)-1]] })
 	s = reDecEnt.ReplaceAllStringFunc(s, func(m string) string {
 		n, _ := strconv.ParseFloat(m[2:len(m)-1], 64)
@@ -59,6 +62,7 @@ func unzipSome(buf []byte, want func(string) bool, limit uint64, badMsg string) 
 	}
 	names := []string{}
 	files := map[string][]byte{}
+	var totalBytes uint64
 	for _, f := range zr.File {
 		if !want(f.Name) || f.UncompressedSize64 >= limit {
 			continue
@@ -67,9 +71,16 @@ func unzipSome(buf []byte, want func(string) bool, limit uint64, badMsg string) 
 		if err != nil {
 			panic(parseErr(badMsg))
 		}
-		b, err := io.ReadAll(rc)
+		b, err := io.ReadAll(io.LimitReader(rc, int64(limit)+1))
 		rc.Close()
 		if err != nil {
+			panic(parseErr(badMsg))
+		}
+		if uint64(len(b)) >= limit {
+			continue
+		}
+		totalBytes += uint64(len(b))
+		if totalBytes > limit*2 {
 			panic(parseErr(badMsg))
 		}
 		if _, ok := files[f.Name]; !ok {
@@ -120,6 +131,11 @@ func OdtXMLToText(xml string) string {
 			n := 1
 			if c, ok := g(3); ok {
 				n, _ = strconv.Atoi(c)
+			}
+			if n < 0 {
+				n = 0
+			} else if n > 256 {
+				n = 256
 			}
 			out.WriteString(strings.Repeat(" ", n))
 		} else if a, _ := g(1); a != "" {
@@ -207,25 +223,34 @@ func XlsxToText(order []string, files map[string][]byte, maxRows int) string {
 		}
 		return 0
 	})
+	const maxXlsxColPad = 512
 	parts := []string{}
 	rows := 0
 	for i, name := range sheets {
+		if rows >= maxRows {
+			break
+		}
 		x := utf8String(files[name])
 		lines := []string{}
-		for _, r := range reRow.FindAllStringSubmatch(x, -1) {
-			if rows >= maxRows {
+		for pos := 0; pos < len(x) && rows < maxRows; {
+			rm := reRow.FindStringSubmatchIndex(x[pos:])
+			if rm == nil {
 				break
 			}
+			rowInner := x[pos+rm[2] : pos+rm[3]]
+			pos += rm[1]
 			cells := []string{}
-			for _, c := range reC.FindAllStringSubmatch(r[1], -1) {
+			for _, c := range reC.FindAllStringSubmatch(rowInner, -1) {
 				attrs, inner := c[1], c[2]
-				if m := reCol.FindStringSubmatch(attrs); m != nil {
+				if m := reCol.FindStringSubmatch(attrs); m != nil && len(m[1]) <= 3 {
 					idx := 0
 					for _, ch := range m[1] {
 						idx = idx*26 + int(ch-64)
 					}
-					for len(cells) < idx-1 {
-						cells = append(cells, "")
+					if idx <= maxXlsxColPad {
+						for len(cells) < idx-1 {
+							cells = append(cells, "")
+						}
 					}
 				}
 				t := ""

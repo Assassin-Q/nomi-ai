@@ -102,13 +102,18 @@ func (m *ChatModel) DoStream(ctx context.Context, o llm.CallOptions) (*llm.Strea
 	} else {
 		a.body.Set("stream_options", util.Undefined)
 	}
-	r, body, err := m.post(ctx, o, a.body)
+	streamCtx, cancelStream := context.WithCancel(ctx)
+	r, body, err := m.post(streamCtx, o, a.body)
 	if err != nil {
+		cancelStream()
 		return nil, err
 	}
 	in := r.EventStream(chunkSchema)
 	out := make(chan llm.StreamPart, 16)
-	go m.transform(ctx, o, a, in, out)
+	go func() {
+		defer cancelStream()
+		m.transform(streamCtx, o, a, in, out)
+	}()
 	return &llm.StreamResult{Stream: out, RequestBody: body, ResponseHeaders: r.Headers}, nil
 }
 
@@ -129,13 +134,19 @@ func (m *ChatModel) transform(ctx context.Context, o llm.CallOptions, a *args, i
 	}()
 	emit := func(p llm.StreamPart) {
 		if ctx.Err() != nil {
-			out <- llm.StreamPart{Type: llm.PartStreamError, Err: llm.ErrAborted()}
+			select {
+			case out <- llm.StreamPart{Type: llm.PartStreamError, Err: llm.ErrAborted()}:
+			default:
+			}
 			panic(abortPanic{})
 		}
 		select {
 		case out <- p:
 		case <-ctx.Done():
-			out <- llm.StreamPart{Type: llm.PartStreamError, Err: llm.ErrAborted()}
+			select {
+			case out <- llm.StreamPart{Type: llm.PartStreamError, Err: llm.ErrAborted()}:
+			default:
+			}
 			panic(abortPanic{})
 		}
 	}

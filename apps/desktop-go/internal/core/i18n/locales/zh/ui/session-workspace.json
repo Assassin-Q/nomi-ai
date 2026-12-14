@@ -208,7 +208,6 @@
   "ui.session-workspace.preview-diff-draft-close-message": "Diff 里有没保存的编辑。关闭会丢掉这些改动；需要的话先回到那个标签保存。",
   "ui.session-workspace.preview-directory-title": "文件夹内容",
   "ui.session-workspace.preview-directory-truncated": "目录文件过多，仅显示前 4000 项",
-  "ui.session-workspace.preview-directory-up": "上级目录",
   "ui.session-workspace.preview-discard-draft": "放弃草稿",
   "ui.session-workspace.preview-discard-draft-message": "草稿不会写入文件。需要留下的话请先复制。放弃后可以关闭或切换。",
   "ui.session-workspace.preview-discard-draft-title": "放弃未保存的草稿？",

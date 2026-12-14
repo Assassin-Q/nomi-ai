@@ -12,8 +12,11 @@ import android.net.Uri
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.os.PowerManager
+import android.os.SystemClock
 import android.util.Log
 
 class KeepAliveService : Service() {
@@ -31,19 +34,37 @@ class KeepAliveService : Service() {
         const val ACTION_REJECT = "agents.nomi.nomi_mobile.ACTION_REJECT"
         const val ACTION_FGS_STARTED = "agents.nomi.nomi_mobile.ACTION_FGS_STARTED"
         const val ACTION_FGS_FAILED = "agents.nomi.nomi_mobile.ACTION_FGS_FAILED"
+        const val ACTION_FGS_STOPPED = "agents.nomi.nomi_mobile.ACTION_FGS_STOPPED"
         const val EXTRA_SESSION_ID = "sessionId"
 
         private const val ACTION_START = "agents.nomi.nomi_mobile.KEEPALIVE_START"
         private const val ACTION_STOP = "agents.nomi.nomi_mobile.KEEPALIVE_STOP"
+        private const val WAKE_LOCK_TIMEOUT_MS = 10 * 60 * 1000L
+        private const val LOCK_RENEW_INTERVAL_MS = 8 * 60 * 1000L
+        private const val MAX_CONTINUOUS_LOCK_MS = 60 * 60 * 1000L
 
         @Volatile
         var isRunning: Boolean = false
             private set
 
         @Volatile
+        private var fgStartPending: Boolean = false
+
+        @Volatile
+        private var stopRequested: Boolean = false
+
+        @Volatile
+        private var instance: KeepAliveService? = null
+
+        @Volatile
         private var lastArgs: Map<String, Any?> = mapOf("status" to "keepalive")
 
         fun lastNotificationArgs(): Map<String, Any?> = lastArgs
+
+        private fun shouldHoldLocks(args: Map<String, Any?>): Boolean {
+            val status = (args["status"] as? String) ?: "keepalive"
+            return status == "running" || status == "waitingApproval" || status == "approval"
+        }
 
         private const val EXTRA_STATUS = "status"
         private const val EXTRA_TITLE = "sessionTitle"
@@ -306,6 +327,7 @@ class KeepAliveService : Service() {
         fun updateNotification(context: Context, args: Map<String, Any?>): Boolean {
             if (!isRunning) return false
             lastArgs = args
+            instance?.syncLocksForArgs(args)
             ensureNotificationChannels(context)
             val mgr = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager? ?: return false
             val status = (args["status"] as? String) ?: "running"
@@ -327,6 +349,7 @@ class KeepAliveService : Service() {
         fun start(context: Context, args: Map<String, Any?>): Boolean {
             ensureNotificationChannels(context)
             lastArgs = args
+            stopRequested = false
             if (isRunning) {
                 return updateNotification(context, args)
             }
@@ -343,6 +366,7 @@ class KeepAliveService : Service() {
                 putExtra(EXTRA_UPDATED_AT, (args["updatedAtMs"] as? Number)?.toLong() ?: 0L)
             }
             return try {
+                fgStartPending = true
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                     context.startForegroundService(intent)
                 } else {
@@ -351,13 +375,19 @@ class KeepAliveService : Service() {
                 Log.i(TAG, "startForegroundService requested (status=${args["status"] ?: "running"})")
                 true
             } catch (t: Throwable) {
+                fgStartPending = false
                 Log.w(TAG, "startForegroundService failed", t)
                 false
             }
         }
 
         fun stop(context: Context) {
+            stopRequested = true
             isRunning = false
+            if (fgStartPending) {
+                // 等待 onStartCommand 完成 startForeground 契约后再自停，避免 Android 8+ 抛 ForegroundServiceDidNotStartInTimeException
+                return
+            }
             try {
                 context.stopService(Intent(context, KeepAliveService::class.java))
             } catch (_: Throwable) {
@@ -368,9 +398,45 @@ class KeepAliveService : Service() {
 
     private var wakeLock: PowerManager.WakeLock? = null
     private var wifiLock: WifiManager.WifiLock? = null
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var lockWindowStartMs: Long = 0L
+    private val lockRenewRunnable = object : Runnable {
+        override fun run() {
+            if (!isRunning || !shouldHoldLocks(lastArgs)) {
+                releaseLocks()
+                return
+            }
+            if (SystemClock.elapsedRealtime() - lockWindowStartMs >= MAX_CONTINUOUS_LOCK_MS) {
+                Log.i(TAG, "releasing locks after continuous lock cap")
+                releaseLocks()
+                return
+            }
+            acquireLocks()
+            mainHandler.postDelayed(this, LOCK_RENEW_INTERVAL_MS)
+        }
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        instance = this
+    }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        instance = this
         if (intent?.action == ACTION_STOP) {
+            fgStartPending = false
+            stopRequested = false
+            isRunning = false
+            releaseLocks()
+            stopForegroundCompat()
+            stopSelf()
+            notifyFgsStopped()
+            return START_NOT_STICKY
+        }
+        if (intent == null || (intent.action.isNullOrEmpty() && intent.extras == null)) {
+            // 进程被系统杀掉后不允许空壳重建，更不得恢复持锁
+            fgStartPending = false
+            stopRequested = false
             isRunning = false
             releaseLocks()
             stopForegroundCompat()
@@ -378,34 +444,17 @@ class KeepAliveService : Service() {
             return START_NOT_STICKY
         }
         ensureNotificationChannels(this)
-        val args = if (intent == null || (intent.action.isNullOrEmpty() && intent.extras == null)) {
-            // START_STICKY after process death: native FGS only — Dart/WebSocket are NOT
-            // restored here (architectural limit B1). Do not claim the relay is alive.
-            val base = lastArgs.ifEmpty {
-                mapOf(
-                    "status" to "keepalive",
-                    "sessionTitle" to "Nomi",
-                    "stepSummary" to "Open Nomi to reconnect",
-                )
-            }
-            base.toMutableMap().apply {
-                put("stepSummary", "Open Nomi to reconnect")
-                if ((this["sessionTitle"] as? String).isNullOrBlank()) put("sessionTitle", "Nomi")
-                if ((this["status"] as? String).isNullOrBlank()) put("status", "keepalive")
-            }
-        } else {
-            mapOf<String, Any?>(
-                "status" to (intent.getStringExtra(EXTRA_STATUS) ?: (lastArgs["status"] as? String) ?: "keepalive"),
-                "sessionId" to (intent.getStringExtra(EXTRA_SESSION_ID) ?: ""),
-                "sessionTitle" to (intent.getStringExtra(EXTRA_TITLE) ?: ""),
-                "hostName" to (intent.getStringExtra(EXTRA_HOST) ?: ""),
-                "backend" to (intent.getStringExtra(EXTRA_BACKEND) ?: ""),
-                "stepSummary" to (intent.getStringExtra(EXTRA_STEP) ?: ""),
-                "badgeText" to (intent.getStringExtra(EXTRA_BADGE) ?: ""),
-                "canQuickApprove" to (intent.getBooleanExtra(EXTRA_QUICK_APPROVE, false)),
-                "updatedAtMs" to (intent.getLongExtra(EXTRA_UPDATED_AT, 0L)),
-            )
-        }
+        val args = mapOf<String, Any?>(
+            "status" to (intent.getStringExtra(EXTRA_STATUS) ?: (lastArgs["status"] as? String) ?: "keepalive"),
+            "sessionId" to (intent.getStringExtra(EXTRA_SESSION_ID) ?: ""),
+            "sessionTitle" to (intent.getStringExtra(EXTRA_TITLE) ?: ""),
+            "hostName" to (intent.getStringExtra(EXTRA_HOST) ?: ""),
+            "backend" to (intent.getStringExtra(EXTRA_BACKEND) ?: ""),
+            "stepSummary" to (intent.getStringExtra(EXTRA_STEP) ?: ""),
+            "badgeText" to (intent.getStringExtra(EXTRA_BADGE) ?: ""),
+            "canQuickApprove" to (intent.getBooleanExtra(EXTRA_QUICK_APPROVE, false)),
+            "updatedAtMs" to (intent.getLongExtra(EXTRA_UPDATED_AT, 0L)),
+        )
         lastArgs = args
         val status = (args["status"] as? String) ?: "keepalive"
         val notification = buildLiveNotification(this, args)
@@ -415,14 +464,26 @@ class KeepAliveService : Service() {
             } else {
                 startForeground(NOTIF_ID, notification)
             }
+            fgStartPending = false
+            if (stopRequested) {
+                stopRequested = false
+                isRunning = false
+                releaseLocks()
+                stopForegroundCompat()
+                stopSelf()
+                notifyFgsStopped()
+                return START_NOT_STICKY
+            }
             isRunning = true
-            acquireLocks()
+            syncLocksForArgs(args)
             Log.i(TAG, "startForeground active (status=$status)")
             notifyFgsLifecycle(true)
             if (status == "waitingApproval" || status == "approval") {
                 logPromotedStatus(this, notification, CHANNEL_LIVE_UPDATES)
             }
         } catch (t: Throwable) {
+            fgStartPending = false
+            stopRequested = false
             isRunning = false
             releaseLocks()
             Log.w(TAG, "startForeground threw", t)
@@ -430,7 +491,7 @@ class KeepAliveService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        return START_STICKY
+        return START_NOT_STICKY
     }
 
     private fun notifyFgsLifecycle(started: Boolean) {
@@ -442,11 +503,34 @@ class KeepAliveService : Service() {
         }
     }
 
+    private fun notifyFgsStopped() {
+        try {
+            sendBroadcast(Intent(ACTION_FGS_STOPPED).setPackage(packageName))
+        } catch (t: Throwable) {
+            Log.w(TAG, "notifyFgsStopped failed", t)
+        }
+    }
+
     override fun onDestroy() {
+        if (instance === this) {
+            instance = null
+        }
+        fgStartPending = false
         isRunning = false
         releaseLocks()
         stopForegroundCompat()
         super.onDestroy()
+    }
+
+    private fun syncLocksForArgs(args: Map<String, Any?>) {
+        mainHandler.removeCallbacks(lockRenewRunnable)
+        if (!shouldHoldLocks(args)) {
+            releaseLocks()
+            return
+        }
+        lockWindowStartMs = SystemClock.elapsedRealtime()
+        acquireLocks()
+        mainHandler.postDelayed(lockRenewRunnable, LOCK_RENEW_INTERVAL_MS)
     }
 
     private fun acquireLocks() {
@@ -457,24 +541,15 @@ class KeepAliveService : Service() {
                     setReferenceCounted(false)
                 }
             }
-            if (wakeLock?.isHeld == false) {
-                // No timeout: FGS lifetime owns the lock; a 30-minute timeout previously
-                // let OEM freezers kill the relay mid-session after the lock expired.
-                @Suppress("DEPRECATION")
-                wakeLock?.acquire()
-            }
+            wakeLock?.acquire(WAKE_LOCK_TIMEOUT_MS)
         } catch (t: Throwable) {
             Log.w(TAG, "acquire wakeLock failed", t)
         }
         try {
             if (wifiLock == null) {
                 val wm = applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager?
-                val mode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    WifiManager.WIFI_MODE_FULL_LOW_LATENCY
-                } else {
-                    @Suppress("DEPRECATION")
-                    WifiManager.WIFI_MODE_FULL_HIGH_PERF
-                }
+                @Suppress("DEPRECATION")
+                val mode = WifiManager.WIFI_MODE_FULL_HIGH_PERF
                 wifiLock = wm?.createWifiLock(mode, "nomi:keepalive")?.apply {
                     setReferenceCounted(false)
                 }
@@ -488,6 +563,7 @@ class KeepAliveService : Service() {
     }
 
     private fun releaseLocks() {
+        mainHandler.removeCallbacks(lockRenewRunnable)
         try {
             if (wakeLock?.isHeld == true) wakeLock?.release()
         } catch (_: Throwable) {

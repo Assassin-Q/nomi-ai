@@ -88,7 +88,7 @@ func DefaultFactory(ctx context.Context, url string, headers Header) (Socket, er
 		}
 		return nil, nodeNetError(err, url)
 	}
-	c.SetReadLimit(-1)
+	c.SetReadLimit(32 << 20)
 	return &wsSocket{c}, nil
 }
 
@@ -249,6 +249,9 @@ func (c *Client) attempt(parent context.Context, text string, o SynthOptions) ([
 		}
 		if bin {
 			if a := BinaryFrameAudio(data); len(a) > 0 {
+				if len(chunks)+len(a) > 32<<20 {
+					return nil, &TtsError{Kind: KindProtocol, Msg: "audio response exceeds size limit"}
+				}
 				chunks = append(chunks, a...)
 				n++
 			}

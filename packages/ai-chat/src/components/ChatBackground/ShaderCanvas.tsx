@@ -183,16 +183,40 @@ export const ShaderCanvas: React.FC<ShaderCanvasProps> = ({
     const locRes = gl.getUniformLocation(prog, 'u_res');
 
     let rafId = 0;
+    let clientW = canvas.clientWidth;
+    let clientH = canvas.clientHeight;
+    let lastDraw = 0;
+    const FRAME_INTERVAL_MS = 1000 / 30;
     const start = performance.now();
+    const motionQuery =
+      typeof window.matchMedia === 'function'
+        ? window.matchMedia('(prefers-reduced-motion: reduce)')
+        : null;
+    let reducedMotion = motionQuery?.matches ?? false;
 
-    const draw = () => {
-      if (!gl || document.hidden) {
+    const resizeObs =
+      typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver((entries) => {
+            const entry = entries[0];
+            if (entry) {
+              clientW = entry.contentRect.width;
+              clientH = entry.contentRect.height;
+              if (reducedMotion && !document.hidden && !rafId && clientW > 0 && clientH > 0) {
+                drawFrame(performance.now());
+              }
+            }
+          })
+        : null;
+    resizeObs?.observe(canvas);
+
+    const drawFrame = (now: number) => {
+      if (!gl || document.hidden || clientW <= 0 || clientH <= 0) {
         rafId = 0;
         return;
       }
       const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-      const w = Math.max(1, Math.floor(canvas.clientWidth * dpr));
-      const h = Math.max(1, Math.floor(canvas.clientHeight * dpr));
+      const w = Math.max(1, Math.floor(clientW * dpr));
+      const h = Math.max(1, Math.floor(clientH * dpr));
       if (canvas.width !== w || canvas.height !== h) {
         canvas.width = w;
         canvas.height = h;
@@ -202,22 +226,55 @@ export const ShaderCanvas: React.FC<ShaderCanvasProps> = ({
       gl.bindBuffer(gl.ARRAY_BUFFER, buf);
       gl.enableVertexAttribArray(locPos);
       gl.vertexAttribPointer(locPos, 2, gl.FLOAT, false, 0, 0);
-      if (locTime) gl.uniform1f(locTime, ((performance.now() - start) / 1000) * speed);
+      if (locTime) gl.uniform1f(locTime, ((now - start) / 1000) * speed);
       if (locRes) gl.uniform2f(locRes, w, h);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      lastDraw = now;
+    };
+
+    const draw = (now: number) => {
+      if (!gl || document.hidden) {
+        rafId = 0;
+        return;
+      }
+      if (now - lastDraw >= FRAME_INTERVAL_MS || lastDraw === 0) {
+        drawFrame(now);
+      }
+      if (reducedMotion) {
+        rafId = 0;
+        return;
+      }
       rafId = requestAnimationFrame(draw);
     };
 
     const onVisibility = () => {
-      if (!document.hidden && !rafId) {
+      if (document.hidden || rafId) return;
+      if (reducedMotion) {
+        if (clientW > 0 && clientH > 0) drawFrame(performance.now());
+        return;
+      }
+      rafId = requestAnimationFrame(draw);
+    };
+    const onMotionChange = (ev: MediaQueryListEvent) => {
+      reducedMotion = ev.matches;
+      if (reducedMotion) {
+        if (rafId) {
+          cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+        drawFrame(performance.now());
+      } else if (!document.hidden && !rafId) {
         rafId = requestAnimationFrame(draw);
       }
     };
     document.addEventListener('visibilitychange', onVisibility);
+    motionQuery?.addEventListener?.('change', onMotionChange);
     rafId = requestAnimationFrame(draw);
 
     return () => {
       document.removeEventListener('visibilitychange', onVisibility);
+      motionQuery?.removeEventListener?.('change', onMotionChange);
+      resizeObs?.disconnect();
       if (rafId) cancelAnimationFrame(rafId);
       gl?.deleteBuffer(buf);
       gl?.deleteProgram(prog);

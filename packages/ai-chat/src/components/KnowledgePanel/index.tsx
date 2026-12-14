@@ -185,7 +185,8 @@ const ModelSection: React.FC<{
     !!provider && !provider.local && !st.settings.cloudConsent.includes(provider.id);
   const blocked = !!provider && !provider.local && st.localOnly;
   const save = (patch: Partial<KbModelRef>) =>
-    void kbClient.setSettings({ [kind]: { ...ref, model, ...patch } } as never);
+    kbClient.setSettings({ [kind]: { ...ref, model, ...patch } } as never);
+  const statusReason = kind === 'embed' ? st.embedStatus.reason : st.rerankStatus?.reason;
   const title =
     kind === 'embed'
       ? tr('ui.foundation.vector-search-optional')
@@ -200,7 +201,7 @@ const ModelSection: React.FC<{
         <h4 className={`${styles.sectionTitle} ${styles.grow}`}>{title}</h4>
         <Switch
           checked={ref.enabled}
-          onChange={(v) => save({ enabled: v })}
+          onChange={(v) => void save({ enabled: v })}
           label={tr('ui.foundation.enable-label')}
           data-testid={`kb-${kind}-enabled`}
         />
@@ -211,7 +212,7 @@ const ModelSection: React.FC<{
           size="sm"
           value={ref.providerId}
           placeholder={tr('ui.foundation.choose-a-service')}
-          onChange={(e) => save({ providerId: e.target.value })}
+          onChange={(e) => void save({ providerId: e.target.value })}
           options={st.providers.map((p) => ({
             value: p.id,
             label: providerDisplayName(p.name),
@@ -231,8 +232,10 @@ const ModelSection: React.FC<{
           }
           value={model}
           onChange={(e) => setModel(e.target.value)}
-          onBlur={() => model !== ref.model && save({ model })}
-          onKeyDown={(e) => e.key === 'Enter' && !isImeComposing(e.nativeEvent) && save({ model })}
+          onBlur={() => model !== ref.model && void save({ model })}
+          onKeyDown={(e) =>
+            e.key === 'Enter' && !isImeComposing(e.nativeEvent) && void save({ model })
+          }
           data-testid={`kb-${kind}-model`}
         />
         <Button
@@ -240,7 +243,7 @@ const ModelSection: React.FC<{
           variant="secondary"
           disabled={test === 'busy' || !ref.providerId}
           onClick={async () => {
-            if (model !== ref.model) save({ model });
+            if (model !== ref.model) await save({ model });
             setTest('busy');
             setTest(await kbClient.test(kind));
           }}
@@ -290,8 +293,8 @@ const ModelSection: React.FC<{
           </div>
         </Notice>
       )}
-      {kind === 'embed' && ref.enabled && st.embedStatus.reason && !blocked && !needsConsent && (
-        <span className={styles.err}>{st.embedStatus.reason}</span>
+      {ref.enabled && statusReason && !blocked && !needsConsent && (
+        <span className={styles.err}>{statusReason}</span>
       )}
     </section>
   );

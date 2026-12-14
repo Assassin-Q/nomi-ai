@@ -414,24 +414,32 @@ func (m *MessagesModel) DoStream(ctx context.Context, o llm.CallOptions) (*llm.S
 		return nil, err
 	}
 	docs := citationDocuments(o.Prompt)
-	r, body, err := m.post(ctx, o, p)
+	streamCtx, cancelStream := context.WithCancel(ctx)
+	r, body, err := m.post(streamCtx, o, p)
 	if err != nil {
+		cancelStream()
 		return nil, err
 	}
 	in := r.EventStream(chunkSchema)
 	inner := make(chan llm.StreamPart, 16)
-	go m.transform(ctx, o, p, docs, in, inner)
+	go m.transform(streamCtx, o, p, docs, in, inner)
 
 	// tee + first-chunk reader
 	var buf []llm.StreamPart
 	next := func() (llm.StreamPart, bool) {
-		x, ok := <-inner
-		if ok {
-			buf = append(buf, x)
+		select {
+		case x, ok := <-inner:
+			if ok {
+				buf = append(buf, x)
+			}
+			return x, ok
+		case <-streamCtx.Done():
+			return llm.StreamPart{}, false
 		}
-		return x, ok
 	}
 	drain := func() {
+		cancelStream()
+		_ = r.Body.Close()
 		go func() {
 			for range inner {
 			}
@@ -447,9 +455,9 @@ func (m *MessagesModel) DoStream(ctx context.Context, o llm.CallOptions) (*llm.S
 			return nil, x.Err
 		}
 		if ok && x.Type == "error" {
-			drain()
 			e, isProv := x.RawValue.(*util.Obj)
 			if x.Err != nil || !isProv {
+				drain()
 				return nil, errors.New("Expected a normalized Anthropic stream error")
 			}
 			status := 500
@@ -458,24 +466,39 @@ func (m *MessagesModel) DoStream(ctx context.Context, o llm.CallOptions) (*llm.S
 			}
 			rb := util.Stringify(get(e, "data"))
 			retry := get(e, "isRetryable") == true
-			return nil, llm.NewAPICallError(llm.APICallError{Message: e.Get("message").(string), URL: m.url(),
+			apiErr := llm.NewAPICallError(llm.APICallError{Message: e.Get("message").(string), URL: m.url(),
 				RequestBodyValues: p.args, StatusCode: status, ResponseHeaders: r.Headers, ResponseBody: &rb}, &retry)
+			drain()
+			return nil, apiErr
 		}
 	}
 	out := make(chan llm.StreamPart, 16)
 	go func() {
+		defer cancelStream()
 		defer close(out)
 		for _, x := range buf {
 			select {
 			case out <- x:
-			case <-ctx.Done():
-				out <- llm.StreamPart{Type: llm.PartStreamError, Err: llm.ErrAborted()}
+			case <-streamCtx.Done():
+				select {
+				case out <- llm.StreamPart{Type: llm.PartStreamError, Err: llm.ErrAborted()}:
+				default:
+				}
 				drain()
 				return
 			}
 		}
 		for x := range inner {
-			out <- x
+			select {
+			case out <- x:
+			case <-streamCtx.Done():
+				select {
+				case out <- llm.StreamPart{Type: llm.PartStreamError, Err: llm.ErrAborted()}:
+				default:
+				}
+				drain()
+				return
+			}
 		}
 	}()
 	return &llm.StreamResult{Stream: out, RequestBody: body, ResponseHeaders: r.Headers}, nil
@@ -542,13 +565,19 @@ func (m *MessagesModel) transform(ctx context.Context, o llm.CallOptions, p *pre
 	}()
 	emit := func(x llm.StreamPart) {
 		if ctx.Err() != nil {
-			out <- llm.StreamPart{Type: llm.PartStreamError, Err: llm.ErrAborted()}
+			select {
+			case out <- llm.StreamPart{Type: llm.PartStreamError, Err: llm.ErrAborted()}:
+			default:
+			}
 			panic(abortPanic{})
 		}
 		select {
 		case out <- x:
 		case <-ctx.Done():
-			out <- llm.StreamPart{Type: llm.PartStreamError, Err: llm.ErrAborted()}
+			select {
+			case out <- llm.StreamPart{Type: llm.PartStreamError, Err: llm.ErrAborted()}:
+			default:
+			}
 			panic(abortPanic{})
 		}
 	}
