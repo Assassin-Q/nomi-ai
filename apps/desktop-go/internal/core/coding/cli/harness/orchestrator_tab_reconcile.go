@@ -174,12 +174,16 @@ func (o *Orchestrator) defaultThirdPartyModel(backend string) *string {
 	if g == nil {
 		return nil
 	}
-	if m := g.Defaults(backend).Model; m != nil && *m != "" && o.gatewayHasModel(*m) {
+	return defaultModelFromCatalog(g.Defaults(backend).Model, g.Models())
+}
+
+func defaultModelFromCatalog(m *string, catalog []ports.GatewayModel) *string {
+	if m != nil && *m != "" && catalogHasModel(catalog, *m) {
 		return m
 	}
 	singleOf := func(skipNonCoding bool) *string {
 		var onlyProvider, firstRef string
-		for _, m := range g.Models() {
+		for _, m := range catalog {
 			if skipNonCoding && isNonCodingThirdPartyRef(m.Ref) {
 				continue
 			}
@@ -204,7 +208,7 @@ func (o *Orchestrator) defaultThirdPartyModel(backend string) *string {
 		return ref
 	}
 	hasCoding := false
-	for _, m := range g.Models() {
+	for _, m := range catalog {
 		if !isNonCodingThirdPartyRef(m.Ref) {
 			idx := strings.IndexByte(m.Ref, '/')
 			if idx > 0 && idx < len(m.Ref)-1 {

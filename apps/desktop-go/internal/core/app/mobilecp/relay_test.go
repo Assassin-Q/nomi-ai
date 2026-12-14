@@ -818,6 +818,36 @@ func TestRelayReadyTrackingAndURLChange(t *testing.T) {
 	}
 }
 
+func TestRelayAuthRejectionUsesLongBackoff(t *testing.T) {
+	setRelayBackoff(10*time.Millisecond, 10*time.Second, time.Second)
+	t.Cleanup(func() { setRelayBackoff(0, 0, 0) })
+	attempts := make(chan struct{}, 2)
+	hs := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		select {
+		case attempts <- struct{}{}:
+		default:
+		}
+		w.WriteHeader(http.StatusForbidden)
+	}))
+	t.Cleanup(hs.Close)
+	s, _ := relayDevice(t, hs)
+	waitFor(t, "relay auth rejected", func() bool {
+		return s.RelayStatus().LastError == "auth rejected"
+	})
+	<-attempts
+	select {
+	case <-attempts:
+		t.Fatal("retried rejected credentials at the shortest interval")
+	case <-time.After(150 * time.Millisecond):
+	}
+	s.nudgeRelay()
+	select {
+	case <-attempts:
+	case <-time.After(2 * time.Second):
+		t.Fatal("network change did not wake the worker")
+	}
+}
+
 func TestRelayNudgeWakesBackoffWorker(t *testing.T) {
 	// Long backoff so normal retry would take >10s; nudgeRelay() must wake it immediately.
 	setRelayBackoff(10*time.Second, 20*time.Second, 20*time.Second)

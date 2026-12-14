@@ -11,6 +11,8 @@ import (
 	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/jsutil"
 )
 
+var appRetryCount = regexp.MustCompile(`^Reconnecting(?:\.{3}|…)\s+([0-9]+/[0-9]+)$`)
+
 var appApprovals = map[string]bool{
 	"item/commandExecution/requestApproval": true,
 	"item/fileChange/requestApproval":       true,
@@ -446,7 +448,11 @@ func (d *AppServerDriver) onNotification(method string, params Json) {
 			message = "app-server error"
 		}
 		if params.Get("willRetry") == true {
-			emitEvs = append(emitEvs, d.buildEmitLocked(O("type", "status", "kind", "reconnect", "text", message)))
+			// Codex also sends "Reconnecting... 1/5" while backing off on server overload.
+			if match := appRetryCount.FindStringSubmatch(strings.TrimSpace(message)); match != nil {
+				message = match[1]
+			}
+			emitEvs = append(emitEvs, d.buildEmitLocked(O("type", "status", "kind", "retry", "text", message)))
 		} else {
 			turn.lastError = &message
 		}

@@ -447,7 +447,10 @@ func (o *Orchestrator) gatewayHasModel(ref string) bool {
 	if o.d.Gateway == nil || ref == "" {
 		return false
 	}
-	ms := o.d.Gateway.Models()
+	return catalogHasModel(o.d.Gateway.Models(), ref)
+}
+
+func catalogHasModel(ms []ports.GatewayModel, ref string) bool {
 	if len(ms) == 0 {
 		// 兼容未填充 Models() 的测试桩（如 plainGateway）
 		return true

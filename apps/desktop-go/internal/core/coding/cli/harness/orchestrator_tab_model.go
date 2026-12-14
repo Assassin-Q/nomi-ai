@@ -535,19 +535,25 @@ func (o *Orchestrator) thirdPartyThinking(ref string) *ports.GatewayThinking {
 		if m.Ref != ref || m.Thinking == nil {
 			continue
 		}
-		levels := make([]string, 0, len(m.Thinking.Levels))
-		for _, l := range m.Thinking.Levels {
-			if l != "off" && l != "none" {
-				levels = append(levels, l)
-			}
-		}
-		if len(levels) < 2 {
-			return nil
-		}
-		def := models.DefaultLevelFor(levels)
-		return &ports.GatewayThinking{Levels: levels, Default: def}
+		return selectableThinking(m.Thinking)
 	}
 	return nil
+}
+
+func selectableThinking(th *ports.GatewayThinking) *ports.GatewayThinking {
+	if th == nil {
+		return nil
+	}
+	levels := make([]string, 0, len(th.Levels))
+	for _, l := range th.Levels {
+		if l != "off" && l != "none" {
+			levels = append(levels, l)
+		}
+	}
+	if len(levels) < 2 {
+		return nil
+	}
+	return &ports.GatewayThinking{Levels: levels, Default: models.DefaultLevelFor(levels)}
 }
 
 // thirdPartyClampEffort：将已选档位按目标第三方模型的可选档位就近钳制，不支持返回空串

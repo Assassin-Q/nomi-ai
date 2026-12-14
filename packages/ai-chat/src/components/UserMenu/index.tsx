@@ -63,16 +63,19 @@ export function resetUserMenuAutoRefreshMemo(): void {
   userMenuAutoRefreshedAt.clear();
 }
 
-function getEntryLowestWindow(e: UsageQuotaEntry): { usedPct: number; remPct: number } | null {
+function getQuotaSummary(e: UsageQuotaEntry) {
   if (e.status !== 'ok') return null;
-  let worst: { usedPct: number; remPct: number } | null = null;
-  for (const w of e.windows) {
-    if (w.expired) continue;
-    const usedPct = Math.round(w.usedPercent);
-    const remPct = quotaRemainingPct(w.usedPercent);
-    if (!worst || remPct < worst.remPct) worst = { usedPct, remPct };
-  }
-  return worst;
+  // agy 的 Claude / GPT 额度只在展开明细里显示，摘要优先取 Gemini 周额度。
+  const active = e.windows.filter((w) => !w.expired && !w.id.startsWith('3p-'));
+  if (!active.length) return null;
+  const selected =
+    active.find((w) => w.id === 'gemini-weekly') ??
+    active.reduce((a, b) => (a.usedPercent >= b.usedPercent ? a : b));
+  const usedPct = Math.round(selected.usedPercent);
+  return {
+    remPct: quotaRemainingPct(usedPct),
+    tone: usedPct >= 90 ? 'high' : usedPct >= 70 ? 'mid' : undefined,
+  };
 }
 
 export interface UserMenuProps {
@@ -110,14 +113,7 @@ const QuotaCompactCard: React.FC<{
   const showLocalBadge = !plan && isCliKind(e.id) && localOnly(e.id);
   const showAccount =
     account?.label && account.label.trim().toLowerCase() !== name.trim().toLowerCase();
-  const worst = getEntryLowestWindow(e);
-  const worstTone = worst
-    ? worst.usedPct >= 90
-      ? 'high'
-      : worst.usedPct >= 70
-        ? 'mid'
-        : undefined
-    : undefined;
+  const summary = getQuotaSummary(e);
 
   const titleContent = (
     <>
@@ -156,15 +152,17 @@ const QuotaCompactCard: React.FC<{
           >
             {titleContent}
             <span className={styles.grow} />
-            {!expanded && worst && (
+            {!expanded && summary && (
               <span className={styles.quotaMiniSummary}>
-                <span className={styles.quotaMiniBar} data-tone={worstTone} aria-hidden="true">
+                <span className={styles.quotaMiniBar} data-tone={summary.tone} aria-hidden="true">
                   <i
-                    style={{ width: worst.remPct <= 0 ? '0%' : `${Math.max(4, worst.remPct)}%` }}
+                    style={{
+                      width: summary.remPct <= 0 ? '0%' : `${Math.max(4, summary.remPct)}%`,
+                    }}
                   />
                 </span>
-                <span className={styles.quotaWinPct} data-tone={worstTone}>
-                  {t('ui.usage-tools.remaining', worst.remPct)}
+                <span className={styles.quotaWinPct} data-tone={summary.tone}>
+                  {t('ui.usage-tools.remaining', summary.remPct)}
                 </span>
               </span>
             )}

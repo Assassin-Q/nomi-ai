@@ -5,6 +5,14 @@ All notable changes to Nomi. Generated from [changesets](.changeset/) by
 
 ## Unreleased
 
+### Fixes
+
+- **ai-chat:** 个人菜单中折叠的 Antigravity CLI 卡片优先显示 Gemini 每周剩余额度。
+- **ai-chat:** 切换模型时自动同步过期的会话状态，在会话空闲且模型来源未变时重试一次。
+- **codex:** Codex 等待重试时显示请求重试进度，避免将服务过载误报为连接中断。
+- **desktop:** 减少流式对话同步时的模型目录读取和回放内存占用，降低手机中继认证失败后的重试频率。
+- **gateway:** 减少网关写盘，默认只为失败、中断、取消或重试的请求保存脱敏正文，保留正常用量统计。
+
 ### Maintenance
 
 - **release:** empty changeset after archiving 2.6.1

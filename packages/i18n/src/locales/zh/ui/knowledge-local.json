@@ -84,7 +84,7 @@
   "ui.knowledge-local.files-chunks-last-indexed": "{0} 个文件 · {1} 段{2} · 最近索引 {3}",
   "ui.knowledge-local.fill-in-vectors": "补全向量",
   "ui.knowledge-local.filled-in-vectors": "已补全 {0} 条向量",
-  "ui.knowledge-local.for-troubleshooting-third-party-providers-coding-agents-and": "排查第三方供应商、agent 和网关的问题时用：记录 agent 的收发原文和网关的请求 / 响应正文，只存在本机。Key、令牌和 Authorization 头会被替换掉；收发记录保留 7 天，网关正文保留 24 小时。",
+  "ui.knowledge-local.for-troubleshooting-third-party-providers-coding-agents-and": "诊断日志只存在本机。agent 收发原文保留 7 天。网关默认只保存失败、中断或重试请求的正文，最多保留 24 小时。密钥、令牌和 Authorization 头会被替换掉。",
   "ui.knowledge-local.forget": "忘记",
   "ui.knowledge-local.forgotten": "已忘记这条",
   "ui.knowledge-local.from": "，来自",

@@ -352,8 +352,10 @@ func (s *Service) runRelayWorker(t relayTarget, stop chan struct{}) {
 		}
 		w := &relayConn{s: s, dev: t.dev, key: key, prefix: prefix, pairing: t.pairing, wire: relayDefaultWire, stop: stop}
 		w.serve(url, stop)
-		if time.Since(w.started) >= stableAfter || errors.Is(w.lastErr(), errRelayAuth) {
-			backoff = backoffMin // 连得够久 = 连接是健康的；认证被拒 = 从最短开始（修好设置后很快回来）
+		if errors.Is(w.lastErr(), errRelayAuth) {
+			backoff = backoffMax
+		} else if time.Since(w.started) >= stableAfter {
+			backoff = backoffMin
 		}
 		cont, nudged := s.waitRelay(stop, jitterBackoff(backoff, t.dev.RelayMailbox))
 		if !cont {

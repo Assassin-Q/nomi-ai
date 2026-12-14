@@ -3,6 +3,7 @@ package harness
 import (
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -69,6 +70,50 @@ func (g *effortGateway) waitUpdates(t *testing.T, want int) []string {
 		}
 		time.Sleep(5 * time.Millisecond)
 	}
+}
+
+type countingCatalogGateway struct {
+	effortGateway
+	reads int
+}
+
+func (g *countingCatalogGateway) Models() []ports.GatewayModel {
+	g.reads++
+	return append([]ports.GatewayModel(nil), g.models...)
+}
+
+func newCatalogGateway() *countingCatalogGateway {
+	g := &countingCatalogGateway{}
+	for i := range 100 {
+		g.models = append(g.models, ports.GatewayModel{
+			Ref:      "provider/model-" + strconv.Itoa(i),
+			Thinking: &ports.GatewayThinking{Levels: []string{"off", "low", "high"}},
+		})
+	}
+	return g
+}
+
+func TestGatewayCatalogReadsModelsOnce(t *testing.T) {
+	g := newCatalogGateway()
+	o := &Orchestrator{d: Deps{Gateway: g}}
+	cat := o.gatewayCatalog("codex")
+	if g.reads != 1 {
+		t.Fatalf("read model list %d times, want 1", g.reads)
+	}
+	first := cat.Get("models").([]any)[0].(*util.Obj)
+	if cat.Get("defaultModel") != first || len(first.Get("efforts").([]any)) != 2 {
+		t.Fatal("expected single-provider fallback with off filtered out")
+	}
+}
+
+func BenchmarkGatewayCatalog100(b *testing.B) {
+	g := newCatalogGateway()
+	o := &Orchestrator{d: Deps{Gateway: g}}
+	b.ReportAllocs()
+	for b.Loop() {
+		o.gatewayCatalog("codex")
+	}
+	b.ReportMetric(float64(g.reads)/float64(b.N), "reads/op")
 }
 
 func effortTestOrch(t *testing.T) (*Orchestrator, *effortGateway) {

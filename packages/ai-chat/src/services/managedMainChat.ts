@@ -67,13 +67,18 @@ function isRuntimeUnresolvedError(err: unknown): boolean {
   );
 }
 
+export function isStaleRuntimeError(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err);
+  return errorCodeOf(err) === 'RUNTIME_STALE' || msg.includes('RUNTIME_STALE');
+}
+
 export function formatManagedRuntimeError(err: unknown): string {
   const code = errorCodeOf(err);
   const msg = err instanceof Error ? err.message : String(err);
   if (code === 'RUNTIME_BUSY' || msg.includes('RUNTIME_BUSY')) {
     return t('ui.chat-settings.managed-error-busy');
   }
-  if (code === 'RUNTIME_STALE' || msg.includes('RUNTIME_STALE')) {
+  if (isStaleRuntimeError(err)) {
     return t('ui.chat-settings.managed-error-stale');
   }
   if (code === 'RUNTIME_UNAVAILABLE' || msg.includes('RUNTIME_UNAVAILABLE')) {

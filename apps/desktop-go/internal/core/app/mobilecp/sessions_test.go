@@ -1019,6 +1019,28 @@ func (s *snapshotPreferringSource) SubscribeSnapshot(ctx context.Context, id str
 	return h, err
 }
 
+func TestLiveHubReleasesDiscardedEntries(t *testing.T) {
+	h := newLiveHub()
+	id := convID("release")
+	l := h.log(id)
+	l.entries = make([]logEntry, 0, 4)
+	slots := l.entries[:4]
+	for _, mid := range []string{"p1", "p2"} {
+		h.append(id, EventMessage, HistoryMessage{ID: mid, Partial: true}, 64)
+	}
+	h.append(id, EventUpdate, SessionSummary{Status: StatusIdle}, 64)
+	if slots[1].data != nil {
+		t.Error("completed stream retained partial message")
+	}
+	h.append(id, EventMessage, HistoryMessage{ID: "full"}, maxLogBytes)
+	if slots[0].data != nil {
+		t.Error("byte limit retained evicted update")
+	}
+	if got := h.after(id, 0); len(got) != 1 || got[0].kind != EventMessage {
+		t.Fatalf("unexpected replay: %v", got)
+	}
+}
+
 func TestLiveHubClearsStalePartialOnFinishAndSubscribePrefersSnapshot(t *testing.T) {
 	src := &snapshotPreferringSource{fakeSource: newFakeSource()}
 	src.sessions = []SessionSummary{{ID: "c:chat1", Kind: KindConversation, Title: "Chat 1", Status: StatusRunning}}

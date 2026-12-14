@@ -204,10 +204,11 @@ func (o *Orchestrator) gatewayCatalog(backend string) *util.Obj {
 	var def *string
 	models := []any{}
 	if g != nil {
-		for _, m := range g.Models() {
+		catalog := g.Models()
+		for _, m := range catalog {
 			x := util.NewObj("id", m.Ref, "label", m.Provider+" / "+m.Label, "reasoning", false, "efforts", []any{})
 			// 思考深度：网关按模型能力给的档位（与 Nomi 对话同一份；off 不给选），由网关写进请求
-			if th := o.thirdPartyThinking(m.Ref); th != nil {
+			if th := selectableThinking(m.Thinking); th != nil {
 				lv := make([]any, len(th.Levels))
 				for i, l := range th.Levels {
 					lv[i] = l
@@ -219,7 +220,7 @@ func (o *Orchestrator) gatewayCatalog(backend string) *util.Obj {
 			}
 			models = append(models, x)
 		}
-		def = o.defaultThirdPartyModel(backend)
+		def = defaultModelFromCatalog(g.Defaults(backend).Model, catalog)
 	}
 	var dm any
 	if def != nil && *def != "" {

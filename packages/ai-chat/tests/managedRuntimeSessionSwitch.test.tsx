@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { ContractError } from '@nomi-ai/contract';
 import { act, cleanup, render, waitFor } from '@testing-library/react';
 import React, { useLayoutEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -164,6 +165,43 @@ afterEach(() => {
 });
 
 describe('ManagedRuntimeContext session switch isolation (#494)', () => {
+  it.each([
+    { phase: 'completed', source: 'local', retry: true },
+    { phase: 'running', source: 'local', retry: false },
+    { phase: 'completed', source: 'official', retry: false },
+  ])('syncs stale local model selection with $phase/$source', async ({ phase, source, retry }) => {
+    const initial = { ...makeState('conv-a', 'codex', 'cli-default'), source: 'local' };
+    let current = initial;
+    const generations: number[] = [];
+    installFakeApi({
+      'conversations.runtimeCapabilities': () => ({ supported: true, detail: '', choices }),
+      'conversations.runtimeState': () => current,
+      'conversations.runtimeSwitch': ({ expectedGeneration, model }) => {
+        generations.push(expectedGeneration);
+        if (expectedGeneration !== current.generation) {
+          throw new ContractError('RUNTIME_STALE', 'stale');
+        }
+        return { ...current, model, generation: current.generation + 1 };
+      },
+    });
+    render(
+      <ManagedRuntimeProvider conversationId="conv-a">
+        <Probe />
+      </ManagedRuntimeProvider>,
+    );
+    await waitFor(() =>
+      expect(ctxHolder.current?.view).toMatchObject({ backend: 'codex', generation: 1 }),
+    );
+    current = { ...initial, generation: 2, phase, source };
+    await act(async () => {
+      await ctxHolder.current!.updateConfig({ model: 'gpt-5.4', effort: 'high' });
+    });
+    expect(generations).toEqual(retry ? [1, 2] : [1]);
+    expect(ctxHolder.current?.view?.generation).toBe(retry ? 3 : 2);
+    expect(ctxHolder.current?.view?.model).toBe(retry ? 'gpt-5.4' : 'cli-default');
+    if (retry) expect(ctxHolder.current?.view?.error).toBeUndefined();
+  });
+
   it('ignores late success response from session A after switching to session B and preserves A cache', async () => {
     const states: Record<string, ReturnType<typeof makeState>> = {
       'conv-a': makeState('conv-a', 'claude', 'claude-sonnet-4-5', 'ask', 1),
