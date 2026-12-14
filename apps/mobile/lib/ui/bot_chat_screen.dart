@@ -109,45 +109,50 @@ class _BotChatScreenState extends State<BotChatScreen> {
       if (!quiet) _pendingRefreshQuiet = false;
       return _refreshTask!;
     }
-    final task = _doRefresh(quiet: quiet);
+    final client = _client;
+    if (client == null || !mounted) return Future<void>.value();
+    if (client.phase != Phase.online) {
+      if (_loading) setState(() => _loading = false);
+      return Future<void>.value();
+    }
+    late final Future<void> task;
+    task = _doRefresh(quiet: quiet).whenComplete(() {
+      if (identical(_refreshTask, task)) _refreshTask = null;
+    });
     _refreshTask = task;
     return task;
   }
 
   Future<void> _doRefresh({bool quiet = false}) async {
-    try {
-      var curQuiet = quiet;
-      while (true) {
-        _pendingRefresh = false;
-        _pendingRefreshQuiet = true;
-        final client = _client;
-        if (client == null || !mounted) return;
-        if (client.phase != Phase.online) {
-          if (mounted) setState(() => _loading = false);
-          return;
-        }
-        final seq = ++_refreshSeq;
-        try {
-          final tl = await client.getBotTimeline(widget.botId);
-          if (!mounted || seq != _refreshSeq || tl == null) return;
-          setState(() {
-            _timeline = tl;
-            _loading = false;
-            if (!curQuiet) _error = '';
-          });
-        } on Object catch (e) {
-          if (mounted && !curQuiet && seq == _refreshSeq) {
-            setState(() {
-              _loading = false;
-              _error = S.of(context).sendError(e);
-            });
-          }
-        }
-        if (!_pendingRefresh || !mounted) break;
-        curQuiet = _pendingRefreshQuiet;
+    var curQuiet = quiet;
+    while (true) {
+      _pendingRefresh = false;
+      _pendingRefreshQuiet = true;
+      final client = _client;
+      if (client == null || !mounted) return;
+      if (client.phase != Phase.online) {
+        if (mounted) setState(() => _loading = false);
+        return;
       }
-    } finally {
-      _refreshTask = null;
+      final seq = ++_refreshSeq;
+      try {
+        final tl = await client.getBotTimeline(widget.botId);
+        if (!mounted || seq != _refreshSeq || tl == null) return;
+        setState(() {
+          _timeline = tl;
+          _loading = false;
+          if (!curQuiet) _error = '';
+        });
+      } on Object catch (e) {
+        if (mounted && !curQuiet && seq == _refreshSeq) {
+          setState(() {
+            _loading = false;
+            _error = S.of(context).sendError(e);
+          });
+        }
+      }
+      if (!_pendingRefresh || !mounted) break;
+      curQuiet = _pendingRefreshQuiet;
     }
   }
 

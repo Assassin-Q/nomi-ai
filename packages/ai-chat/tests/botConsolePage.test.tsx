@@ -2225,4 +2225,83 @@ describe('BotsPage Console & Panels', () => {
       );
     });
   });
+
+  it('does not lose terminal run replies when orderedRuns refreshes mid-batch', async () => {
+    const ctrl = createMockController();
+    const bot = ctrl.bots[0]!;
+    const makeRun = (id: string, startedAt: number) => ({
+      id,
+      botId: bot.id!,
+      status: 'completed' as const,
+      triggerKind: 'manual' as const,
+      triggerPayload: { kind: 'manual', payload: { message: `prompt ${id}` } },
+      hopCount: 0,
+      taintedFromExternal: false,
+      usage: { inputTokens: 0, outputTokens: 0, totalTokens: 0, costUsd: 0 },
+      startedAt,
+    });
+    const makeDetail = (run: ReturnType<typeof makeRun>, reply: string) => ({
+      run,
+      checkpoints: [
+        {
+          runId: run.id,
+          nodeId: 'n_reply',
+          attempt: 1,
+          status: 'completed' as const,
+          output: { reply },
+          startedAt: run.startedAt,
+          durationMs: 10,
+          tokensUsed: 5,
+        },
+      ],
+    });
+    const r1 = makeRun('run-1', 1000);
+    const r2 = makeRun('run-2', 2000);
+    const r3 = makeRun('run-3', 3000);
+
+    let resolveSecond!: (d: ReturnType<typeof makeDetail>) => void;
+    let r2Calls = 0;
+    const onGetRunDetail = vi.fn((runId: string) => {
+      if (runId === 'run-1') return Promise.resolve(makeDetail(r1, 'First reply preserved'));
+      if (runId === 'run-2') {
+        r2Calls += 1;
+        if (r2Calls === 1) {
+          return new Promise<ReturnType<typeof makeDetail>>((resolve) => {
+            resolveSecond = resolve;
+          });
+        }
+        return Promise.resolve(makeDetail(r2, 'Second reply'));
+      }
+      return Promise.resolve(makeDetail(r3, 'Third reply'));
+    });
+
+    const baseProps = {
+      bot,
+      inbox: [],
+      busy: false,
+      onSendMessage: vi.fn(async () => null),
+      onGetRunDetail,
+      onCancelRun: vi.fn(async () => {}),
+      onResolveInbox: vi.fn(async () => {}),
+      onInspectXRay: vi.fn(),
+      onSwitchToDag: vi.fn(),
+    };
+
+    const { rerender } = render(<BotChatPanel {...baseProps} runs={[r1, r2]} />);
+
+    // Wait until run-1 resolved and the first batch is awaiting run-2
+    await waitFor(() => {
+      expect(r2Calls).toBe(1);
+    });
+
+    // Trigger list refresh before run-2 resolves, tearing down the first batch effect
+    rerender(<BotChatPanel {...baseProps} runs={[r1, r2, r3]} />);
+    resolveSecond(makeDetail(r2, 'Second reply'));
+
+    await waitFor(() => {
+      expect(screen.getByText('First reply preserved')).toBeTruthy();
+      expect(screen.getByText('Second reply')).toBeTruthy();
+      expect(screen.getByText('Third reply')).toBeTruthy();
+    });
+  });
 });

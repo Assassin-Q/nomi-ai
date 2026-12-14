@@ -128,6 +128,7 @@ import {
   type ConversationStore,
 } from './services/conversationStore';
 import { watchNomiModel } from './services/nomiModel';
+import { cliTranscriptKey } from './services/transcriptView';
 import { activeWorkbenchPreset, getWorkbenchState, subscribeWorkbench } from './services/workbench';
 import { CHAT_COL_RATIO_COVERED, CHAT_COL_RATIO_MAX } from './utils/chatColumnWidth';
 import { fromHarnessMessage, nomiConvMessages, settledNomiMessages } from './utils/convAdapters';
@@ -1059,25 +1060,28 @@ const ScopedWorkspacePanes: React.FC<{ children: React.ReactNode }> = ({ childre
   const allTabs = useHarnessTabs();
   const focusedPaneKey = panes?.focusedKey ?? null;
   const tabList = allTabs.state?.tabs;
-  const prevTabScopesRef = useRef<Map<string, string | undefined> | null>(null);
+  const prevTabScopesRef = useRef<Map<string, string> | null>(null);
   useEffect(() => {
     if (!tabList) return;
-    const next = new Map<string, string | undefined>();
-    const activeCliIds = new Set<string>();
+    const next = new Map<string, string>();
+    const activeKeys = new Set<string>();
     for (const tab of tabList) {
-      next.set(tab.id, tab.cliSessionId ?? undefined);
-      if (tab.cliSessionId) activeCliIds.add(tab.cliSessionId);
+      const scopeKey = cliTranscriptKey({
+        id: tab.id,
+        backend: tab.backend,
+        cliSessionId: tab.cliSessionId ?? null,
+      });
+      next.set(tab.id, scopeKey);
+      activeKeys.add(scopeKey);
     }
     const prev = prevTabScopesRef.current;
     prevTabScopesRef.current = next;
     if (!prev) return;
-    for (const [id, cliId] of prev) {
+    for (const [id, scopeKey] of prev) {
       if (!next.has(id)) {
         window.dispatchEvent(new CustomEvent(DROP_PREVIEW_BUCKET_EVENT, { detail: `tab:${id}` }));
-        if (cliId && !activeCliIds.has(cliId)) {
-          window.dispatchEvent(
-            new CustomEvent(DROP_PREVIEW_BUCKET_EVENT, { detail: `cli:${cliId}` }),
-          );
+        if (scopeKey !== `tab:${id}` && !activeKeys.has(scopeKey)) {
+          window.dispatchEvent(new CustomEvent(DROP_PREVIEW_BUCKET_EVENT, { detail: scopeKey }));
         }
       }
     }

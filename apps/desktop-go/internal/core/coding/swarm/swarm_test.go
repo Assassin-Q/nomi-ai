@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -92,9 +93,9 @@ func (f *fakeHarness) ThawTab(id string) bool {
 	return true
 }
 
-func (f *fakeHarness) TabPids(id string) []int   { return []int{100} }
-func (f *fakeHarness) ListTabs() *util.Obj       { return util.NewObj("tabs", []any{}) }
-func (f *fakeHarness) RecentCwds() []string      { return nil }
+func (f *fakeHarness) TabPids(id string) []int { return []int{100} }
+func (f *fakeHarness) ListTabs() *util.Obj     { return util.NewObj("tabs", []any{}) }
+func (f *fakeHarness) RecentCwds() []string    { return nil }
 func (f *fakeHarness) LastTabUsage(string) *swarm.Usage {
 	return &swarm.Usage{InputTokens: 120, OutputTokens: 30, CostUsd: 0.01}
 }
@@ -1372,5 +1373,125 @@ func TestLoadFromDiskReconcilesGatewayUsage(t *testing.T) {
 	}
 	if diskAfter.Usage == nil || diskAfter.Usage.CostUsd != 0.7809 {
 		t.Fatalf("expected persisted session cost updated to 0.7809, got %+v", diskAfter.Usage)
+	}
+}
+
+func TestSessionLockedRejectsPathTraversalAndMismatchedID(t *testing.T) {
+	root := t.TempDir()
+	sessionsDir := filepath.Join(root, "sessions")
+	if err := os.MkdirAll(sessionsDir, 0o700); err != nil {
+		t.Fatalf("MkdirAll: %v", err)
+	}
+	escapedRaw, _ := json.Marshal(swarm.Session{
+		ID:             "escaped",
+		ConversationID: "conv-escaped",
+		Title:          "escaped",
+		Goal:           "escaped",
+		Status:         swarm.StatusDone,
+		Workers:        []swarm.Worker{},
+		Board:          []swarm.BoardPost{},
+	})
+	if err := os.WriteFile(filepath.Join(root, "escaped.json"), escapedRaw, 0o600); err != nil {
+		t.Fatalf("WriteFile escaped: %v", err)
+	}
+
+	svc := swarm.New(swarm.Deps{
+		Root:          root,
+		Harness:       newFakeHarness(),
+		Events:        &fakeEvents{},
+		InstalledCLIs: func() []string { return []string{"claude"} },
+	})
+
+	for _, badID := range []string{"../escaped", `..\escaped`, ".", "..", "a/b", "a\\b"} {
+		if got := svc.Get(badID); got != nil {
+			t.Fatalf("expected nil for traversal/invalid id %q, got %+v", badID, got)
+		}
+	}
+
+	// 启动后直接写入 sessions/ 的未登记文件不得被 sessionLocked 加载
+	unregRaw, _ := json.Marshal(swarm.Session{
+		ID:             "unregistered",
+		ConversationID: "conv-unreg",
+		Title:          "unregistered",
+		Goal:           "unregistered",
+		Status:         swarm.StatusDone,
+		Workers:        []swarm.Worker{},
+		Board:          []swarm.BoardPost{},
+	})
+	if err := os.WriteFile(filepath.Join(sessionsDir, "unregistered.json"), unregRaw, 0o600); err != nil {
+		t.Fatalf("WriteFile unregistered: %v", err)
+	}
+	if got := svc.Get("unregistered"); got != nil {
+		t.Fatalf("expected nil for unregistered session, got %+v", got)
+	}
+
+	// 创建超过 maxWarmColdSwarms(8) 个已结束会话触发冷淘汰
+	var ids []string
+	for i := 0; i < 10; i++ {
+		sess, err := svc.Start(swarm.StartInput{
+			ConversationID: fmt.Sprintf("conv-cold-%d", i),
+			Goal:           fmt.Sprintf("goal %d", i),
+		})
+		if err != nil {
+			t.Fatalf("Start %d: %v", i, err)
+		}
+		if _, err := svc.Stop(sess.ID, ""); err != nil {
+			t.Fatalf("Stop %d: %v", i, err)
+		}
+		ids = append(ids, sess.ID)
+	}
+
+	// 正常冷会话仍可按需回读
+	if got := svc.Get(ids[0]); got == nil || got.ID != ids[0] {
+		t.Fatalf("expected cold session %s to reload, got %+v", ids[0], got)
+	}
+
+	// 篡改冷淘汰会话文件中的 ID 使其与请求 ID 不一致，应拒绝加载
+	dirRoot := t.TempDir()
+	svc3 := swarm.New(swarm.Deps{
+		Root:          dirRoot,
+		Harness:       newFakeHarness(),
+		Events:        &fakeEvents{},
+		InstalledCLIs: func() []string { return []string{"claude"} },
+	})
+	var s3IDs []string
+	for i := 0; i < 10; i++ {
+		s, err := svc3.Start(swarm.StartInput{
+			ConversationID: fmt.Sprintf("conv-s3-%d", i),
+			Goal:           fmt.Sprintf("goal %d", i),
+		})
+		if err != nil {
+			t.Fatalf("Start s3 %d: %v", i, err)
+		}
+		if _, err := svc3.Stop(s.ID, ""); err != nil {
+			t.Fatalf("Stop s3 %d: %v", i, err)
+		}
+		s3IDs = append(s3IDs, s.ID)
+	}
+	coldID := s3IDs[0]
+	coldPath := filepath.Join(dirRoot, "sessions", coldID+".json")
+	coldRaw, err := os.ReadFile(coldPath)
+	if err != nil {
+		t.Fatalf("ReadFile cold: %v", err)
+	}
+	var coldSess swarm.Session
+	if err := json.Unmarshal(coldRaw, &coldSess); err != nil {
+		t.Fatalf("Unmarshal cold: %v", err)
+	}
+	coldSess.ID = "tampered_other"
+	coldPatched, _ := json.Marshal(&coldSess)
+	if err := os.WriteFile(coldPath, coldPatched, 0o600); err != nil {
+		t.Fatalf("WriteFile cold: %v", err)
+	}
+	if got := svc3.Get(coldID); got != nil {
+		t.Fatalf("expected nil when disk sess.ID != requested id, got %+v", got)
+	}
+	if got := svc3.Get("tampered_other"); got != nil {
+		t.Fatalf("expected nil for tampered_other id, got %+v", got)
+	}
+	for _, s := range svc.List() {
+		if s.ID == "escaped" || s.ID == "unregistered" {
+			t.Fatalf("unexpected untrusted summary in List: %+v", s)
+		}
 	}
 }

@@ -255,7 +255,13 @@ class _BotRunsScreenState extends State<BotRunsScreen> {
 
   Future<void> _refresh() {
     if (_refreshTask != null) return _refreshTask!;
-    final task = _doRefresh();
+    if (!mounted) return Future<void>.value();
+    final client = AppScope.of(context).client;
+    if (client.phase != Phase.online) return Future<void>.value();
+    late final Future<void> task;
+    task = _doRefresh().whenComplete(() {
+      if (identical(_refreshTask, task)) _refreshTask = null;
+    });
     _refreshTask = task;
     return task;
   }
@@ -275,8 +281,6 @@ class _BotRunsScreenState extends State<BotRunsScreen> {
       }
     } on Object {
       if (mounted && seq == _reqSeq) setState(() => _loading = false);
-    } finally {
-      _refreshTask = null;
     }
   }
 
@@ -410,7 +414,16 @@ class _BotDlqScreenState extends State<BotDlqScreen> {
 
   Future<void> _refresh() {
     if (_refreshTask != null) return _refreshTask!;
-    final task = _doRefresh();
+    if (!mounted) return Future<void>.value();
+    final client = AppScope.of(context).client;
+    if (client.phase != Phase.online) {
+      if (_loading) setState(() => _loading = false);
+      return Future<void>.value();
+    }
+    late final Future<void> task;
+    task = _doRefresh().whenComplete(() {
+      if (identical(_refreshTask, task)) _refreshTask = null;
+    });
     _refreshTask = task;
     return task;
   }
@@ -432,8 +445,6 @@ class _BotDlqScreenState extends State<BotDlqScreen> {
       }
     } on Object {
       if (mounted && seq == _reqSeq) setState(() => _loading = false);
-    } finally {
-      _refreshTask = null;
     }
   }
 

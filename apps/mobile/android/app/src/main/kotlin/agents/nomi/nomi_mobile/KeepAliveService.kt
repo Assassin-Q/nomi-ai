@@ -403,16 +403,18 @@ class KeepAliveService : Service() {
     private val lockRenewRunnable = object : Runnable {
         override fun run() {
             if (!isRunning || !shouldHoldLocks(lastArgs)) {
-                releaseLocks()
+                releaseLocks(resetWindow = true)
                 return
             }
-            if (SystemClock.elapsedRealtime() - lockWindowStartMs >= MAX_CONTINUOUS_LOCK_MS) {
+            val elapsed = SystemClock.elapsedRealtime() - lockWindowStartMs
+            if (lockWindowStartMs == 0L || elapsed >= MAX_CONTINUOUS_LOCK_MS) {
                 Log.i(TAG, "releasing locks after continuous lock cap")
-                releaseLocks()
+                releaseLocks(resetWindow = false)
                 return
             }
-            acquireLocks()
-            mainHandler.postDelayed(this, LOCK_RENEW_INTERVAL_MS)
+            val remaining = MAX_CONTINUOUS_LOCK_MS - elapsed
+            acquireLocks(minOf(WAKE_LOCK_TIMEOUT_MS, remaining))
+            mainHandler.postDelayed(this, minOf(LOCK_RENEW_INTERVAL_MS, remaining))
         }
     }
 
@@ -525,15 +527,25 @@ class KeepAliveService : Service() {
     private fun syncLocksForArgs(args: Map<String, Any?>) {
         mainHandler.removeCallbacks(lockRenewRunnable)
         if (!shouldHoldLocks(args)) {
-            releaseLocks()
+            releaseLocks(resetWindow = true)
             return
         }
-        lockWindowStartMs = SystemClock.elapsedRealtime()
-        acquireLocks()
-        mainHandler.postDelayed(lockRenewRunnable, LOCK_RENEW_INTERVAL_MS)
+        val now = SystemClock.elapsedRealtime()
+        if (lockWindowStartMs == 0L) {
+            lockWindowStartMs = now
+        }
+        val elapsed = now - lockWindowStartMs
+        if (elapsed >= MAX_CONTINUOUS_LOCK_MS) {
+            Log.i(TAG, "skipping lock renew after continuous lock cap")
+            releaseLocks(resetWindow = false)
+            return
+        }
+        val remaining = MAX_CONTINUOUS_LOCK_MS - elapsed
+        acquireLocks(minOf(WAKE_LOCK_TIMEOUT_MS, remaining))
+        mainHandler.postDelayed(lockRenewRunnable, minOf(LOCK_RENEW_INTERVAL_MS, remaining))
     }
 
-    private fun acquireLocks() {
+    private fun acquireLocks(wakeTimeoutMs: Long = WAKE_LOCK_TIMEOUT_MS) {
         try {
             if (wakeLock == null) {
                 val pm = applicationContext.getSystemService(Context.POWER_SERVICE) as PowerManager?
@@ -541,7 +553,7 @@ class KeepAliveService : Service() {
                     setReferenceCounted(false)
                 }
             }
-            wakeLock?.acquire(WAKE_LOCK_TIMEOUT_MS)
+            wakeLock?.acquire(wakeTimeoutMs.coerceAtLeast(1L))
         } catch (t: Throwable) {
             Log.w(TAG, "acquire wakeLock failed", t)
         }
@@ -562,8 +574,11 @@ class KeepAliveService : Service() {
         }
     }
 
-    private fun releaseLocks() {
+    private fun releaseLocks(resetWindow: Boolean = true) {
         mainHandler.removeCallbacks(lockRenewRunnable)
+        if (resetWindow) {
+            lockWindowStartMs = 0L
+        }
         try {
             if (wakeLock?.isHeld == true) wakeLock?.release()
         } catch (_: Throwable) {

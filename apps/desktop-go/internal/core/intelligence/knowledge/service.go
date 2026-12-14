@@ -696,7 +696,7 @@ func (s *Service) reindex(parent context.Context, ids []string, force bool, read
 				break
 			}
 			upd(func() { p.Current = filepath.Base(w.file) })
-			r, err := s.indexFile(ctx, w.src, w.file, settings.Embed.ProviderID, embedModel, ep, force)
+			r, err := s.indexFile(ctx, w.src, w.file, settings.Embed.ProviderID, embedModel, ep, trippedBefore, force)
 			if err != nil {
 				if ctx.Err() != nil {
 					break
@@ -804,7 +804,7 @@ func (s *Service) withVectors(ctx context.Context, chunks []Chunk, docID, title,
 	return out, nil
 }
 
-func (s *Service) indexFile(ctx context.Context, src KbSource, file, embedProviderID, embedModel string, ep *endpointX, force bool) (string, error) {
+func (s *Service) indexFile(ctx context.Context, src KbSource, file, embedProviderID, embedModel string, ep *endpointX, embedTripped, force bool) (string, error) {
 	id := DocIDOf(file)
 	g := s.broker().Guard(ctx, file, "read")
 	if !g.OK {
@@ -817,8 +817,13 @@ func (s *Service) indexFile(ctx context.Context, src KbSource, file, embedProvid
 	}
 	mtime := float64(st.ModTime().UnixNano()) / 1e6
 	prev, hasPrev := s.Index.GetMeta(id)
-	if !force && hasPrev && prev.Mtime == mtime && prev.Size == st.Size() && prev.EmbedModel == embedModel {
-		return "same", nil
+	if hasPrev && prev.Mtime == mtime && prev.Size == st.Size() {
+		if !force && (prev.EmbedModel == embedModel || embedTripped) {
+			return "same", nil
+		}
+		if force && embedTripped && prev.EmbedModel != "" {
+			return "same", nil
+		}
 	}
 	ext := ExtOf(file)
 	base := DocRec{ID: id, SourceID: src.ID, Path: g.Real, Title: filepath.Base(g.Real), Ext: ext, Mtime: mtime, Size: st.Size(), IndexedAt: s.d.Now()}

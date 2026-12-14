@@ -248,4 +248,36 @@ describe('UserQuestionDock reconnect sync & deduplication', () => {
     });
     expect(screen.getByTestId('user-question-card')).toBeTruthy();
   });
+
+  it('retries initial pending() failure with backoff while visible and recovers pending question', async () => {
+    vi.useFakeTimers();
+    try {
+      let calls = 0;
+      const pendingItem = { ...request(), id: 'q_retry', expiresAt: Date.now() + 60_000 };
+      installFakeApi(async (ch) => {
+        if (ch === 'ai.userQuestion.pending') {
+          calls += 1;
+          if (calls === 1) throw new Error('transient rpc error');
+          return [pendingItem];
+        }
+        return {};
+      });
+
+      render(<UserQuestionDock conversationId="c1" />);
+      await act(async () => {
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+      expect(calls).toBe(1);
+      expect(screen.queryByTestId('user-question-card')).toBeNull();
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(3000);
+      });
+      expect(calls).toBe(2);
+      expect(screen.getByTestId('user-question-card')).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

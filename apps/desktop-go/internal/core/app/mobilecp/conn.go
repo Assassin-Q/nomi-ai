@@ -138,10 +138,6 @@ func (c *conn) sendErr(id string, err error) {
 // loop：逐帧读；请求串行处理。订阅会话的实时事件由真相源（SourceEvent）在别的 goroutine 上并发推，
 // 写帧由 wmu 串行。
 func (c *conn) loop(ctx context.Context) {
-	defer c.s.sessions.hub.unsubscribe(c) // 连接结束就不再往这里推
-	// 下层的帧读完 = 连接结束：通知传输（直连 = 关掉 socket，让中继 / 手机上立刻知道；中继上
-	// 只结束这条逻辑连接，见 relayTransport.Close）
-	defer c.t.Close()
 	ch := c.ensurePushQueue()
 	stopWrite := make(chan struct{})
 	writeDone := make(chan struct{})
@@ -164,6 +160,9 @@ func (c *conn) loop(ctx context.Context) {
 		close(stopWrite)
 		<-writeDone
 	}()
+	// 先关传输以打断可能阻塞在 c.t.Write 中的写协程，再等待写协程退出
+	defer c.t.Close()
+	defer c.s.sessions.hub.unsubscribe(c) // 连接结束就不再往这里推
 	defer c.s.abortShortOffer(c)
 	defer c.s.files.abortConn(c)
 	defer c.s.imgUploads.abortConn(c)

@@ -144,11 +144,14 @@ export const BotChatPanel: React.FC<BotChatPanelProps> = ({
       inflight = true;
       try {
         const updates: Record<string, BotRunDetail> = {};
+        const newlyLoadedTerminal: Array<{ id: string; detail: BotRunDetail }> = [];
         let hasUpdate = false;
         for (const r of targets.slice(-8)) {
+          if (!alive) break;
           try {
             const detail = await onGetRunDetail(r.id);
-            if (!alive || !detail) continue;
+            if (!alive) break;
+            if (!detail) continue;
             updates[r.id] = detail;
             hasUpdate = true;
             const terminal =
@@ -156,17 +159,20 @@ export const BotChatPanel: React.FC<BotChatPanelProps> = ({
               detail.run.status !== 'running' &&
               detail.run.status !== 'waiting_approval';
             if (terminal) {
-              loadedTerminalRef.current.add(r.id);
-              if (botId) {
-                const preview = extractRunPreviewText(detail.run, detail);
-                if (preview) writeBotPreview(botId, preview);
-              }
+              newlyLoadedTerminal.push({ id: r.id, detail });
             }
           } catch {
             /* ignore background poll failure */
           }
         }
         if (alive && hasUpdate) {
+          for (const item of newlyLoadedTerminal) {
+            loadedTerminalRef.current.add(item.id);
+            if (botId) {
+              const preview = extractRunPreviewText(item.detail.run, item.detail);
+              if (preview) writeBotPreview(botId, preview);
+            }
+          }
           setDetailsByRunId((prev) => {
             const next: Record<string, BotRunDetail> = {};
             for (const id of Object.keys(prev)) {

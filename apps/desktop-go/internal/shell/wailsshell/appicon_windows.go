@@ -22,11 +22,12 @@ type cachedWindowIcon struct {
 }
 
 var (
-	windowIconMu    sync.Mutex
-	windowIconLRU   = list.New()
-	windowIconCache = map[[32]byte]*list.Element{}
-	user32IconDLL   = windows.NewLazySystemDLL("user32.dll")
-	procDestroyIcon = user32IconDLL.NewProc("DestroyIcon")
+	windowIconMu     sync.Mutex
+	windowIconLRU    = list.New()
+	windowIconCache  = map[[32]byte]*list.Element{}
+	windowIconByHWND = map[w32.HWND][32]byte{}
+	user32IconDLL    = windows.NewLazySystemDLL("user32.dll")
+	procDestroyIcon  = user32IconDLL.NewProc("DestroyIcon")
 )
 
 func destroyWindowHICON(h w32.HICON) {
@@ -35,16 +36,28 @@ func destroyWindowHICON(h w32.HICON) {
 	}
 }
 
+func windowIconInUseLocked(key [32]byte) bool {
+	for _, k := range windowIconByHWND {
+		if k == key {
+			return true
+		}
+	}
+	return false
+}
+
 // 设窗口图标（Win32：WM_SETICON 大 / 小图标），按 SHA-256 缓存 HICON 并限量淘汰释放 GDI 句柄。
 func nativeSetWindowIcon(hwnd unsafe.Pointer, png []byte) {
+	h := w32.HWND(uintptr(hwnd))
 	key := sha256.Sum256(png)
 	windowIconMu.Lock()
 	if el, ok := windowIconCache[key]; ok {
 		windowIconLRU.MoveToFront(el)
 		ent := el.Value.(*cachedWindowIcon)
 		big, small := ent.big, ent.small
+		if h != 0 {
+			windowIconByHWND[h] = key
+		}
 		windowIconMu.Unlock()
-		h := w32.HWND(uintptr(hwnd))
 		if big != 0 {
 			w32.SendMessage(h, w32.WM_SETICON, w32.ICON_BIG, uintptr(big))
 		}
@@ -75,18 +88,25 @@ func nativeSetWindowIcon(hwnd unsafe.Pointer, png []byte) {
 			evicted = append(evicted, &cachedWindowIcon{small: small})
 		}
 		big, small = ent.big, ent.small
+		if h != 0 {
+			windowIconByHWND[h] = key
+		}
 	} else if big != 0 || small != 0 {
 		ent := &cachedWindowIcon{key: key, big: big, small: small}
 		el := windowIconLRU.PushFront(ent)
 		windowIconCache[key] = el
-		for len(windowIconCache) > maxWindowIconCache {
-			back := windowIconLRU.Back()
-			if back == nil {
-				break
+		if h != 0 {
+			windowIconByHWND[h] = key
+		}
+		for cur := windowIconLRU.Back(); len(windowIconCache) > maxWindowIconCache && cur != nil; {
+			prev := cur.Prev()
+			old := cur.Value.(*cachedWindowIcon)
+			if !windowIconInUseLocked(old.key) {
+				windowIconLRU.Remove(cur)
+				delete(windowIconCache, old.key)
+				evicted = append(evicted, old)
 			}
-			old := windowIconLRU.Remove(back).(*cachedWindowIcon)
-			delete(windowIconCache, old.key)
-			evicted = append(evicted, old)
+			cur = prev
 		}
 	}
 	windowIconMu.Unlock()
@@ -96,7 +116,6 @@ func nativeSetWindowIcon(hwnd unsafe.Pointer, png []byte) {
 		destroyWindowHICON(old.small)
 	}
 
-	h := w32.HWND(uintptr(hwnd))
 	if big != 0 {
 		w32.SendMessage(h, w32.WM_SETICON, w32.ICON_BIG, uintptr(big))
 	}

@@ -341,3 +341,88 @@ func TestCircuitBreakerCancellationExemptAndResetsOnTestOrConfigChange(t *testin
 		t.Fatalf("expected TestEndpoint recovery to trigger reindex and populate vectors")
 	}
 }
+
+func TestEmbedCircuitBreakerPreservesExistingVectorsOnUnchangedDocs(t *testing.T) {
+	var healthy atomic.Bool
+	healthy.Store(true)
+	var embedCalls atomic.Int32
+	svc, root := newTestKBService(t, func(r *http.Request) (*http.Response, error) {
+		if !strings.HasSuffix(r.URL.Path, "/embeddings") {
+			return jsonHTTPResp(404, `not found`), nil
+		}
+		embedCalls.Add(1)
+		if !healthy.Load() {
+			return jsonHTTPResp(500, `upstream error`), nil
+		}
+		var req struct {
+			Input []string `json:"input"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&req)
+		type item struct {
+			Embedding []float32 `json:"embedding"`
+			Index     int       `json:"index"`
+		}
+		data := make([]item, len(req.Input))
+		for i := range req.Input {
+			data[i] = item{Embedding: []float32{1, 0, 0}, Index: i}
+		}
+		b, _ := json.Marshal(map[string]any{"data": data})
+		return jsonHTTPResp(200, string(b)), nil
+	})
+
+	docsDir := filepath.Join(root, "docs")
+	if err := os.MkdirAll(docsDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	docPath := filepath.Join(docsDir, "existing.md")
+	if err := os.WriteFile(docPath, []byte("persistent vector content"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	addTestSourceDir(t, svc, docsDir)
+
+	svc.mu.Lock()
+	svc.settings.Embed = KbModelRef{Enabled: true, ProviderID: "amux", Model: "m1"}
+	svc.saveLocked()
+	svc.mu.Unlock()
+
+	initProg := svc.Reindex(context.Background(), nil, false)
+	if initProg.Phase != "done" || initProg.Added != 1 {
+		t.Fatalf("expected initial reindex done/added=1, got %+v", initProg)
+	}
+	beforeVectors := svc.Index.Stats().Vectors
+	if beforeVectors == 0 {
+		t.Fatalf("expected vectors > 0 after initial index")
+	}
+	metaBefore, ok := svc.Index.GetMeta(DocIDOf(docPath))
+	if !ok || metaBefore.EmbedModel != "amux:m1" {
+		t.Fatalf("unexpected meta before trip: ok=%v meta=%+v", ok, metaBefore)
+	}
+
+	// 端点随后故障并触发熔断
+	healthy.Store(false)
+	for i := 0; i < MaxEndpointFailures; i++ {
+		_ = svc.Search(context.Background(), "persistent", 5)
+	}
+	if st := svc.EmbedStatus(); st.Active {
+		t.Fatalf("expected embed breaker tripped")
+	}
+	callsBeforeReindex := embedCalls.Load()
+
+	// 熔断期间增量和强制 Reindex 均不得破坏未改动文档的已有向量
+	for _, force := range []bool{false, true} {
+		prog := svc.Reindex(context.Background(), nil, force)
+		if prog.Phase != "error" || prog.Updated != 0 {
+			t.Fatalf("force=%v: expected phase=error updated=0, got %+v", force, prog)
+		}
+		if gotVecs := svc.Index.Stats().Vectors; gotVecs != beforeVectors {
+			t.Fatalf("force=%v: vectors wiped %d -> %d", force, beforeVectors, gotVecs)
+		}
+		metaAfter, ok := svc.Index.GetMeta(DocIDOf(docPath))
+		if !ok || metaAfter.EmbedModel != "amux:m1" {
+			t.Fatalf("force=%v: expected EmbedModel preserved, got ok=%v meta=%+v", force, ok, metaAfter)
+		}
+		if embedCalls.Load() != callsBeforeReindex {
+			t.Fatalf("force=%v: expected 0 new embed calls while tripped", force)
+		}
+	}
+}

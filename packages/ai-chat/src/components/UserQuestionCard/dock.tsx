@@ -60,6 +60,7 @@ export const applyQuestionEvent = (
 
 /** 失败后多久再补查一次 pending（断线重连期间会一直失败，到连上为止） */
 const RECHECK_MS = 3000;
+const MAX_PULL_RETRY_MS = 30_000;
 
 function sameQuestionList(
   a: readonly UserQuestionRequest[],
@@ -156,6 +157,14 @@ export const UserQuestionDock: React.FC<{
     /** 每次在途 pending() 各自拥有独立的局部缓冲，避免挂载期旧事件被后续轮询反复重放 */
     const inFlightBuffers = new Set<QuestionEvent[]>();
     let pulling = false;
+    let retryTimer: number | null = null;
+    let retryDelay = RECHECK_MS;
+    const clearRetry = () => {
+      if (retryTimer !== null) {
+        window.clearTimeout(retryTimer);
+        retryTimer = null;
+      }
+    };
     const off = api.on('ai.userQuestion', (payload) => {
       const ev = payload as QuestionEvent;
       if (ev.closed) closedRef.current.add(ev.id);
@@ -166,17 +175,27 @@ export const UserQuestionDock: React.FC<{
     /** 拉一次快照对齐列表：事件丢过也能靠它把卡补回来 */
     const pull = () => {
       if (pulling || document.hidden) return;
+      clearRetry();
       pulling = true;
       const buffered: QuestionEvent[] = [];
       inFlightBuffers.add(buffered);
       void api.ai.userQuestion
         .pending()
         .then((list) => {
+          retryDelay = RECHECK_MS;
           if (!aliveRef.current) return;
           installSnapshot(list as UserQuestionRequest[], buffered);
         })
         .catch(() => {
-          // 还没连上：下一轮轮询接着试，卡先留着
+          // 还没连上或瞬时失败：在可见状态下指数退避重试，避免永久丢失待答问题
+          if (aliveRef.current && !document.hidden && retryTimer === null) {
+            const delay = retryDelay;
+            retryDelay = Math.min(retryDelay * 2, MAX_PULL_RETRY_MS);
+            retryTimer = window.setTimeout(() => {
+              retryTimer = null;
+              pull();
+            }, delay);
+          }
         })
         .finally(() => {
           pulling = false;
@@ -184,13 +203,23 @@ export const UserQuestionDock: React.FC<{
         });
     };
     const onVisibility = () => {
-      if (!document.hidden) pull();
+      if (document.hidden) {
+        clearRetry();
+        return;
+      }
+      retryDelay = RECHECK_MS;
+      pull();
     };
-    const offReconnect = onHostTransportReconnect(pull);
+    const onReconnect = () => {
+      retryDelay = RECHECK_MS;
+      pull();
+    };
+    const offReconnect = onHostTransportReconnect(onReconnect);
     document.addEventListener('visibilitychange', onVisibility);
     pull();
     return () => {
       aliveRef.current = false;
+      clearRetry();
       offReconnect();
       document.removeEventListener('visibilitychange', onVisibility);
       inFlightBuffers.clear();

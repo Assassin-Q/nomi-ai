@@ -49,8 +49,18 @@ func (s *Service) evictColdSessionsLocked(keepID string) {
 	}
 }
 
+func isValidSessionID(id string) bool {
+	if id == "" || id == "." || id == ".." {
+		return false
+	}
+	if strings.ContainsAny(id, `/\`) || strings.ContainsRune(id, 0) || strings.Contains(id, "..") {
+		return false
+	}
+	return filepath.Base(id) == id
+}
+
 func (s *Service) sessionLocked(id string) *Session {
-	if id == "" {
+	if !isValidSessionID(id) {
 		return nil
 	}
 	if sess := s.sessions[id]; sess != nil {
@@ -59,20 +69,27 @@ func (s *Service) sessionLocked(id string) *Session {
 	if s.d.Root == "" {
 		return nil
 	}
-	b, err := os.ReadFile(s.sessionPath(id))
+	if _, ok := s.summaries[id]; !ok {
+		return nil
+	}
+	p := s.sessionPath(id)
+	if p == "" {
+		return nil
+	}
+	b, err := os.ReadFile(p)
 	if err != nil {
 		return nil
 	}
 	var sess Session
-	if json.Unmarshal(b, &sess) != nil || sess.ID == "" {
+	if json.Unmarshal(b, &sess) != nil || sess.ID != id {
 		return nil
 	}
-	s.sessions[sess.ID] = &sess
+	s.sessions[id] = &sess
 	if s.summaries == nil {
 		s.summaries = map[string]Summary{}
 	}
-	s.summaries[sess.ID] = summarizeSession(&sess)
-	s.evictColdSessionsLocked(sess.ID)
+	s.summaries[id] = summarizeSession(&sess)
+	s.evictColdSessionsLocked(id)
 	return &sess
 }
 
@@ -113,10 +130,14 @@ func (s *Service) consultsPath() string {
 
 func (s *Service) sessionPath(id string) string {
 	dir := s.sessionsDir()
-	if dir == "" || id == "" {
+	if dir == "" || !isValidSessionID(id) {
 		return ""
 	}
-	return filepath.Join(dir, id+".json")
+	p := filepath.Join(dir, id+".json")
+	if filepath.Dir(filepath.Clean(p)) != filepath.Clean(dir) {
+		return ""
+	}
+	return p
 }
 
 func writeAtomic0600(path string, data []byte) error {
@@ -157,7 +178,7 @@ func (s *Service) loadFromDisk() {
 			continue
 		}
 		var sess Session
-		if json.Unmarshal(b, &sess) != nil || sess.ID == "" {
+		if json.Unmarshal(b, &sess) != nil || !isValidSessionID(sess.ID) {
 			continue
 		}
 		// 应用重启后，内核中残留的运行中会话降级为 stopped，防止僵尸态阻塞新任务。

@@ -620,42 +620,50 @@ class _BotInboxScreenState extends State<BotInboxScreen> {
       _pendingRefresh = true;
       return _refreshTask!;
     }
-    final task = _doRefresh();
+    if (!mounted) return Future<void>.value();
+    final client = AppScope.of(context).client;
+    if (client.phase != Phase.online) {
+      setState(() {
+        _items = client.botInbox;
+        _loading = false;
+      });
+      return Future<void>.value();
+    }
+    late final Future<void> task;
+    task = _doRefresh().whenComplete(() {
+      if (identical(_refreshTask, task)) _refreshTask = null;
+    });
     _refreshTask = task;
     return task;
   }
 
   Future<void> _doRefresh() async {
-    try {
-      while (true) {
-        _pendingRefresh = false;
-        if (!mounted) return;
-        final client = AppScope.of(context).client;
-        if (client.phase != Phase.online) {
-          if (mounted) {
-            setState(() {
-              _items = client.botInbox;
-              _loading = false;
-            });
-          }
-          return;
+    while (true) {
+      _pendingRefresh = false;
+      if (!mounted) return;
+      final client = AppScope.of(context).client;
+      if (client.phase != Phase.online) {
+        if (mounted) {
+          setState(() {
+            _items = client.botInbox;
+            _loading = false;
+          });
         }
-        final seq = ++_reqSeq;
-        try {
-          final list = await client.listBotInbox();
-          if (mounted && seq == _reqSeq) {
-            setState(() {
-              _items = list;
-              _loading = false;
-            });
-          }
-        } on Object {
-          if (mounted && seq == _reqSeq) setState(() => _loading = false);
-        }
-        if (!_pendingRefresh || !mounted) break;
+        return;
       }
-    } finally {
-      _refreshTask = null;
+      final seq = ++_reqSeq;
+      try {
+        final list = await client.listBotInbox();
+        if (mounted && seq == _reqSeq) {
+          setState(() {
+            _items = list;
+            _loading = false;
+          });
+        }
+      } on Object {
+        if (mounted && seq == _reqSeq) setState(() => _loading = false);
+      }
+      if (!_pendingRefresh || !mounted) break;
     }
   }
 

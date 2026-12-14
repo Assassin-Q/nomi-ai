@@ -257,11 +257,13 @@ func (e *wasmEngine) Close() {
 	e.statLRU = nil
 	rt := e.rt
 	e.rt = nil
+	for _, ent := range cache {
+		ent.retired = true
+	}
 	e.mu.Unlock()
 
 	ctx := context.Background()
 	for _, ent := range cache {
-		ent.retired = true
 		_ = ent.mod.Close(ctx)
 	}
 	if rt != nil {
