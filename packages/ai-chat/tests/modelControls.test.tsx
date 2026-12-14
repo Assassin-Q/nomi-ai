@@ -898,10 +898,9 @@ describe('ModelControls', () => {
       tabOver: { backend: 'gemini', modelOverride: 'gemini-2.5-pro' },
     });
     fireEvent.click(await findByTestId('model-chip'));
+    expect(getByTestId('model-picker-menu')).toBeTruthy();
     expect(queryByTestId('effort-slider')).toBeNull();
     expect(queryByTestId('effort-unavailable')).toBeNull();
-    expect(queryByTestId('effort-hint')).toBeNull();
-    fireEvent.click(getByTestId('model-open'));
     expect(queryByTestId('effort-hint')).toBeNull();
   });
 

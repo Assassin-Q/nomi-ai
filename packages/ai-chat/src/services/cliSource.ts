@@ -256,7 +256,8 @@ export function defaultSourceSwitch(
   if (noLocalAndNoOfficial && target !== 'thirdParty') {
     target = 'thirdParty';
   }
-  if (target === tabSourceOf(tab)) return null;
+  const curSource: TabSource = tab.source ?? tabSourceOf(tab);
+  if (target === curSource) return null;
   if (target === 'local' && availability?.local === false) return null;
   if (target === 'official' && availability?.official === false) return null;
   if (target === 'thirdParty' && !hasMain && !noLocalAndNoOfficial) return null;

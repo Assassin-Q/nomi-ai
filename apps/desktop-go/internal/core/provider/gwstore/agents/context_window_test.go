@@ -106,7 +106,7 @@ func TestCliLaunchUsesEffectiveWindowAndCapsOutput(t *testing.T) {
 	if string(origRaw) != userSettings {
 		t.Fatalf("original user settings.json was mutated:\n%s", origRaw)
 	}
-	if fi, err := os.Lstat(filepath.Join(gemDir, ".gemini", "extensions")); err != nil || fi.Mode()&os.ModeSymlink == 0 {
+	if fi, err := os.Lstat(filepath.Join(gemDir, ".gemini", "extensions")); err != nil || !isLink(fi) {
 		t.Fatalf("gemini extensions dir should be symlinked: fi=%v err=%v", fi, err)
 	}
 
