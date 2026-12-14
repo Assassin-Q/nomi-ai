@@ -5,6 +5,12 @@ All notable changes to Nomi. Generated from [changesets](.changeset/) by
 
 ## Unreleased
 
+### Maintenance
+
+- **release:** empty changeset after archiving 2.6.2
+
+## 2.6.2 — 2026-12-14
+
 ### Fixes
 
 - **ai-chat:** 个人菜单中折叠的 Antigravity CLI 卡片优先显示 Gemini 每周剩余额度。
