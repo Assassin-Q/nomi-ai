@@ -75,6 +75,7 @@ const hostDropWaiters = new Set<() => void>();
 export interface HostDroppedFile {
   path: string;
   name: string;
+  isDir?: boolean;
   url?: string;
   size?: number;
 }
@@ -93,9 +94,9 @@ export function onHostOnlyFiles(fn: (files: HostDroppedFile[]) => void): () => v
   return () => hostOnlyListeners.delete(fn);
 }
 
-type HostFileDetail = string | { path?: unknown; url?: unknown; size?: unknown };
+type HostFileDetail = string | { path?: unknown; url?: unknown; size?: unknown; isDir?: unknown };
 
-/** nomi:host-files 的 detail：路径数组（粘贴）或 {path,url,size} 数组（拖放） */
+/** nomi:host-files 的 detail：路径数组（粘贴）或 {path,url,size,isDir?} 数组（拖放） */
 export function parseHostFiles(detail: unknown): HostDroppedFile[] {
   if (!Array.isArray(detail)) return [];
   const out: HostDroppedFile[] = [];
@@ -111,6 +112,7 @@ export function parseHostFiles(detail: unknown): HostDroppedFile[] {
       path,
       name: path.split(/[\\/]/).pop() ?? '',
       ...(url ? { url } : {}),
+      ...(typeof d === 'object' && d.isDir === true ? { isDir: true } : {}),
       ...(size !== undefined ? { size } : {}),
     });
   }
@@ -153,11 +155,11 @@ if (goHostTransport) {
     const now = Date.now();
     hostDropped = [
       ...hostDropped.filter((d) => now - d.at < HOST_FILES_TTL_MS),
-      ...files.map((f) => ({ path: f.path, at: now })),
+      ...files.filter((f) => !f.isDir).map((f) => ({ path: f.path, at: now })),
     ];
     for (const w of [...hostDropWaiters]) w();
-    // 只有拖放（带临时地址）才可能是「只有宿主」；粘贴总有 DOM 的 paste
-    if (!files.some((f) => f.url)) return;
+    // 目录没有临时地址，只插入路径。剪贴板的纯路径仍由 DOM paste 处理。
+    if (!files.some((f) => f.url || f.isDir)) return;
     setTimeout(() => {
       if (Date.now() - lastDomFilesAt < DOM_FILES_WINDOW_MS + HOST_ONLY_WAIT_MS) return;
       // 这批路径不会再有 File 来配对，从配对缓存里拿掉

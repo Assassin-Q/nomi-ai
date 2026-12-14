@@ -353,35 +353,6 @@ const MessageInputImpl: React.FC<MessageInputProps> = ({
     },
     [takeFiles, setFiles],
   );
-  const takeHostFiles = useCallback(
-    async (list: Parameters<typeof processHostDroppedFiles>[0]) => {
-      /*
-       * 从本应用拖进输入框的文件（现在走原生拖拽，落回来就是一次「外部文件投放」）：
-       * 工作区内的文件与「添加到当前对话」一致 → 变成**引用胶囊**，不当附件。
-       * 工作区外的（用户从访达拖进来的）仍然按附件处理。
-       */
-      const inside: string[] = [];
-      const outside: typeof list = [];
-      for (const f of list) {
-        const abs = f.path ? resolveDragPath(f.path, cwd) : null;
-        if (abs && isInsideWorkspace(abs, cwd)) inside.push(abs);
-        else outside.push(f);
-      }
-      if (inside.length) {
-        linkedDraft.append(inside.map((p) => `${fileReferenceMarkdown(p)}\n\n`).join(''));
-        requestAnimationFrame(() => textareaRef.current?.focus());
-      }
-      if (!outside.length) return;
-      const { images: imgs, files: fileList } = await processHostDroppedFiles(outside, setImgErr);
-      if (imgs.length) void addFiles(imgs);
-      if (fileList.length) {
-        setFiles((cur) => addFilesToList(cur, fileList, setImgErr));
-        requestAnimationFrame(() => textareaRef.current?.focus());
-      }
-    },
-    [addFiles, cwd, linkedDraft, setFiles],
-  );
-  const dragOver = useDragDrop(takeFiles, takeHostFiles);
   // 只有元数据明确说不支持看图才提示；没有元数据（undefined）不吓用户，也不按名字猜
   const visionKnown = currentVision();
   // agent 标签由调用方给出发图能力（当前 CLI 模型），不能拿 Nomi 自己的模型去判断
@@ -482,7 +453,10 @@ const MessageInputImpl: React.FC<MessageInputProps> = ({
       requestAnimationFrame(() => textareaRef.current?.focus());
       return;
     }
-    const token = formatDroppedFilePath(payload, cwd);
+    insertDirectoryToken(formatDroppedFilePath(payload, cwd));
+  };
+
+  function insertDirectoryToken(token: string) {
     if (!token) return;
     const el = textareaRef.current;
     const current = el ? el.value : message;
@@ -504,7 +478,39 @@ const MessageInputImpl: React.FC<MessageInputProps> = ({
       ta.setSelectionRange(next.caret, next.caret);
       if (next.caret === ta.value.length) ta.scrollTop = ta.scrollHeight;
     });
-  };
+  }
+
+  async function takeHostFiles(list: Parameters<typeof processHostDroppedFiles>[0]) {
+    if (isDisabled || containerRef.current?.closest('[hidden]')) return;
+    /*
+     * 从本应用拖进输入框的文件（现在走原生拖拽，落回来就是一次「外部文件投放」）：
+     * 工作区内的文件与「添加到当前对话」一致 → 变成**引用胶囊**，不当附件。
+     * 工作区外的（用户从访达拖进来的）仍然按附件处理。
+     */
+    const inside: string[] = [];
+    const directories: string[] = [];
+    const outside: typeof list = [];
+    for (const f of list) {
+      const abs = f.path ? resolveDragPath(f.path, cwd) : null;
+      if (f.isDir) {
+        if (abs) directories.push(formatDroppedFilePath({ path: abs, kind: 'dir' }, cwd));
+      } else if (abs && isInsideWorkspace(abs, cwd)) inside.push(abs);
+      else outside.push(f);
+    }
+    if (directories.length) insertDirectoryToken(directories.join(' '));
+    if (inside.length) {
+      linkedDraft.append(inside.map((p) => `${fileReferenceMarkdown(p)}\n\n`).join(''));
+      requestAnimationFrame(() => textareaRef.current?.focus());
+    }
+    if (!outside.length) return;
+    const { images: imgs, files: fileList } = await processHostDroppedFiles(outside, setImgErr);
+    if (imgs.length) void addFiles(imgs);
+    if (fileList.length) {
+      setFiles((cur) => addFilesToList(cur, fileList, setImgErr));
+      requestAnimationFrame(() => textareaRef.current?.focus());
+    }
+  }
+  const dragOver = useDragDrop(takeFiles, takeHostFiles);
 
   const pathDragOver = useFilePathDrop({
     zoneRef: dropZoneRef ?? containerRef,

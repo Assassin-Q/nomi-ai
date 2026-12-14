@@ -25,9 +25,10 @@ const TTL = 30 * time.Second
 
 // Entry：发给对话页的一项（nomi:host-files 的 detail 元素）
 type Entry struct {
-	Path string `json:"path"`
-	URL  string `json:"url"`
-	Size int64  `json:"size"`
+	Path  string `json:"path"`
+	URL   string `json:"url"`
+	Size  int64  `json:"size"`
+	IsDir bool   `json:"isDir,omitempty"`
 }
 
 type item struct {
@@ -52,7 +53,10 @@ func (s *Store) Add(paths []string) []Entry {
 	out := make([]Entry, 0, len(paths))
 	for _, p := range paths {
 		e := Entry{Path: p}
-		if st, err := os.Stat(p); err == nil && st.Mode().IsRegular() {
+		st, err := os.Stat(p)
+		if err == nil && st.IsDir() {
+			e.IsDir = true
+		} else if err == nil && st.Mode().IsRegular() {
 			e.Size = st.Size()
 			if tok, err := token(); err == nil {
 				s.items[tok] = item{path: p, at: s.now()}

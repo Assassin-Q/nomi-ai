@@ -109,6 +109,24 @@ describe('hostPathForFile (Go host)', () => {
       vi.useRealTimers();
     });
 
+    it('delivers native folders without download URLs or DOM files', async () => {
+      vi.useFakeTimers();
+      try {
+        const api = await loadGoHostApi();
+        const got: unknown[] = [];
+        api.onHostOnlyFiles((f) => got.push(...f));
+        drop([{ path: '/Users/me/项目 A', isDir: true, url: '', size: 0 }]);
+        drop([{ path: '/Users/me/missing', url: '', size: 0 }]);
+        await vi.advanceTimersByTimeAsync(400);
+        expect(got).toEqual([{ path: '/Users/me/项目 A', name: '项目 A', isDir: true, size: 0 }]);
+        const left = api.hostPathForFile(new File([], '项目 A'));
+        await vi.advanceTimersByTimeAsync(600);
+        await expect(left).resolves.toBe('');
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
     it('网页自己收到了 DOM drop（Windows）：只配对路径，不再交给订阅方', async () => {
       vi.useFakeTimers();
       const api = await loadGoHostApi();
