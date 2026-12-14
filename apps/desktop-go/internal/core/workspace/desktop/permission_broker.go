@@ -326,12 +326,18 @@ func (b *PermissionBroker) Grant(p, mode, kind string, session bool) Scope {
 	for _, s := range append(slices.Clone(b.persisted), b.sessionScopes...) {
 		if s.Path == p && s.Kind == kind {
 			changed := false
+			if !session && s.Session && mode == "read-write" {
+				b.sessionScopes = slices.DeleteFunc(b.sessionScopes, func(sc *Scope) bool { return sc == s })
+				s.Session = false
+				b.persisted = append(b.persisted, s)
+				changed = true
+			}
 			if mode == "read-write" && s.Mode != "read-write" {
 				s.Mode, s.modeDirty = "read-write", true
-				if !s.Session {
-					b.saveLocked()
-					changed = true
-				}
+				changed = !s.Session
+			}
+			if changed {
+				b.saveLocked()
 			}
 			out := *s
 			b.mu.Unlock()

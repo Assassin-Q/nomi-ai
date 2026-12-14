@@ -250,6 +250,7 @@ func (a *bootstrapApp) runLifecycle() error {
 			case shell.Chat:
 				// 路径交给对话页按文件名配对（ai-chat services/api.ts 的 nomi:host-files）；
 				// 带上一次性临时地址，网页没收到 DOM drop 时（macOS / Linux）据此读出文件
+				a.previewResources.GrantDropped(paths)
 				sendHostFiles(a.sh, drops.Add(paths))
 			}
 		},

@@ -303,6 +303,9 @@ func GuardPath(input any, env GuardEnv, opts GuardOpts) GuardResult {
 	if d := DenyReasonWith(real, env.Platform, env.DenyRoots, env.UserDeny); d != "" {
 		return GuardResult{Code: "denied", Message: tr.T("electron.common.access-denied", d)}
 	}
+	// A more specific grant can make one dropped file writable in a read-only folder.
+	var match Scope
+	var matchedRoot string
 	for _, s := range env.Scopes {
 		sr, err := env.realpath(s.Path)
 		if err != nil {
@@ -311,10 +314,15 @@ func GuardPath(input any, env GuardEnv, opts GuardOpts) GuardResult {
 		if !scopeMatch(s, real, sr, env.Platform) {
 			continue
 		}
-		if opts.Need == "write" && s.Mode != "read-write" {
+		if matchedRoot == "" || len(sr) > len(matchedRoot) {
+			match, matchedRoot = s, sr
+		}
+	}
+	if matchedRoot != "" {
+		if opts.Need == "write" && match.Mode != "read-write" {
 			return GuardResult{Code: "read_only", Message: tr.T("electron.common.this-folder-is-granted-read-only")}
 		}
-		return GuardResult{OK: true, Real: real, Scope: s, Exists: exists}
+		return GuardResult{OK: true, Real: real, Scope: match, Exists: exists}
 	}
 	if lexical {
 		return GuardResult{Code: "symlink_escape", Message: tr.T("electron.common.symlink-points-outside-the-granted-scope")}

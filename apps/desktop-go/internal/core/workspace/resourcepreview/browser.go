@@ -62,7 +62,7 @@ func (s *Service) serveBrowser(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	v, ok := s.items[parts[0]]
 	s.mu.Unlock()
-	if !ok || v.info == nil || s.stale(v.at) {
+	if !ok || v.info == nil || s.expired(v) {
 		http.NotFound(w, r)
 		return
 	}
@@ -82,6 +82,13 @@ func (s *Service) serveBrowser(w http.ResponseWriter, r *http.Request) {
 	if real != v.path && (v.assetsRoot == "" || !desktop.IsInside(real, v.assetsRoot, platform())) {
 		http.NotFound(w, r)
 		return
+	}
+	if v.scoped {
+		scope := s.access(real, "read")
+		if scope.Kind == "" || (real != v.path && scope.Kind != "folder") {
+			http.NotFound(w, r)
+			return
+		}
 	}
 	f, err := os.Open(real)
 	if err != nil {

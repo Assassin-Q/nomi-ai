@@ -5,8 +5,6 @@ import (
 	"path/filepath"
 	"strings"
 	"unicode/utf8"
-
-	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/core/workspace/desktop"
 )
 
 // Renew re-checks an edit capability and, when the file is still the same bytes,
@@ -27,12 +25,11 @@ func (s *Service) Renew(url string) Result {
 	if !ok {
 		return fail("expired")
 	}
-	if cap.editRoot == "" || cap.revision == "" || cap.info == nil || cap.path == "" {
+	if cap.revision == "" || cap.info == nil || cap.path == "" {
 		return fail("readonly")
 	}
-	root := desktop.CheckWorkspaceRoot(cap.editRoot, desktop.WorkspaceEnv{Home: cap.home, Platform: platform(), DenyRoots: s.DenyRoots})
 	real, err := filepath.EvalSymlinks(cap.path)
-	if err != nil || !root.OK || real != cap.path || !desktop.IsInside(real, root.Real, platform()) {
+	if err != nil || real != cap.path || !s.canSave(cap) {
 		if err != nil && os.IsNotExist(err) {
 			return fail("missing")
 		}
@@ -58,7 +55,7 @@ func (s *Service) Renew(url string) Result {
 	// Copy the edit binding before grant: issuing a token sweeps expired grants,
 	// including this one, and must not lose the workspace it was bound to.
 	editRoot, home, revision := cap.editRoot, cap.home, cap.revision
-	fresh, err := s.grant(real, info)
+	fresh, err := s.grantScoped(real, info, cap.scoped)
 	if err != nil {
 		return fail("read")
 	}
