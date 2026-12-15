@@ -70,7 +70,6 @@ func TestStudioContractAndBridgeRoundTrip(t *testing.T) {
 		UserData:    dir,
 		Router:      r,
 		SystemLangs: []string{"zh-CN"},
-		PickDir:     func(string) (string, error) { return devPlugin, nil },
 	})
 	projDir := t.TempDir()
 	bundle.Studio.SetProjectRootResolver(func(pid string) string {
@@ -85,11 +84,7 @@ func TestStudioContractAndBridgeRoundTrip(t *testing.T) {
 	s := r.NewSession(context.Background(), contract.Caller{Surface: "chat"}, func(f contract.ServerFrame) { ch <- f })
 	defer s.Close()
 
-	// Mount plugin via plugins.mountDev, grant permissions and enable
-	mountRes := callRouterRPC(t, s, ch, "1", "plugins.mountDev", map[string]any{})
-	if mountRes.T != "res" {
-		t.Fatalf("mountDev failed: %+v", mountRes)
-	}
+	installMarketPlugin(t, bundle, s, ch, devPlugin)
 	grantRes := callRouterRPC(t, s, ch, "1g", "plugins.grant", map[string]any{
 		"id":          "studio.test",
 		"permissions": []string{"bridge:studio.read", "bridge:studio.write"},
@@ -134,14 +129,16 @@ func TestStudioContractAndBridgeRoundTrip(t *testing.T) {
 	}
 
 	// Open host mount before Bridge RPC
+	activePlugin, _ := bundle.Plugins.Get("studio.test")
 	mountOpen := callRouterRPC(t, s, ch, "2m", "plugins.mountOpen", map[string]any{
-		"pluginId":   "studio.test",
-		"mountId":    "mnt_1",
-		"slot":       "studio",
-		"slotId":     "canvas",
-		"docId":      created.ID,
-		"projectId":  "proj_1",
-		"studioType": "ui-canvas",
+		"pluginId":        "studio.test",
+		"mountId":         "mnt_1",
+		"runtimeRevision": activePlugin.RuntimeRevision,
+		"slot":            "studio",
+		"slotId":          "canvas",
+		"docId":           created.ID,
+		"projectId":       "proj_1",
+		"studioType":      "ui-canvas",
 	})
 	if mountOpen.T != "res" {
 		t.Fatalf("plugins.mountOpen failed: %+v", mountOpen)
@@ -222,5 +219,55 @@ func TestStudioContractAndBridgeRoundTrip(t *testing.T) {
 	}
 	if bundle.Studio == nil {
 		t.Fatal("expected Bundle.Studio to be initialized")
+	}
+
+	// Replacing the same version and entry URL must invalidate the old mount.
+	if err := os.WriteFile(filepath.Join(devPlugin, "index.html"), []byte("<html>updated</html>"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	replacement := callRouterRPC(t, s, ch, "replace", "plugins.installFromMarketplace", map[string]any{
+		"sourceId": "fixture", "pluginId": "studio.test", "version": "1.0.0",
+	})
+	if replacement.T != "res" {
+		t.Fatalf("reinstall failed: %+v", replacement)
+	}
+	read := func(mountID string) (bool, string, string) {
+		t.Helper()
+		res := callRouterRPC(t, s, ch, "read-"+mountID, "plugins.bridgeCall", map[string]any{
+			"pluginId": "studio.test", "mountId": mountID, "method": "studio.getItems",
+			"params": map[string]any{"docId": created.ID, "itemIds": []string{"card_1"}},
+		})
+		buf, _ := json.Marshal(res.Output)
+		var out struct {
+			OK        bool
+			ErrorCode string
+			Result    []struct{ Payload string }
+		}
+		if err := json.Unmarshal(buf, &out); err != nil || res.T != "res" {
+			t.Fatalf("getItems: %v %s", err, buf)
+		}
+		if len(out.Result) == 1 {
+			return out.OK, out.ErrorCode, out.Result[0].Payload
+		}
+		return out.OK, out.ErrorCode, ""
+	}
+	if ok, code, _ := read("mnt_1"); ok || code != "UNAUTHORIZED" {
+		t.Fatalf("old bridge accepted: %v %s", ok, code)
+	}
+	current, _ := bundle.Plugins.Get("studio.test")
+	if !current.Enabled || current.RuntimeRevision == activePlugin.RuntimeRevision {
+		t.Fatalf("runtime did not rotate: %+v", current)
+	}
+	open := func(revision string) contract.ServerFrame {
+		return callRouterRPC(t, s, ch, revision, "plugins.mountOpen", map[string]any{
+			"pluginId": "studio.test", "mountId": "mnt_2", "runtimeRevision": revision,
+			"slot": "studio", "slotId": "canvas", "docId": created.ID, "projectId": "proj_1", "studioType": "ui-canvas",
+		})
+	}
+	if open(activePlugin.RuntimeRevision).T != "err" || open(current.RuntimeRevision).T != "res" {
+		t.Fatal("wrong runtime accepted during remount")
+	}
+	if ok, code, payload := read("mnt_2"); !ok || payload != "<div>ok2</div>" {
+		t.Fatalf("restored doc: %v %s %s", ok, code, payload)
 	}
 }

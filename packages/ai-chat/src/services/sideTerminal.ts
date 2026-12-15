@@ -54,6 +54,52 @@ export type SideTerminalExitEvent = {
 
 export type SideTerminalStatus = 'running' | 'exited' | 'error';
 
+export type SideTerminalBgProcessSource = 'session' | 'terminal' | 'workspace';
+
+export type SideTerminalBgProcessChild = {
+  pid: number;
+  name: string;
+  cmd: string;
+};
+
+export type SideTerminalBgProcess = {
+  pid: number;
+  ppid: number;
+  name: string;
+  cmd: string;
+  cwd?: string;
+  rssBytes: number;
+  ports: number[];
+  logPath?: string;
+  source: SideTerminalBgProcessSource;
+  children: SideTerminalBgProcessChild[];
+};
+
+export type SideTerminalListProcessesInput = {
+  projectId?: string;
+  cwd?: string;
+  explicitCwd?: boolean;
+  tabId?: string;
+};
+
+export type SideTerminalListProcessesResult = {
+  cwd?: string;
+  processes: SideTerminalBgProcess[];
+};
+
+export type SideTerminalStopProcessInput = {
+  pid: number;
+  projectId?: string;
+  cwd?: string;
+  explicitCwd?: boolean;
+  tabId?: string;
+};
+
+export type SideTerminalStopProcessResult = {
+  ok: boolean;
+  message?: string;
+};
+
 const unavailableResult: SideTerminalOpenResult = {
   ok: false,
   reason: 'unsupported',
@@ -571,6 +617,32 @@ export const sideTerminalHost = {
     if (changed) notifyStatusListeners();
     if (!hasTransport()) return;
     fire(api.sideTerminal.sync({ ids: [...ids] }));
+  },
+
+  async listProcesses(
+    input: SideTerminalListProcessesInput,
+  ): Promise<SideTerminalListProcessesResult> {
+    if (!hasTransport()) return { processes: [] };
+    try {
+      const res = await api.sideTerminal.listProcesses(input);
+      return res ?? { processes: [] };
+    } catch (err) {
+      log.debug('sideTerminal.listProcesses failed', err);
+      return { processes: [] };
+    }
+  },
+
+  async stopProcess(input: SideTerminalStopProcessInput): Promise<SideTerminalStopProcessResult> {
+    if (!hasTransport()) return { ok: false, message: 'host transport unavailable' };
+    try {
+      return (await api.sideTerminal.stopProcess(input)) ?? { ok: false };
+    } catch (err) {
+      log.warn('sideTerminal.stopProcess failed', err);
+      return {
+        ok: false,
+        message: err instanceof Error ? err.message : String(err),
+      };
+    }
   },
 };
 

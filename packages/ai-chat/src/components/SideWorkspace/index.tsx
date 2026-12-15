@@ -12,8 +12,10 @@ import { t } from '@nomi-ai/ui';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import type { SplitWidth } from '../../app/useSplitWidths';
+import { useHarnessTabs } from '../../contexts/HarnessTabsContext';
 import { useResourceContext } from '../../contexts/ResourceContext';
 import { useSubagentPane } from '../../contexts/SubagentPaneContext';
+import { useChatMode } from '../../hooks/useChatMode';
 import type { EmbeddedPreviewProps } from '../../hooks/useResourcePreview';
 import { useDirectionalTabMotion } from '../../hooks/useTabMotion';
 import { detachedWindows } from '../../services/detachedWindows';
@@ -499,6 +501,9 @@ export const SideWorkspace: React.FC<{
   closing = false,
 }) => {
   const resource = useResourceContext();
+  const harness = useHarnessTabs();
+  const { isDev } = useChatMode();
+  const activeCliTabId = isDev && harness.isCliTab ? (harness.activeTab?.id ?? null) : null;
   const orderedKeys = useMemo(() => model.items.map((i) => i.key), [model.items]);
   const tabMotion = useDirectionalTabMotion(orderedKeys, model.stripActive);
   const showNewTabChangesCount =
@@ -542,7 +547,16 @@ export const SideWorkspace: React.FC<{
       data-closing={closing || undefined}
       hidden={(!model.open && !closing) || undefined}
     >
-      {showStrip && <SideTabStrip model={model} columnMessages={messages} />}
+      {showStrip && (
+        <SideTabStrip
+          model={model}
+          columnMessages={messages}
+          cwd={projectPrimary ?? cwd ?? null}
+          projectId={projectId}
+          tabId={activeCliTabId}
+          busy={busy}
+        />
+      )}
       <InTabStripProvider>
         <div className={styles.body} data-tab-motion={tabMotion}>
           <SubagentPane columnMessages={messages} actions={actions} tabbed />
@@ -654,6 +668,7 @@ export const SideWorkspace: React.FC<{
                     projectId={projectId}
                     defaultCwd={projectPrimary ?? cwd ?? null}
                     cwd={page.cwd}
+                    tabId={activeCliTabId}
                     layout={page.layout}
                     activePaneId={page.activePaneId}
                     hidden={hidden}
@@ -664,6 +679,7 @@ export const SideWorkspace: React.FC<{
                     onRequestCloseTab={() =>
                       model.close({ key, kind: 'terminal', closable: true, page })
                     }
+                    onOpenPort={(url) => model.openBrowser?.(url)}
                     registerControl={(ctrl) => model.registerTerminalControl(key, ctrl)}
                   />
                 </React.Suspense>

@@ -4,7 +4,7 @@ import React, { useEffect, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 
 import { hostAssetUrl } from '../../services/api';
-import { getInstalledPlugins, subscribePlugins } from '../../services/plugins';
+import { getInstalledPlugins, subscribePlugins, withPluginRevision } from '../../services/plugins';
 import {
   activeWorkbenchPreset,
   getWorkbenchState,
@@ -19,14 +19,17 @@ import styles from './WorkbenchRuntime.module.css';
 const SNIPPET_ATTR = 'data-nomi-snippet';
 
 /** 净化插件 CSS：剥离 @import、阻断外链 url()（仅放行 plugin://、workbench-asset://、data: 与同文档锚点 #），并将内部 url() 重写为宿主网关地址 */
-export function sanitizePluginCss(css: string): string {
+export function sanitizePluginCss(css: string, runtimeRevision?: string): string {
   const withoutImport = css.replace(/@import\b[^;\n]*(?:;|\n|$)/gi, '');
   return withoutImport.replace(
     /url\(\s*(?:'([^']*)'|"([^"]*)"|([^)'"\s]+))\s*\)/gi,
     (_m, q1?: string, q2?: string, q3?: string) => {
       const rawUrl = (q1 ?? q2 ?? q3 ?? '').trim();
       const lower = rawUrl.toLowerCase();
-      if (lower.startsWith('plugin://') || lower.startsWith('workbench-asset://')) {
+      if (lower.startsWith('plugin://')) {
+        return `url("${hostAssetUrl(withPluginRevision(rawUrl, runtimeRevision)).replace(/"/g, '\\"')}")`;
+      }
+      if (lower.startsWith('workbench-asset://')) {
         return `url("${hostAssetUrl(rawUrl).replace(/"/g, '\\"')}")`;
       }
       if (lower.startsWith('data:') || lower.startsWith('#')) {
@@ -147,7 +150,13 @@ export const WorkbenchRuntime: React.FC = () => {
     clearInjectedStyles();
     if (wb.safeMode) return;
 
-    const entries: Array<{ key: string; code: string; priority: number; isPlugin?: boolean }> = [];
+    const entries: Array<{
+      key: string;
+      code: string;
+      priority: number;
+      isPlugin?: boolean;
+      runtimeRevision?: string;
+    }> = [];
     for (const snip of wb.cssSnippets) {
       if (!snip.enabled || (snip.scope !== 'global' && snip.scope !== 'chat')) continue;
       if (!snip.code.trim()) continue;
@@ -166,6 +175,7 @@ export const WorkbenchRuntime: React.FC = () => {
           code: st.code,
           priority: 1000,
           isPlugin: true,
+          runtimeRevision: p.runtimeRevision,
         });
       }
     }
@@ -174,7 +184,7 @@ export const WorkbenchRuntime: React.FC = () => {
       const styleEl = document.createElement('style');
       styleEl.setAttribute(SNIPPET_ATTR, item.key);
       styleEl.textContent = item.isPlugin
-        ? `@layer plugin {\n${sanitizePluginCss(item.code)}\n}`
+        ? `@layer plugin {\n${sanitizePluginCss(item.code, item.runtimeRevision)}\n}`
         : rewriteCssAssetUrls(item.code);
       document.head.appendChild(styleEl);
     }

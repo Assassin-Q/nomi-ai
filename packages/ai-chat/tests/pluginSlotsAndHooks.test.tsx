@@ -54,6 +54,7 @@ describe('PluginSlotHost & HooksTab', () => {
           id: 'acme.ui',
           enabled: true,
           tier: 'sandboxed',
+          runtimeRevision: 'r1',
           installedAt: 1,
           manifest: {
             schemaVersion: 1,
@@ -179,6 +180,7 @@ describe('PluginSlotHost & HooksTab', () => {
           id: 'acme.status',
           enabled: true,
           tier: 'sandboxed',
+          runtimeRevision: 'r1',
           installedAt: 1,
           manifest: {
             schemaVersion: 1,
@@ -219,6 +221,7 @@ describe('PluginSlotHost mounts in matching controls', () => {
           id: 'acme.ui',
           enabled: true,
           tier: 'sandboxed',
+          runtimeRevision: 'r1',
           installedAt: 1,
           manifest: {
             schemaVersion: 1,
@@ -320,6 +323,7 @@ describe('Plugin bottom chrome & workbench.page main views', () => {
           id: 'acme.ui',
           enabled: true,
           tier: 'sandboxed',
+          runtimeRevision: 'r1',
           installedAt: 1,
           manifest: {
             schemaVersion: 1,
@@ -371,6 +375,7 @@ describe('Plugin bottom chrome & workbench.page main views', () => {
           id: 'acme.ui',
           enabled: true,
           tier: 'sandboxed',
+          runtimeRevision: 'r1',
           installedAt: 1,
           manifest: {
             schemaVersion: 1,
@@ -432,6 +437,7 @@ describe('Plugin bottom chrome & workbench.page main views', () => {
           id: 'acme.bridge',
           enabled: true,
           tier: 'sandboxed',
+          runtimeRevision: 'r1',
           installedAt: 1,
           grantedAt: 1,
           grantedPermissions: ['bridge:kv'],
@@ -462,6 +468,7 @@ describe('Plugin bottom chrome & workbench.page main views', () => {
     const { rerender } = render(
       <PluginSlotFrame
         slotItem={{
+          runtimeRevision: 'r1',
           pluginId: 'acme.bridge',
           slot: 'workbench.widget',
           id: 'w1',
@@ -525,6 +532,7 @@ describe('Plugin bottom chrome & workbench.page main views', () => {
     rerender(
       <PluginSlotFrame
         slotItem={{
+          runtimeRevision: 'r1',
           pluginId: 'acme.bridge',
           slot: 'workbench.widget',
           id: 'w1',
@@ -562,6 +570,7 @@ describe('Plugin bottom chrome & workbench.page main views', () => {
           id: 'acme.nav',
           enabled: true,
           tier: 'safe',
+          runtimeRevision: 'r1',
           installedAt: 1,
           manifest: { schemaVersion: 1, id: 'acme.nav', version: '1.0.0', name: { en: 'Nav' } },
           resolvedUISlots: [
@@ -582,6 +591,7 @@ describe('Plugin bottom chrome & workbench.page main views', () => {
     render(
       <PluginSlotFrame
         slotItem={{
+          runtimeRevision: 'r1',
           pluginId: 'acme.nav',
           slot: 'workbench.widget',
           id: 'w1',
@@ -646,6 +656,7 @@ describe('Plugin bottom chrome & workbench.page main views', () => {
           id: 'acme.dialog',
           enabled: true,
           tier: 'sandboxed',
+          runtimeRevision: 'r1',
           installedAt: 1,
           grantedAt: 1,
           grantedPermissions: [],
@@ -674,6 +685,7 @@ describe('Plugin bottom chrome & workbench.page main views', () => {
     render(
       <PluginSlotFrame
         slotItem={{
+          runtimeRevision: 'r1',
           pluginId: 'acme.dialog',
           slot: 'workbench.widget',
           id: 'dlg',
@@ -729,6 +741,7 @@ describe('Plugin bottom chrome & workbench.page main views', () => {
           id: 'acme.pending',
           enabled: false,
           tier: 'sandboxed',
+          runtimeRevision: 'r1',
           installedAt: 1,
           manifest: {
             schemaVersion: 1,
@@ -745,6 +758,7 @@ describe('Plugin bottom chrome & workbench.page main views', () => {
           id: input.id,
           enabled: false,
           tier: 'sandboxed',
+          runtimeRevision: 'r1',
           installedAt: 1,
           grantedAt: 2,
           grantedPermissions: input.permissions,
@@ -763,6 +777,7 @@ describe('Plugin bottom chrome & workbench.page main views', () => {
           id: input.id,
           enabled: input.enabled,
           tier: 'sandboxed',
+          runtimeRevision: 'r1',
           installedAt: 1,
           grantedAt: 2,
           grantedPermissions: ['ui:slots', 'bridge:kv'],

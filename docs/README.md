@@ -57,6 +57,7 @@ Nomi·诺米的官网是 https://withnomi.app。让每一种 AI 能力，都为�
 
 - [角色包](character-pack/README.md)：做一个自己的角色（[契约](character-pack/CONTRACT.md)、[替换官方角色](character-pack/REPLACING.md)、[设计师清单](character-pack/designer-checklist.md)）
 - [第三方供应商链接接入](integrations/provider-link.md)：中转站 / 模型平台的「添加到 Nomi」按钮（`nomi://provider/*`）
+- [工作台插件](integrations/workbench-plugins.md)的市场安装、版本替换与视图状态恢复
 
 ### 开发
 

@@ -82,6 +82,7 @@ func (f *fakePTY) Close() error {
 	return nil
 }
 func (f *fakePTY) Shell() string { return f.shell }
+func (f *fakePTY) PID() int      { return 0 }
 
 type emittedEvent struct {
 	name string
@@ -858,4 +859,52 @@ func TestManagerGenerationAndByteOffsetsAcrossReplayAndLiveStream(t *testing.T) 
 		time.Sleep(15 * time.Millisecond)
 	}
 	t.Fatalf("timed out waiting for total offset %d", expectedTotal)
+}
+
+func TestListAndStopProcessesRejectBroadDirsAndNeverFallbackHome(t *testing.T) {
+	tmp := t.TempDir()
+	homeDir := filepath.Join(tmp, "home")
+	projectDir := filepath.Join(tmp, "project")
+	broadDir := filepath.Join(tmp, "broad")
+	for _, d := range []string{homeDir, projectDir, broadDir} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	mgr := New(Deps{
+		HomeDir:        func() string { return homeDir },
+		ProjectPrimary: func(id string) string { return map[string]string{"p1": projectDir}[id] },
+		CheckProjectDir: func(dir string) string {
+			if dir == broadDir || dir == homeDir {
+				return "too broad"
+			}
+			return ""
+		},
+	})
+	defer mgr.CloseAll()
+
+	// 未传 cwd 且无 projectId：绝不回退 HomeDir
+	emptyRes := mgr.ListProcesses(ListProcessesInput{})
+	if emptyRes.Cwd != "" || len(emptyRes.Processes) != 0 {
+		t.Fatalf("expected empty cwd and processes without project, got %+v", emptyRes)
+	}
+
+	// 传入被 CheckProjectDir 拒绝的目录：返回空目录与空列表
+	deniedRes := mgr.ListProcesses(ListProcessesInput{Cwd: broadDir, ExplicitCwd: true})
+	if deniedRes.Cwd != "" || len(deniedRes.Processes) != 0 {
+		t.Fatalf("expected denied broad dir to return empty cwd, got %+v", deniedRes)
+	}
+
+	// 传入受信任 projectId：解析出有效项目目录
+	okRes := mgr.ListProcesses(ListProcessesInput{ProjectID: "p1"})
+	if okRes.Cwd != projectDir {
+		t.Fatalf("expected resolved cwd %q, got %q", projectDir, okRes.Cwd)
+	}
+
+	// 无合法作用域时 StopProcess 拒绝执行
+	stopDenied := mgr.StopProcess(StopProcessInput{Pid: 999999})
+	if stopDenied.OK {
+		t.Fatalf("expected StopProcess without scope to fail")
+	}
 }

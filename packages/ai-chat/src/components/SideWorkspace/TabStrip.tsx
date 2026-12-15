@@ -32,6 +32,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useHarnessTabs } from '../../contexts/HarnessTabsContext';
 import type { SideTabMeta } from '../../contexts/SubagentPaneContext';
 import { scrollTabIntoStrip, useTabStripFlip } from '../../hooks/useTabMotion';
+import { useWorkspaceBgProcesses } from '../../hooks/useWorkspaceBgProcesses';
 import { isNomiDelegated, type HarnessTabMeta } from '../../services/harnessClient';
 import type { ConvMessage } from '../../types/conversation';
 import { agentTargetBackend } from '../../utils/agentIdentity';
@@ -155,9 +156,32 @@ export const SideTabStrip: React.FC<{
   inTitlebar?: boolean;
   /** 操作按钮（拆分 / 弹出 / 全屏）是否固定到桌面标题栏右侧槽位（设置页或整页隐藏主内容时禁用） */
   actionsInTitlebar?: boolean;
-}> = ({ model, columnMessages, inTitlebar = false, actionsInTitlebar = true }) => {
+  /** 工作区路径（用于展示终端标签后台运行状态点） */
+  cwd?: string | null;
+  projectId?: string | null;
+  tabId?: string | null;
+  busy?: boolean;
+}> = ({
+  model,
+  columnMessages,
+  inTitlebar = false,
+  actionsInTitlebar = true,
+  cwd,
+  projectId,
+  tabId,
+  busy = false,
+}) => {
   const locale = useLocale();
   const harness = useHarnessTabs();
+  const hasTerminalTab = model.items.some((i) => i.kind === 'terminal');
+  const { processes: bgProcesses } = useWorkspaceBgProcesses({
+    projectId,
+    cwd,
+    tabId,
+    running: busy,
+    enabled: hasTerminalTab,
+  });
+  const hasBgProcesses = bgProcesses.length > 0;
   const resolveTarget = useCallback(
     (target: SubagentTarget) => resolveDelegateTarget(target, harness.state?.tabs, columnMessages),
     [harness.state?.tabs, columnMessages],
@@ -292,7 +316,9 @@ export const SideTabStrip: React.FC<{
             const state =
               item.kind === 'agent' || item.kind === 'side-chat'
                 ? model.meta[item.key]?.state
-                : undefined;
+                : item.kind === 'terminal' && hasBgProcesses
+                  ? 'running'
+                  : undefined;
             const name = label(item);
             const movable = item.kind !== 'main';
             const fileDragPath =
@@ -469,7 +495,9 @@ export const SideTabStrip: React.FC<{
                         aria-label={
                           state === 'waiting'
                             ? t('ui.session-workspace.needs-your-approval')
-                            : t('ui.knowledge-local.running')
+                            : item.kind === 'terminal'
+                              ? t('ui.session-workspace.terminal-bg-processes')
+                              : t('ui.knowledge-local.running')
                         }
                       />
                     )}

@@ -211,9 +211,10 @@ func resolveStudios(pluginID, dir string, contribs []StudioContrib) []PluginStud
 }
 
 type activePluginSnapshot struct {
-	id       string
-	dir      string
-	manifest Manifest
+	id              string
+	dir             string
+	runtimeRevision string
+	manifest        Manifest
 }
 
 // snapshotEnabledContrib copies enabled plugin metadata under s.mu so disk I/O runs outside the lock.
@@ -238,9 +239,10 @@ func (s *Service) snapshotEnabledContrib(need func(Manifest) bool) []activePlugi
 			continue
 		}
 		out = append(out, activePluginSnapshot{
-			id:       id,
-			dir:      s.dirForEntry(entry),
-			manifest: p.Manifest,
+			id:              id,
+			dir:             s.dirForEntry(entry),
+			runtimeRevision: p.RuntimeRevision,
+			manifest:        p.Manifest,
 		})
 	}
 	return out
@@ -317,10 +319,11 @@ type PluginLayoutAsset struct {
 
 // PluginSkillAsset points at a skill directory (containing SKILL.md) inside an enabled plugin.
 type PluginSkillAsset struct {
-	PluginID string `json:"pluginId"`
-	Entry    string `json:"entry"`
-	AbsPath  string `json:"absPath"`
-	Name     string `json:"name"`
+	PluginID        string `json:"pluginId"`
+	Entry           string `json:"entry"`
+	AbsPath         string `json:"absPath"`
+	Name            string `json:"name"`
+	RuntimeRevision string `json:"runtimeRevision,omitempty"`
 }
 
 // PluginMcpAsset is an MCP server JSON contributed by an enabled plugin.
@@ -466,10 +469,11 @@ func (s *Service) ActiveSkillAssets() []PluginSkillAsset {
 				continue
 			}
 			out = append(out, PluginSkillAsset{
-				PluginID: sn.id,
-				Entry:    rel,
-				AbsPath:  realTarget,
-				Name:     filepath.Base(realTarget),
+				PluginID:        sn.id,
+				Entry:           rel,
+				AbsPath:         realTarget,
+				Name:            filepath.Base(realTarget),
+				RuntimeRevision: sn.runtimeRevision,
 			})
 		}
 	}

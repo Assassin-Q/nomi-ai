@@ -154,13 +154,6 @@ func (r *ContributionRegistry) Kinds() []string {
 	return out
 }
 
-type syncSnapshotItem struct {
-	kind      string
-	consumer  ContributionConsumer
-	prevScope *PluginScope
-	nextScope *PluginScope
-}
-
 // SyncAll reconciles every registered consumer with the current active plugin snapshot,
 // serialized via syncMu with generation tracking to prevent out-of-order replays.
 func (r *ContributionRegistry) SyncAll(ctx context.Context, active []InstalledPlugin) map[string]error {
@@ -187,36 +180,40 @@ func (r *ContributionRegistry) SyncAllWithSnapshot(ctx context.Context, snapshot
 	active := snapshotActive()
 
 	r.mu.Lock()
-	snapshot := make([]syncSnapshotItem, 0, len(r.order))
+	order := append([]string(nil), r.order...)
 	logFn := r.logFn
-	for _, kind := range r.order {
-		rc := r.consumers[kind]
-		ns := &PluginScope{logFn: logFn}
-		snapshot = append(snapshot, syncSnapshotItem{
-			kind:      kind,
-			consumer:  rc.consumer,
-			prevScope: rc.scope,
-			nextScope: ns,
-		})
-		rc.scope = ns
-	}
 	r.mu.Unlock()
 
 	var errs map[string]error
-	for _, item := range snapshot {
-		if item.prevScope != nil {
-			item.prevScope.Dispose()
-		}
+	for _, kind := range order {
 		if r.syncGen.Load() != gen {
-			item.nextScope.Dispose()
 			break
 		}
-		err := callConsumerProtected(ctx, item.consumer, active, item.nextScope)
+		r.mu.Lock()
+		rc := r.consumers[kind]
+		if rc == nil || rc.consumer == nil {
+			r.mu.Unlock()
+			continue
+		}
+		prevScope := rc.scope
+		consumer := rc.consumer
+		nextScope := &PluginScope{logFn: logFn}
+		rc.scope = nextScope
+		r.mu.Unlock()
+
+		if prevScope != nil {
+			prevScope.Dispose()
+		}
+		if r.syncGen.Load() != gen {
+			nextScope.Dispose()
+			break
+		}
+		err := callConsumerProtected(ctx, consumer, active, nextScope)
 		if err != nil {
 			if errs == nil {
 				errs = make(map[string]error)
 			}
-			errs[item.kind] = err
+			errs[kind] = err
 		}
 	}
 	return errs

@@ -286,7 +286,7 @@
   z-index: 2;
   opacity: 0;
   transition: opacity var(--cd-duration-smooth) var(--cd-ease-out);
-  animation: cdTabPrismFlow 8s linear 1;
+  animation: cdTabPrismFlow 8s linear infinite;
   animation-play-state: paused;
 }
 /* 未选中：hover 才起持续动画（比选中态弱一档、转速慢一档） */

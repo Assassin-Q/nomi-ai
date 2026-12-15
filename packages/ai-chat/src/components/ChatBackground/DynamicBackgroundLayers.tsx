@@ -1,6 +1,7 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useSyncExternalStore } from 'react';
 
 import { hostAssetUrl } from '../../services/api';
+import { getInstalledPlugins, subscribePlugins, withPluginRevision } from '../../services/plugins';
 import type { WorkbenchBackgroundLayer } from '../../services/workbench';
 
 import styles from './DynamicBackgroundLayers.module.css';
@@ -76,6 +77,7 @@ export const DynamicBackgroundLayers: React.FC<DynamicBackgroundLayersProps> = (
   layers,
   inline = false,
 }) => {
+  const plugins = useSyncExternalStore(subscribePlugins, getInstalledPlugins);
   const active = layers.filter((l) => l.enabled);
   if (active.length === 0) return null;
 
@@ -86,6 +88,14 @@ export const DynamicBackgroundLayers: React.FC<DynamicBackgroundLayersProps> = (
       aria-hidden="true"
     >
       {active.map((layer) => {
+        const pluginId = layer.src?.match(/^plugin:\/\/([^/]+)\//)?.[1];
+        const revision = pluginId
+          ? plugins.find((p) => p.id === pluginId)?.runtimeRevision
+          : undefined;
+        const revisedLayer =
+          revision && layer.src
+            ? { ...layer, src: withPluginRevision(layer.src, revision) }
+            : layer;
         const layerStyle: React.CSSProperties = {
           opacity: layer.opacity,
           filter: layer.blur > 0 ? `blur(${layer.blur}px)` : undefined,
@@ -93,23 +103,30 @@ export const DynamicBackgroundLayers: React.FC<DynamicBackgroundLayersProps> = (
           transform: layer.blur > 0 ? 'scale(1.04)' : undefined,
         };
         return (
-          <div key={layer.id} className={styles.layer} style={layerStyle} data-bg-kind={layer.kind}>
-            {layer.kind === 'image' && layer.src ? (
-              <img className={styles.media} src={hostAssetUrl(layer.src)} alt="" />
+          <div
+            key={revision ? `${layer.id}:${revision}` : layer.id}
+            className={styles.layer}
+            style={layerStyle}
+            data-bg-kind={layer.kind}
+          >
+            {revisedLayer.kind === 'image' && revisedLayer.src ? (
+              <img className={styles.media} src={hostAssetUrl(revisedLayer.src)} alt="" />
             ) : null}
-            {layer.kind === 'gradient' && layer.gradient ? (
-              <div className={styles.media} style={{ background: layer.gradient }} />
+            {revisedLayer.kind === 'gradient' && revisedLayer.gradient ? (
+              <div className={styles.media} style={{ background: revisedLayer.gradient }} />
             ) : null}
-            {layer.kind === 'video' ? <VideoLayer layer={layer} /> : null}
-            {layer.kind === 'shader' ? (
+            {revisedLayer.kind === 'video' ? <VideoLayer layer={revisedLayer} /> : null}
+            {revisedLayer.kind === 'shader' ? (
               <ShaderCanvas
                 className={styles.media}
-                preset={layer.shaderPreset}
-                customCode={layer.shaderCode}
-                speed={layer.speed}
+                preset={revisedLayer.shaderPreset}
+                customCode={revisedLayer.shaderCode}
+                speed={revisedLayer.speed}
               />
             ) : null}
-            {layer.kind === 'html' ? <HtmlLayer layer={layer} inline={inline} /> : null}
+            {revisedLayer.kind === 'html' ? (
+              <HtmlLayer layer={revisedLayer} inline={inline} />
+            ) : null}
           </div>
         );
       })}

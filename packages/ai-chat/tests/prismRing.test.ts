@@ -35,6 +35,7 @@ describe('共享边框光效 cd-prism-ring', () => {
     expect(ring).toContain('padding: 1.5px');
     expect(ring).toContain('mask-composite: exclude');
     expect(ring).toContain('pointer-events: none');
+    expect(ring).toContain('cdPrismRingFlow 8s linear infinite');
     // 默认不烧 GPU
     expect(ring).toContain('opacity: 0');
     expect(ring).toContain('animation-play-state: paused');

@@ -10,6 +10,7 @@ import (
 
 	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/contract"
 	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/core/app/plugins"
+	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/core/app/plugins/plugintest"
 	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/core/shellhandlers"
 )
 
@@ -61,8 +62,9 @@ func TestDeferredStartupSyncRunsOnceAndCharacterPackRegistryDoesNotSwitch(t *tes
 		t.Fatalf("expected exactly 1 SyncConsumers pass after wirePluginConsumers, got %d", syncCalls.Load())
 	}
 
-	if _, err := b.Plugins.MountDevDir(devDir); err != nil {
-		t.Fatalf("MountDevDir: %v", err)
+	id := plugintest.Serve(t, b.Plugins, devDir)
+	if _, err := b.Plugins.InstallFromMarketplace(t.Context(), "fixture", id, ""); err != nil {
+		t.Fatal(err)
 	}
 	if _, err := b.Plugins.SetEnabled("com.acme.combo", true); err != nil {
 		t.Fatalf("SetEnabled: %v", err)

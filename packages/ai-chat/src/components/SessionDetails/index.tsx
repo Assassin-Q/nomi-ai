@@ -32,6 +32,12 @@ import {
 import { useSubagentPane } from '../../contexts/SubagentPaneContext';
 import { useChatMode } from '../../hooks/useChatMode';
 import { useGitBranch } from '../../hooks/useGitBranch';
+import {
+  focusOrOpenWorkspaceTerminal,
+  formatBgProcessMemory,
+  summarizeBgProcessCmd,
+  useWorkspaceBgProcesses,
+} from '../../hooks/useWorkspaceBgProcesses';
 import type { ConversationStore } from '../../services/conversationStore';
 import type { HarnessTraceEvent } from '../../services/harnessClient';
 import { sideChatName, useSideChatsIn } from '../../services/sideChat';
@@ -376,6 +382,10 @@ const DetailsPanel: React.FC<
   );
   useTerminalStatusVersion();
   const terminals = collectSessionTerminals(pane?.pages ?? [], getTerminalStatus);
+  const { processes: bgProcesses, stopProcess: stopBgProcess } = useWorkspaceBgProcesses({
+    cwd,
+    tabId,
+  });
   const turnCount = useMemo(
     () => agentMessages.filter((m) => m.role === 'assistant').length,
     [agentMessages],
@@ -500,6 +510,61 @@ const DetailsPanel: React.FC<
         )}
       />
       <Section
+        id="bg-processes"
+        title={t('ui.session-workspace.terminal-bg-processes')}
+        count={String(bgProcesses.length)}
+        items={bgProcesses}
+        render={(proc) => {
+          const summary = summarizeBgProcessCmd(proc);
+          const mem = formatBgProcessMemory(proc.rssBytes);
+          const metaParts = [
+            ...proc.ports.map((p) => `:${p}`),
+            `PID ${proc.pid}`,
+            ...(mem ? [mem] : []),
+          ];
+          const tip = t('ui.session-workspace.terminal-bg-open-terminal-tip');
+          return (
+            <li
+              key={proc.pid}
+              className={styles.terminalRow}
+              data-testid="session-details-bg-process"
+            >
+              <Tooltip placement="left" content={tip}>
+                <button
+                  type="button"
+                  className={styles.row}
+                  data-testid="session-details-bg-process-open"
+                  onClick={() => {
+                    focusOrOpenWorkspaceTerminal(pane, proc.cwd || cwd);
+                    if (dismissible) onClose();
+                  }}
+                >
+                  <Icon icon={TerminalIcon} size={16} className={styles.rowIcon} />
+                  <span className={styles.itemText}>
+                    <span className={styles.itemName} title={proc.cmd}>
+                      {summary}
+                    </span>
+                    <span className={styles.itemDetail}>{metaParts.join(' · ')}</span>
+                  </span>
+                  <span className={styles.itemStatus} data-state="running">
+                    {t('ui.knowledge-local.running')}
+                  </span>
+                </button>
+              </Tooltip>
+              <button
+                type="button"
+                className={styles.rowCloseBtn}
+                aria-label={t('ui.session-workspace.terminal-bg-stop-action', String(proc.pid))}
+                data-testid="session-details-bg-process-stop"
+                onClick={() => void stopBgProcess(proc)}
+              >
+                <Icon icon={CloseIcon} size={14} />
+              </button>
+            </li>
+          );
+        }}
+      />
+      <Section
         id="terminals"
         title={t('ui.cli-monitor.fleet-origin-terminal')}
         count={t(
@@ -596,6 +661,47 @@ const DetailsPanel: React.FC<
   );
 };
 
+/** 顶栏提醒按钮：当前工作区/会话存在后台进程时常驻展示，点击直接打开或聚焦内置终端 */
+export const SessionBgProcessesButton: React.FC<{
+  cwd: string | null;
+  projectId?: string | null;
+  tabId?: string | null;
+  running?: boolean;
+  bubbleClassName?: string;
+}> = ({ cwd, projectId, tabId, running = false, bubbleClassName }) => {
+  const pane = useSubagentPane();
+  const { processes } = useWorkspaceBgProcesses({
+    cwd,
+    projectId,
+    tabId,
+    running,
+  });
+  if (!pane || processes.length === 0) return null;
+  const summary = processes
+    .slice(0, 2)
+    .map((p) => summarizeBgProcessCmd(p))
+    .join(', ');
+  const label = t(
+    'ui.session-workspace.terminal-bg-titlebar-tip',
+    String(processes.length),
+    summary,
+  );
+  return (
+    <Tooltip placement="bottom" content={label} bubbleClassName={bubbleClassName}>
+      <button
+        type="button"
+        className={styles.titlebarBgBtn}
+        aria-label={label}
+        data-testid="titlebar-bg-processes"
+        onClick={() => focusOrOpenWorkspaceTerminal(pane, cwd)}
+      >
+        <Icon icon={TerminalIcon} size={16} />
+        <span className={styles.titlebarBgCount}>{processes.length}</span>
+      </button>
+    </Tooltip>
+  );
+};
+
 export const SessionDetailsToggle: React.FC<{
   /** 文件栏是否开着（屏幕窄时自动收起会话详情要看它） */
   railOpen?: boolean;
@@ -637,6 +743,14 @@ export const SessionDetailsDock: React.FC<Props & { overlay?: boolean }> = ({
 }) => {
   const v = useSessionDetails();
   const pane = useSubagentPane();
+  const tabs = useHarnessTabs();
+  const { isDev } = useChatMode();
+  const tabId = isDev && tabs.isCliTab ? tabs.activeTab?.id : undefined;
+  const { processes: bgProcesses } = useWorkspaceBgProcesses({
+    cwd: props.cwd,
+    tabId,
+    enabled: !!v?.visible,
+  });
   const [traceOpen, setTraceOpen] = useState(false);
   const hasTerminals = !!pane?.pages.some((p) => p.kind === 'terminal');
   const close = useCallback(() => {
@@ -650,7 +764,9 @@ export const SessionDetailsDock: React.FC<Props & { overlay?: boolean }> = ({
     )?.focus();
   }, [v]);
   const show =
-    !!v?.visible && (props.messages.length > 0 || hasTerminals) && overlay === v.floating;
+    !!v?.visible &&
+    (props.messages.length > 0 || hasTerminals || bgProcesses.length > 0) &&
+    overlay === v.floating;
   // 收起时先放完滑出动画再卸载（值用字符串，渲染间保持稳定）
   const mode = usePresence(show ? (v!.dismissible ? 'dismissible' : 'shown') : null);
   const openTrace = useCallback(() => {

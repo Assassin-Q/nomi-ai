@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -310,5 +312,66 @@ func TestKVStoreQuotasIsolationAndBridgeRouterGates(t *testing.T) {
 	}
 	if _, found, err := svc.KV().Get("acme.bridge", "doc:1", "zoom"); err != nil || found {
 		t.Fatalf("expected KV cleared on Uninstall, found=%v err=%v", found, err)
+	}
+}
+
+func TestContributionRegistryInterruptedSyncDisposesPreviousScopes(t *testing.T) {
+	reg := plugins.NewContributionRegistry()
+	var mu sync.Mutex
+	var created []*plugins.PluginScope
+	var disposedCount int
+	var triggered atomic.Bool
+
+	record := func(scope *plugins.PluginScope) {
+		mu.Lock()
+		created = append(created, scope)
+		mu.Unlock()
+		scope.OnDispose(func() {
+			mu.Lock()
+			disposedCount++
+			mu.Unlock()
+		})
+	}
+
+	reg.Register(plugins.ContributionConsumerFunc{
+		KindName: "c1",
+		Fn: func(_ context.Context, _ []plugins.InstalledPlugin, scope *plugins.PluginScope) error {
+			record(scope)
+			if triggered.CompareAndSwap(false, true) {
+				// Trigger a newer generation while c1 is syncing so this pass breaks before c2.
+				go func() {
+					reg.SyncAll(context.Background(), nil)
+				}()
+				time.Sleep(25 * time.Millisecond)
+			}
+			return nil
+		},
+	})
+	reg.Register(plugins.ContributionConsumerFunc{
+		KindName: "c2",
+		Fn: func(_ context.Context, _ []plugins.InstalledPlugin, scope *plugins.PluginScope) error {
+			record(scope)
+			return nil
+		},
+	})
+
+	// Initial pass seeds both c1 and c2 scopes (reset triggered so initial pass finishes cleanly).
+	triggered.Store(true)
+	reg.SyncAll(context.Background(), nil)
+
+	// Next pass triggers concurrent interruption inside c1.
+	triggered.Store(false)
+	reg.SyncAll(context.Background(), nil)
+
+	// Wait briefly for the interrupting goroutine to finish, then DisposeAll.
+	time.Sleep(50 * time.Millisecond)
+	reg.DisposeAll()
+
+	mu.Lock()
+	totalCreated := len(created)
+	totalDisposed := disposedCount
+	mu.Unlock()
+	if totalCreated == 0 || totalDisposed != totalCreated {
+		t.Fatalf("scope leak on interrupted sync: created=%d disposed=%d", totalCreated, totalDisposed)
 	}
 }

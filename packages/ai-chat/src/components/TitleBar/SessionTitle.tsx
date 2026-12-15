@@ -17,6 +17,7 @@ import { useHarnessTabs } from '../../contexts/HarnessTabsContext';
 import { useSessionPanes } from '../../contexts/SessionPanesContext';
 import { useSubagentPane } from '../../contexts/SubagentPaneContext';
 import { useChatMode } from '../../hooks/useChatMode';
+import { useWorkspaceBgProcesses } from '../../hooks/useWorkspaceBgProcesses';
 import { api } from '../../services/api';
 import {
   CONVERSATIONS_CHANGED_EVENT,
@@ -40,7 +41,11 @@ import chatHeaderStyles from '../ChatHeader/index.module.css';
 import { confirmDialog, promptDialog } from '../ConfirmDialog';
 import { ConversationMenu } from '../ConversationMenu';
 import { fileMenuFromEvent, useFileMenu } from '../FileContextMenu';
-import { SessionDetailsToggle, useSessionDetails } from '../SessionDetails';
+import {
+  SessionBgProcessesButton,
+  SessionDetailsToggle,
+  useSessionDetails,
+} from '../SessionDetails';
 import { FilesRailToggle } from '../SessionWorkspace';
 
 import { TitlebarContent } from './panels';
@@ -296,16 +301,30 @@ export const SessionTools: React.FC<{
   const railOpen = !!rail?.open;
   useEffect(() => setRailOpen?.(railOpen), [setRailOpen, railOpen]);
   const hasTerminals = !!pane?.pages.some((p) => p.kind === 'terminal');
+  const { processes: bgProcesses } = useWorkspaceBgProcesses({
+    cwd: s?.cwd ?? null,
+    tabId: s?.tabId,
+    running: s?.running,
+  });
   const count = useMemo(() => aggregateSessionChanges(messages).length, [messages]);
   return (
     <>
       <TitlebarContent name="session">
-        {!hideDetails && (messages.length > 0 || s?.hasMessages || hasTerminals) && (
-          <SessionDetailsToggle
-            railOpen={!!rail?.open}
+        {!hideDetails && (
+          <SessionBgProcessesButton
+            cwd={s?.cwd ?? null}
+            tabId={s?.tabId}
+            running={s?.running}
             bubbleClassName={chatHeaderStyles.actionsTipBubble}
           />
         )}
+        {!hideDetails &&
+          (messages.length > 0 || s?.hasMessages || hasTerminals || bgProcesses.length > 0) && (
+            <SessionDetailsToggle
+              railOpen={!!rail?.open}
+              bubbleClassName={chatHeaderStyles.actionsTipBubble}
+            />
+          )}
       </TitlebarContent>
       {rail && !hideRailToggle && (
         <TitlebarContent name="rail-toggle">

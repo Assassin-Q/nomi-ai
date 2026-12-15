@@ -53466,468 +53466,15 @@
       },
       "additionalProperties": {}
      },
-     "devPath": {
+     "runtimeRevision": {
       "type": "string"
      },
-     "installedAt": {
-      "type": "integer",
-      "minimum": -9007199254740991,
-      "maximum": 9007199254740991
-     },
-     "grantedPermissions": {
-      "type": "array",
-      "items": {
-       "type": "string"
-      }
-     },
-     "grantedAt": {
-      "type": "integer",
-      "minimum": -9007199254740991,
-      "maximum": 9007199254740991
-     },
-     "error": {
+     "marketplaceSourceId": {
       "type": "string"
      },
-     "resolvedStyles": {
-      "type": "array",
-      "items": {
-       "type": "object",
-       "properties": {
-        "path": {
-         "type": "string"
-        },
-        "code": {
-         "type": "string"
-        }
-       },
-       "required": [
-        "path",
-        "code"
-       ],
-       "additionalProperties": false
-      }
-     },
-     "resolvedUISlots": {
-      "type": "array",
-      "items": {
-       "type": "object",
-       "properties": {
-        "slot": {
-         "type": "string"
-        },
-        "id": {
-         "type": "string"
-        },
-        "title": {
-         "type": "string"
-        },
-        "entry": {
-         "type": "string"
-        },
-        "url": {
-         "type": "string"
-        }
-       },
-       "required": [
-        "slot",
-        "id",
-        "title",
-        "entry",
-        "url"
-       ],
-       "additionalProperties": false
-      }
-     },
-     "resolvedStudios": {
-      "type": "array",
-      "items": {
-       "type": "object",
-       "properties": {
-        "pluginId": {
-         "type": "string"
-        },
-        "studioType": {
-         "type": "string"
-        },
-        "id": {
-         "type": "string"
-        },
-        "title": {
-         "type": "object",
-         "propertyNames": {
-          "type": "string"
-         },
-         "additionalProperties": {
-          "type": "string"
-         }
-        },
-        "iconUrl": {
-         "type": "string"
-        },
-        "entry": {
-         "type": "string"
-        },
-        "url": {
-         "type": "string"
-        },
-        "fileExtensions": {
-         "type": "array",
-         "items": {
-          "type": "string"
-         }
-        },
-        "capabilities": {
-         "type": "array",
-         "items": {
-          "type": "string"
-         }
-        }
-       },
-       "required": [
-        "studioType",
-        "id",
-        "title",
-        "entry",
-        "url"
-       ],
-       "additionalProperties": false
-      }
-     }
-    },
-    "required": [
-     "id",
-     "manifest",
-     "enabled",
-     "tier",
-     "installedAt"
-    ],
-    "additionalProperties": false
-   }
-  },
-  "plugins.installData": {
-   "kind": "mutation",
-   "dangerous": true,
-   "surfaces": [
-    "chat",
-    "settings"
-   ],
-   "input": {
-    "$schema": "https://json-schema.org/draft/2020-12/schema",
-    "type": "object",
-    "properties": {
-     "data": {}
-    },
-    "required": [
-     "data"
-    ]
-   },
-   "output": {
-    "$schema": "https://json-schema.org/draft/2020-12/schema",
-    "type": "object",
-    "properties": {
-     "id": {
-      "type": "string"
-     },
-     "manifest": {
-      "type": "object",
-      "properties": {
-       "schemaVersion": {
-        "type": "integer",
-        "minimum": -9007199254740991,
-        "maximum": 9007199254740991
-       },
-       "id": {
-        "type": "string"
-       },
-       "version": {
-        "type": "string"
-       },
-       "bridgeApiVersion": {
-        "type": "string"
-       },
-       "name": {
-        "type": "object",
-        "propertyNames": {
-         "type": "string"
-        },
-        "additionalProperties": {
-         "type": "string"
-        }
-       },
-       "description": {
-        "type": "object",
-        "propertyNames": {
-         "type": "string"
-        },
-        "additionalProperties": {
-         "type": "string"
-        }
-       },
-       "author": {
-        "type": "string"
-       },
-       "minNomiVersion": {
-        "type": "string"
-       },
-       "permissions": {
-        "type": "array",
-        "items": {
-         "type": "string"
-        }
-       },
-       "settingsSchema": {
-        "type": "object",
-        "propertyNames": {
-         "type": "string"
-        },
-        "additionalProperties": {}
-       },
-       "contributes": {
-        "type": "object",
-        "properties": {
-         "themes": {
-          "type": "array",
-          "items": {
-           "type": "string"
-          }
-         },
-         "styles": {
-          "type": "array",
-          "items": {
-           "type": "string"
-          }
-         },
-         "backgrounds": {
-          "type": "array",
-          "items": {
-           "type": "string"
-          }
-         },
-         "layouts": {
-          "type": "array",
-          "items": {
-           "type": "string"
-          }
-         },
-         "characters": {
-          "type": "array",
-          "items": {
-           "type": "string"
-          }
-         },
-         "agents": {
-          "type": "array",
-          "items": {
-           "type": "object",
-           "properties": {
-            "type": {
-             "type": "string",
-             "enum": [
-              "custom",
-              "acp",
-              "http"
-             ]
-            },
-            "entry": {
-             "type": "string"
-            }
-           },
-           "required": [
-            "type",
-            "entry"
-           ],
-           "additionalProperties": false
-          }
-         },
-         "skills": {
-          "type": "array",
-          "items": {
-           "type": "string"
-          }
-         },
-         "mcpServers": {
-          "type": "array",
-          "items": {
-           "type": "string"
-          }
-         },
-         "hooks": {
-          "type": "array",
-          "items": {
-           "type": "object",
-           "properties": {
-            "event": {
-             "type": "string"
-            },
-            "runtime": {
-             "type": "string",
-             "enum": [
-              "declarative",
-              "wasm",
-              "process",
-              "http"
-             ]
-            },
-            "entry": {
-             "type": "string"
-            }
-           },
-           "required": [
-            "event",
-            "runtime",
-            "entry"
-           ],
-           "additionalProperties": false
-          }
-         },
-         "uiSlots": {
-          "type": "array",
-          "items": {
-           "type": "object",
-           "properties": {
-            "slot": {
-             "type": "string"
-            },
-            "id": {
-             "type": "string"
-            },
-            "title": {
-             "type": "string"
-            },
-            "entry": {
-             "type": "string"
-            }
-           },
-           "required": [
-            "slot",
-            "id",
-            "title",
-            "entry"
-           ],
-           "additionalProperties": false
-          }
-         },
-         "bots": {
-          "type": "array",
-          "items": {
-           "type": "string"
-          }
-         },
-         "connectors": {
-          "type": "array",
-          "items": {
-           "type": "string"
-          }
-         },
-         "studios": {
-          "type": "array",
-          "items": {
-           "type": "object",
-           "properties": {
-            "studioType": {
-             "type": "string"
-            },
-            "id": {
-             "type": "string"
-            },
-            "title": {
-             "type": "object",
-             "propertyNames": {
-              "type": "string"
-             },
-             "additionalProperties": {
-              "type": "string"
-             }
-            },
-            "icon": {
-             "type": "string"
-            },
-            "entry": {
-             "type": "string"
-            },
-            "fileExtensions": {
-             "type": "array",
-             "items": {
-              "type": "string"
-             }
-            },
-            "capabilities": {
-             "type": "array",
-             "items": {
-              "type": "string"
-             }
-            }
-           },
-           "required": [
-            "studioType",
-            "id",
-            "title",
-            "entry"
-           ],
-           "additionalProperties": false
-          }
-         },
-         "commands": {
-          "type": "array",
-          "items": {
-           "type": "object",
-           "properties": {
-            "id": {
-             "type": "string"
-            },
-            "title": {
-             "type": "object",
-             "propertyNames": {
-              "type": "string"
-             },
-             "additionalProperties": {
-              "type": "string"
-             }
-            },
-            "category": {
-             "type": "string"
-            }
-           },
-           "required": [
-            "id",
-            "title"
-           ],
-           "additionalProperties": false
-          }
-         }
-        },
-        "additionalProperties": false
-       }
-      },
-      "required": [
-       "schemaVersion",
-       "id",
-       "version",
-       "name"
-      ],
-      "additionalProperties": false
-     },
-     "enabled": {
+     "requiresMarketplaceInstall": {
       "type": "boolean"
      },
-     "tier": {
-      "type": "string",
-      "enum": [
-       "safe",
-       "sandboxed",
-       "native"
-      ]
-     },
-     "settings": {
-      "type": "object",
-      "propertyNames": {
-       "type": "string"
-      },
-      "additionalProperties": {}
-     },
-     "devPath": {
-      "type": "string"
-     },
      "installedAt": {
       "type": "integer",
       "minimum": -9007199254740991,
@@ -54058,468 +53605,10 @@
      "manifest",
      "enabled",
      "tier",
+     "runtimeRevision",
      "installedAt"
     ],
     "additionalProperties": false
-   }
-  },
-  "plugins.installFile": {
-   "kind": "mutation",
-   "dangerous": true,
-   "surfaces": [
-    "chat",
-    "settings"
-   ],
-   "input": {
-    "$schema": "https://json-schema.org/draft/2020-12/schema"
-   },
-   "output": {
-    "$schema": "https://json-schema.org/draft/2020-12/schema",
-    "anyOf": [
-     {
-      "type": "object",
-      "properties": {
-       "id": {
-        "type": "string"
-       },
-       "manifest": {
-        "type": "object",
-        "properties": {
-         "schemaVersion": {
-          "type": "integer",
-          "minimum": -9007199254740991,
-          "maximum": 9007199254740991
-         },
-         "id": {
-          "type": "string"
-         },
-         "version": {
-          "type": "string"
-         },
-         "bridgeApiVersion": {
-          "type": "string"
-         },
-         "name": {
-          "type": "object",
-          "propertyNames": {
-           "type": "string"
-          },
-          "additionalProperties": {
-           "type": "string"
-          }
-         },
-         "description": {
-          "type": "object",
-          "propertyNames": {
-           "type": "string"
-          },
-          "additionalProperties": {
-           "type": "string"
-          }
-         },
-         "author": {
-          "type": "string"
-         },
-         "minNomiVersion": {
-          "type": "string"
-         },
-         "permissions": {
-          "type": "array",
-          "items": {
-           "type": "string"
-          }
-         },
-         "settingsSchema": {
-          "type": "object",
-          "propertyNames": {
-           "type": "string"
-          },
-          "additionalProperties": {}
-         },
-         "contributes": {
-          "type": "object",
-          "properties": {
-           "themes": {
-            "type": "array",
-            "items": {
-             "type": "string"
-            }
-           },
-           "styles": {
-            "type": "array",
-            "items": {
-             "type": "string"
-            }
-           },
-           "backgrounds": {
-            "type": "array",
-            "items": {
-             "type": "string"
-            }
-           },
-           "layouts": {
-            "type": "array",
-            "items": {
-             "type": "string"
-            }
-           },
-           "characters": {
-            "type": "array",
-            "items": {
-             "type": "string"
-            }
-           },
-           "agents": {
-            "type": "array",
-            "items": {
-             "type": "object",
-             "properties": {
-              "type": {
-               "type": "string",
-               "enum": [
-                "custom",
-                "acp",
-                "http"
-               ]
-              },
-              "entry": {
-               "type": "string"
-              }
-             },
-             "required": [
-              "type",
-              "entry"
-             ],
-             "additionalProperties": false
-            }
-           },
-           "skills": {
-            "type": "array",
-            "items": {
-             "type": "string"
-            }
-           },
-           "mcpServers": {
-            "type": "array",
-            "items": {
-             "type": "string"
-            }
-           },
-           "hooks": {
-            "type": "array",
-            "items": {
-             "type": "object",
-             "properties": {
-              "event": {
-               "type": "string"
-              },
-              "runtime": {
-               "type": "string",
-               "enum": [
-                "declarative",
-                "wasm",
-                "process",
-                "http"
-               ]
-              },
-              "entry": {
-               "type": "string"
-              }
-             },
-             "required": [
-              "event",
-              "runtime",
-              "entry"
-             ],
-             "additionalProperties": false
-            }
-           },
-           "uiSlots": {
-            "type": "array",
-            "items": {
-             "type": "object",
-             "properties": {
-              "slot": {
-               "type": "string"
-              },
-              "id": {
-               "type": "string"
-              },
-              "title": {
-               "type": "string"
-              },
-              "entry": {
-               "type": "string"
-              }
-             },
-             "required": [
-              "slot",
-              "id",
-              "title",
-              "entry"
-             ],
-             "additionalProperties": false
-            }
-           },
-           "bots": {
-            "type": "array",
-            "items": {
-             "type": "string"
-            }
-           },
-           "connectors": {
-            "type": "array",
-            "items": {
-             "type": "string"
-            }
-           },
-           "studios": {
-            "type": "array",
-            "items": {
-             "type": "object",
-             "properties": {
-              "studioType": {
-               "type": "string"
-              },
-              "id": {
-               "type": "string"
-              },
-              "title": {
-               "type": "object",
-               "propertyNames": {
-                "type": "string"
-               },
-               "additionalProperties": {
-                "type": "string"
-               }
-              },
-              "icon": {
-               "type": "string"
-              },
-              "entry": {
-               "type": "string"
-              },
-              "fileExtensions": {
-               "type": "array",
-               "items": {
-                "type": "string"
-               }
-              },
-              "capabilities": {
-               "type": "array",
-               "items": {
-                "type": "string"
-               }
-              }
-             },
-             "required": [
-              "studioType",
-              "id",
-              "title",
-              "entry"
-             ],
-             "additionalProperties": false
-            }
-           },
-           "commands": {
-            "type": "array",
-            "items": {
-             "type": "object",
-             "properties": {
-              "id": {
-               "type": "string"
-              },
-              "title": {
-               "type": "object",
-               "propertyNames": {
-                "type": "string"
-               },
-               "additionalProperties": {
-                "type": "string"
-               }
-              },
-              "category": {
-               "type": "string"
-              }
-             },
-             "required": [
-              "id",
-              "title"
-             ],
-             "additionalProperties": false
-            }
-           }
-          },
-          "additionalProperties": false
-         }
-        },
-        "required": [
-         "schemaVersion",
-         "id",
-         "version",
-         "name"
-        ],
-        "additionalProperties": false
-       },
-       "enabled": {
-        "type": "boolean"
-       },
-       "tier": {
-        "type": "string",
-        "enum": [
-         "safe",
-         "sandboxed",
-         "native"
-        ]
-       },
-       "settings": {
-        "type": "object",
-        "propertyNames": {
-         "type": "string"
-        },
-        "additionalProperties": {}
-       },
-       "devPath": {
-        "type": "string"
-       },
-       "installedAt": {
-        "type": "integer",
-        "minimum": -9007199254740991,
-        "maximum": 9007199254740991
-       },
-       "grantedPermissions": {
-        "type": "array",
-        "items": {
-         "type": "string"
-        }
-       },
-       "grantedAt": {
-        "type": "integer",
-        "minimum": -9007199254740991,
-        "maximum": 9007199254740991
-       },
-       "error": {
-        "type": "string"
-       },
-       "resolvedStyles": {
-        "type": "array",
-        "items": {
-         "type": "object",
-         "properties": {
-          "path": {
-           "type": "string"
-          },
-          "code": {
-           "type": "string"
-          }
-         },
-         "required": [
-          "path",
-          "code"
-         ],
-         "additionalProperties": false
-        }
-       },
-       "resolvedUISlots": {
-        "type": "array",
-        "items": {
-         "type": "object",
-         "properties": {
-          "slot": {
-           "type": "string"
-          },
-          "id": {
-           "type": "string"
-          },
-          "title": {
-           "type": "string"
-          },
-          "entry": {
-           "type": "string"
-          },
-          "url": {
-           "type": "string"
-          }
-         },
-         "required": [
-          "slot",
-          "id",
-          "title",
-          "entry",
-          "url"
-         ],
-         "additionalProperties": false
-        }
-       },
-       "resolvedStudios": {
-        "type": "array",
-        "items": {
-         "type": "object",
-         "properties": {
-          "pluginId": {
-           "type": "string"
-          },
-          "studioType": {
-           "type": "string"
-          },
-          "id": {
-           "type": "string"
-          },
-          "title": {
-           "type": "object",
-           "propertyNames": {
-            "type": "string"
-           },
-           "additionalProperties": {
-            "type": "string"
-           }
-          },
-          "iconUrl": {
-           "type": "string"
-          },
-          "entry": {
-           "type": "string"
-          },
-          "url": {
-           "type": "string"
-          },
-          "fileExtensions": {
-           "type": "array",
-           "items": {
-            "type": "string"
-           }
-          },
-          "capabilities": {
-           "type": "array",
-           "items": {
-            "type": "string"
-           }
-          }
-         },
-         "required": [
-          "studioType",
-          "id",
-          "title",
-          "entry",
-          "url"
-         ],
-         "additionalProperties": false
-        }
-       }
-      },
-      "required": [
-       "id",
-       "manifest",
-       "enabled",
-       "tier",
-       "installedAt"
-      ],
-      "additionalProperties": false
-     },
-     {
-      "type": "null"
-     }
-    ]
    }
   },
   "plugins.installFromMarketplace": {
@@ -54857,8 +53946,14 @@
       },
       "additionalProperties": {}
      },
-     "devPath": {
+     "runtimeRevision": {
       "type": "string"
+     },
+     "marketplaceSourceId": {
+      "type": "string"
+     },
+     "requiresMarketplaceInstall": {
+      "type": "boolean"
      },
      "installedAt": {
       "type": "integer",
@@ -54990,6 +54085,7 @@
      "manifest",
      "enabled",
      "tier",
+     "runtimeRevision",
      "installedAt"
     ],
     "additionalProperties": false
@@ -55308,8 +54404,14 @@
        },
        "additionalProperties": {}
       },
-      "devPath": {
+      "runtimeRevision": {
        "type": "string"
+      },
+      "marketplaceSourceId": {
+       "type": "string"
+      },
+      "requiresMarketplaceInstall": {
+       "type": "boolean"
       },
       "installedAt": {
        "type": "integer",
@@ -55441,6 +54543,7 @@
       "manifest",
       "enabled",
       "tier",
+      "runtimeRevision",
       "installedAt"
      ],
      "additionalProperties": false
@@ -55627,467 +54730,6 @@
     "$schema": "https://json-schema.org/draft/2020-12/schema"
    }
   },
-  "plugins.mountDev": {
-   "kind": "mutation",
-   "dangerous": true,
-   "surfaces": [
-    "chat",
-    "settings"
-   ],
-   "input": {
-    "$schema": "https://json-schema.org/draft/2020-12/schema",
-    "type": "object",
-    "properties": {}
-   },
-   "output": {
-    "$schema": "https://json-schema.org/draft/2020-12/schema",
-    "anyOf": [
-     {
-      "type": "object",
-      "properties": {
-       "id": {
-        "type": "string"
-       },
-       "manifest": {
-        "type": "object",
-        "properties": {
-         "schemaVersion": {
-          "type": "integer",
-          "minimum": -9007199254740991,
-          "maximum": 9007199254740991
-         },
-         "id": {
-          "type": "string"
-         },
-         "version": {
-          "type": "string"
-         },
-         "bridgeApiVersion": {
-          "type": "string"
-         },
-         "name": {
-          "type": "object",
-          "propertyNames": {
-           "type": "string"
-          },
-          "additionalProperties": {
-           "type": "string"
-          }
-         },
-         "description": {
-          "type": "object",
-          "propertyNames": {
-           "type": "string"
-          },
-          "additionalProperties": {
-           "type": "string"
-          }
-         },
-         "author": {
-          "type": "string"
-         },
-         "minNomiVersion": {
-          "type": "string"
-         },
-         "permissions": {
-          "type": "array",
-          "items": {
-           "type": "string"
-          }
-         },
-         "settingsSchema": {
-          "type": "object",
-          "propertyNames": {
-           "type": "string"
-          },
-          "additionalProperties": {}
-         },
-         "contributes": {
-          "type": "object",
-          "properties": {
-           "themes": {
-            "type": "array",
-            "items": {
-             "type": "string"
-            }
-           },
-           "styles": {
-            "type": "array",
-            "items": {
-             "type": "string"
-            }
-           },
-           "backgrounds": {
-            "type": "array",
-            "items": {
-             "type": "string"
-            }
-           },
-           "layouts": {
-            "type": "array",
-            "items": {
-             "type": "string"
-            }
-           },
-           "characters": {
-            "type": "array",
-            "items": {
-             "type": "string"
-            }
-           },
-           "agents": {
-            "type": "array",
-            "items": {
-             "type": "object",
-             "properties": {
-              "type": {
-               "type": "string",
-               "enum": [
-                "custom",
-                "acp",
-                "http"
-               ]
-              },
-              "entry": {
-               "type": "string"
-              }
-             },
-             "required": [
-              "type",
-              "entry"
-             ],
-             "additionalProperties": false
-            }
-           },
-           "skills": {
-            "type": "array",
-            "items": {
-             "type": "string"
-            }
-           },
-           "mcpServers": {
-            "type": "array",
-            "items": {
-             "type": "string"
-            }
-           },
-           "hooks": {
-            "type": "array",
-            "items": {
-             "type": "object",
-             "properties": {
-              "event": {
-               "type": "string"
-              },
-              "runtime": {
-               "type": "string",
-               "enum": [
-                "declarative",
-                "wasm",
-                "process",
-                "http"
-               ]
-              },
-              "entry": {
-               "type": "string"
-              }
-             },
-             "required": [
-              "event",
-              "runtime",
-              "entry"
-             ],
-             "additionalProperties": false
-            }
-           },
-           "uiSlots": {
-            "type": "array",
-            "items": {
-             "type": "object",
-             "properties": {
-              "slot": {
-               "type": "string"
-              },
-              "id": {
-               "type": "string"
-              },
-              "title": {
-               "type": "string"
-              },
-              "entry": {
-               "type": "string"
-              }
-             },
-             "required": [
-              "slot",
-              "id",
-              "title",
-              "entry"
-             ],
-             "additionalProperties": false
-            }
-           },
-           "bots": {
-            "type": "array",
-            "items": {
-             "type": "string"
-            }
-           },
-           "connectors": {
-            "type": "array",
-            "items": {
-             "type": "string"
-            }
-           },
-           "studios": {
-            "type": "array",
-            "items": {
-             "type": "object",
-             "properties": {
-              "studioType": {
-               "type": "string"
-              },
-              "id": {
-               "type": "string"
-              },
-              "title": {
-               "type": "object",
-               "propertyNames": {
-                "type": "string"
-               },
-               "additionalProperties": {
-                "type": "string"
-               }
-              },
-              "icon": {
-               "type": "string"
-              },
-              "entry": {
-               "type": "string"
-              },
-              "fileExtensions": {
-               "type": "array",
-               "items": {
-                "type": "string"
-               }
-              },
-              "capabilities": {
-               "type": "array",
-               "items": {
-                "type": "string"
-               }
-              }
-             },
-             "required": [
-              "studioType",
-              "id",
-              "title",
-              "entry"
-             ],
-             "additionalProperties": false
-            }
-           },
-           "commands": {
-            "type": "array",
-            "items": {
-             "type": "object",
-             "properties": {
-              "id": {
-               "type": "string"
-              },
-              "title": {
-               "type": "object",
-               "propertyNames": {
-                "type": "string"
-               },
-               "additionalProperties": {
-                "type": "string"
-               }
-              },
-              "category": {
-               "type": "string"
-              }
-             },
-             "required": [
-              "id",
-              "title"
-             ],
-             "additionalProperties": false
-            }
-           }
-          },
-          "additionalProperties": false
-         }
-        },
-        "required": [
-         "schemaVersion",
-         "id",
-         "version",
-         "name"
-        ],
-        "additionalProperties": false
-       },
-       "enabled": {
-        "type": "boolean"
-       },
-       "tier": {
-        "type": "string",
-        "enum": [
-         "safe",
-         "sandboxed",
-         "native"
-        ]
-       },
-       "settings": {
-        "type": "object",
-        "propertyNames": {
-         "type": "string"
-        },
-        "additionalProperties": {}
-       },
-       "devPath": {
-        "type": "string"
-       },
-       "installedAt": {
-        "type": "integer",
-        "minimum": -9007199254740991,
-        "maximum": 9007199254740991
-       },
-       "grantedPermissions": {
-        "type": "array",
-        "items": {
-         "type": "string"
-        }
-       },
-       "grantedAt": {
-        "type": "integer",
-        "minimum": -9007199254740991,
-        "maximum": 9007199254740991
-       },
-       "error": {
-        "type": "string"
-       },
-       "resolvedStyles": {
-        "type": "array",
-        "items": {
-         "type": "object",
-         "properties": {
-          "path": {
-           "type": "string"
-          },
-          "code": {
-           "type": "string"
-          }
-         },
-         "required": [
-          "path",
-          "code"
-         ],
-         "additionalProperties": false
-        }
-       },
-       "resolvedUISlots": {
-        "type": "array",
-        "items": {
-         "type": "object",
-         "properties": {
-          "slot": {
-           "type": "string"
-          },
-          "id": {
-           "type": "string"
-          },
-          "title": {
-           "type": "string"
-          },
-          "entry": {
-           "type": "string"
-          },
-          "url": {
-           "type": "string"
-          }
-         },
-         "required": [
-          "slot",
-          "id",
-          "title",
-          "entry",
-          "url"
-         ],
-         "additionalProperties": false
-        }
-       },
-       "resolvedStudios": {
-        "type": "array",
-        "items": {
-         "type": "object",
-         "properties": {
-          "pluginId": {
-           "type": "string"
-          },
-          "studioType": {
-           "type": "string"
-          },
-          "id": {
-           "type": "string"
-          },
-          "title": {
-           "type": "object",
-           "propertyNames": {
-            "type": "string"
-           },
-           "additionalProperties": {
-            "type": "string"
-           }
-          },
-          "iconUrl": {
-           "type": "string"
-          },
-          "entry": {
-           "type": "string"
-          },
-          "url": {
-           "type": "string"
-          },
-          "fileExtensions": {
-           "type": "array",
-           "items": {
-            "type": "string"
-           }
-          },
-          "capabilities": {
-           "type": "array",
-           "items": {
-            "type": "string"
-           }
-          }
-         },
-         "required": [
-          "studioType",
-          "id",
-          "title",
-          "entry",
-          "url"
-         ],
-         "additionalProperties": false
-        }
-       }
-      },
-      "required": [
-       "id",
-       "manifest",
-       "enabled",
-       "tier",
-       "installedAt"
-      ],
-      "additionalProperties": false
-     },
-     {
-      "type": "null"
-     }
-    ]
-   }
-  },
   "plugins.mountOpen": {
    "kind": "mutation",
    "dangerous": false,
@@ -56100,6 +54742,11 @@
     "type": "object",
     "properties": {
      "pluginId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+     },
+     "runtimeRevision": {
       "type": "string",
       "minLength": 1,
       "maxLength": 64
@@ -56138,6 +54785,7 @@
     },
     "required": [
      "pluginId",
+     "runtimeRevision",
      "mountId",
      "slot",
      "slotId"
@@ -56472,8 +55120,14 @@
       },
       "additionalProperties": {}
      },
-     "devPath": {
+     "runtimeRevision": {
       "type": "string"
+     },
+     "marketplaceSourceId": {
+      "type": "string"
+     },
+     "requiresMarketplaceInstall": {
+      "type": "boolean"
      },
      "installedAt": {
       "type": "integer",
@@ -56605,6 +55259,7 @@
      "manifest",
      "enabled",
      "tier",
+     "runtimeRevision",
      "installedAt"
     ],
     "additionalProperties": false
@@ -57093,8 +55748,14 @@
       },
       "additionalProperties": {}
      },
-     "devPath": {
+     "runtimeRevision": {
       "type": "string"
+     },
+     "marketplaceSourceId": {
+      "type": "string"
+     },
+     "requiresMarketplaceInstall": {
+      "type": "boolean"
      },
      "installedAt": {
       "type": "integer",
@@ -57226,6 +55887,7 @@
      "manifest",
      "enabled",
      "tier",
+     "runtimeRevision",
      "installedAt"
     ],
     "additionalProperties": false
@@ -57564,8 +56226,14 @@
       },
       "additionalProperties": {}
      },
-     "devPath": {
+     "runtimeRevision": {
       "type": "string"
+     },
+     "marketplaceSourceId": {
+      "type": "string"
+     },
+     "requiresMarketplaceInstall": {
+      "type": "boolean"
      },
      "installedAt": {
       "type": "integer",
@@ -57697,6 +56365,7 @@
      "manifest",
      "enabled",
      "tier",
+     "runtimeRevision",
      "installedAt"
     ],
     "additionalProperties": false
@@ -60211,6 +58880,143 @@
     "type": "boolean"
    }
   },
+  "sideTerminal.listProcesses": {
+   "kind": "query",
+   "dangerous": false,
+   "surfaces": [
+    "chat"
+   ],
+   "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "projectId": {
+      "type": "string",
+      "maxLength": 256
+     },
+     "cwd": {
+      "type": "string",
+      "maxLength": 4096
+     },
+     "explicitCwd": {
+      "type": "boolean"
+     },
+     "tabId": {
+      "type": "string",
+      "maxLength": 256
+     }
+    }
+   },
+   "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "cwd": {
+      "type": "string",
+      "maxLength": 4096
+     },
+     "processes": {
+      "maxItems": 64,
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "pid": {
+         "type": "integer",
+         "minimum": 1,
+         "maximum": 9007199254740991
+        },
+        "ppid": {
+         "type": "integer",
+         "minimum": 0,
+         "maximum": 9007199254740991
+        },
+        "name": {
+         "type": "string",
+         "maxLength": 256
+        },
+        "cmd": {
+         "type": "string",
+         "maxLength": 4096
+        },
+        "cwd": {
+         "type": "string",
+         "maxLength": 4096
+        },
+        "rssBytes": {
+         "type": "number",
+         "minimum": 0
+        },
+        "ports": {
+         "maxItems": 16,
+         "type": "array",
+         "items": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
+         }
+        },
+        "logPath": {
+         "type": "string",
+         "maxLength": 4096
+        },
+        "source": {
+         "type": "string",
+         "enum": [
+          "session",
+          "terminal",
+          "workspace"
+         ]
+        },
+        "children": {
+         "maxItems": 16,
+         "type": "array",
+         "items": {
+          "type": "object",
+          "properties": {
+           "pid": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+           },
+           "name": {
+            "type": "string",
+            "maxLength": 256
+           },
+           "cmd": {
+            "type": "string",
+            "maxLength": 2048
+           }
+          },
+          "required": [
+           "pid",
+           "name",
+           "cmd"
+          ],
+          "additionalProperties": false
+         }
+        }
+       },
+       "required": [
+        "pid",
+        "ppid",
+        "name",
+        "cmd",
+        "rssBytes",
+        "ports",
+        "source",
+        "children"
+       ],
+       "additionalProperties": false
+      }
+     }
+    },
+    "required": [
+     "processes"
+    ],
+    "additionalProperties": false
+   }
+  },
   "sideTerminal.open": {
    "kind": "mutation",
    "dangerous": false,
@@ -60351,6 +59157,59 @@
    "output": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "type": "boolean"
+   }
+  },
+  "sideTerminal.stopProcess": {
+   "kind": "mutation",
+   "dangerous": false,
+   "surfaces": [
+    "chat"
+   ],
+   "input": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "pid": {
+      "type": "integer",
+      "minimum": 2,
+      "maximum": 9007199254740991
+     },
+     "projectId": {
+      "type": "string",
+      "maxLength": 256
+     },
+     "cwd": {
+      "type": "string",
+      "maxLength": 4096
+     },
+     "explicitCwd": {
+      "type": "boolean"
+     },
+     "tabId": {
+      "type": "string",
+      "maxLength": 256
+     }
+    },
+    "required": [
+     "pid"
+    ]
+   },
+   "output": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+     "ok": {
+      "type": "boolean"
+     },
+     "message": {
+      "type": "string",
+      "maxLength": 500
+     }
+    },
+    "required": [
+     "ok"
+    ],
+    "additionalProperties": false
    }
   },
   "sideTerminal.sync": {
@@ -87331,8 +86190,14 @@
       },
       "additionalProperties": {}
      },
-     "devPath": {
+     "runtimeRevision": {
       "type": "string"
+     },
+     "marketplaceSourceId": {
+      "type": "string"
+     },
+     "requiresMarketplaceInstall": {
+      "type": "boolean"
      },
      "installedAt": {
       "type": "integer",
@@ -87464,6 +86329,7 @@
      "manifest",
      "enabled",
      "tier",
+     "runtimeRevision",
      "installedAt"
     ],
     "additionalProperties": false

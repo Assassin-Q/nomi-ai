@@ -88,10 +88,17 @@ func syncPluginSkills(s *Service) {
 		return
 	}
 
-	wanted := map[string]string{}
+	type skillTarget struct {
+		absPath string
+		marker  string
+	}
+	wanted := map[string]skillTarget{}
 	for _, asset := range s.ActiveSkillAssets() {
 		link := pluginSkillLinkName(asset.PluginID, asset.Name)
-		wanted[link] = asset.AbsPath
+		wanted[link] = skillTarget{
+			absPath: asset.AbsPath,
+			marker:  asset.AbsPath + "\n" + asset.RuntimeRevision,
+		}
 	}
 
 	entries, _ := os.ReadDir(skillsRoot)
@@ -109,17 +116,17 @@ func syncPluginSkills(s *Service) {
 		linkPath := filepath.Join(skillsRoot, name)
 		if info, err := os.Lstat(linkPath); err == nil {
 			if info.Mode()&os.ModeSymlink != 0 {
-				if cur, err := os.Readlink(linkPath); err == nil && cur == target {
+				if cur, err := os.Readlink(linkPath); err == nil && cur == target.absPath {
 					continue
 				}
-			} else if marker, err := os.ReadFile(filepath.Join(linkPath, ".plugin-sync-source")); err == nil && string(marker) == target {
+			} else if marker, err := os.ReadFile(filepath.Join(linkPath, ".plugin-sync-source")); err == nil && string(marker) == target.marker {
 				continue
 			}
 			removePluginSkillEntry(linkPath)
 		}
-		if err := os.Symlink(target, linkPath); err != nil {
-			if copyErr := copyDirNoSymlinks(target, linkPath); copyErr == nil {
-				if err := utils.WritePrivateFileAtomic(filepath.Join(linkPath, ".plugin-sync-source"), []byte(target)); err != nil {
+		if err := os.Symlink(target.absPath, linkPath); err != nil {
+			if copyErr := copyDirNoSymlinks(target.absPath, linkPath); copyErr == nil {
+				if err := utils.WritePrivateFileAtomic(filepath.Join(linkPath, ".plugin-sync-source"), []byte(target.marker)); err != nil {
 					log.Printf("[plugin-sync] write skill marker %s: %v", linkPath, err)
 				}
 			}

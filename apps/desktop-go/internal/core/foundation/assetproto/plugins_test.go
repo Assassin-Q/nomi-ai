@@ -95,9 +95,19 @@ func TestServePluginAssetCSPAndRange(t *testing.T) {
 	})(http.NotFoundHandler())
 
 	rec := httptest.NewRecorder()
-	mw.ServeHTTP(rec, httptest.NewRequest("GET", "/__scheme/plugin/pack.test/ui/bg.html", nil))
+	mw.ServeHTTP(rec, httptest.NewRequest("GET", "/__scheme/plugin/pack.test/ui/bg.html?rev=r1", nil))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("html status = %d", rec.Code)
+	}
+	if rec.Header().Get("Last-Modified") != "" {
+		t.Fatalf("expected no Last-Modified on plugin asset, got %q", rec.Header().Get("Last-Modified"))
+	}
+	imsReq := httptest.NewRequest("GET", "/__scheme/plugin/pack.test/ui/bg.html?rev=r2", nil)
+	imsReq.Header.Set("If-Modified-Since", "Wed, 21 Oct 2099 07:28:00 GMT")
+	imsRec := httptest.NewRecorder()
+	mw.ServeHTTP(imsRec, imsReq)
+	if imsRec.Code != http.StatusOK || !strings.Contains(imsRec.Body.String(), "bg") {
+		t.Fatalf("expected 200 with full body despite If-Modified-Since, got code=%d body=%q", imsRec.Code, imsRec.Body.String())
 	}
 	if rec.Header().Get("X-Content-Type-Options") != "nosniff" {
 		t.Fatalf("missing nosniff header")

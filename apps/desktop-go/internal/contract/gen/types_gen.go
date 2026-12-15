@@ -48943,291 +48943,21 @@ type PluginsGrantOutputResolvedStudiosItem struct {
 }
 
 type PluginsGrantOutput struct {
-	Id                 string                                  `json:"id"`
-	Manifest           PluginsGrantOutputManifest              `json:"manifest"`
-	Enabled            bool                                    `json:"enabled"`
-	Tier               PluginsGrantOutputTier                  `json:"tier"`
-	Settings           map[string]any                          `json:"settings,omitempty"`
-	DevPath            *string                                 `json:"devPath,omitempty"`
-	InstalledAt        int64                                   `json:"installedAt"`
-	GrantedPermissions []string                                `json:"grantedPermissions,omitempty"`
-	GrantedAt          *int64                                  `json:"grantedAt,omitempty"`
-	Error              *string                                 `json:"error,omitempty"`
-	ResolvedStyles     []PluginsGrantOutputResolvedStylesItem  `json:"resolvedStyles,omitempty"`
-	ResolvedUISlots    []PluginsGrantOutputResolvedUISlotsItem `json:"resolvedUISlots,omitempty"`
-	ResolvedStudios    []PluginsGrantOutputResolvedStudiosItem `json:"resolvedStudios,omitempty"`
-}
-
-type PluginsInstallDataInput struct {
-	Data any `json:"data"`
-}
-
-// PluginsInstallDataOutputManifestContributesAgentsItemType 枚举：custom | acp | http
-type PluginsInstallDataOutputManifestContributesAgentsItemType = string
-
-const (
-	PluginsInstallDataOutputManifestContributesAgentsItemTypeCustom PluginsInstallDataOutputManifestContributesAgentsItemType = "custom"
-	PluginsInstallDataOutputManifestContributesAgentsItemTypeAcp    PluginsInstallDataOutputManifestContributesAgentsItemType = "acp"
-	PluginsInstallDataOutputManifestContributesAgentsItemTypeHttp   PluginsInstallDataOutputManifestContributesAgentsItemType = "http"
-)
-
-type PluginsInstallDataOutputManifestContributesAgentsItem struct {
-	Type  PluginsInstallDataOutputManifestContributesAgentsItemType `json:"type"`
-	Entry string                                                    `json:"entry"`
-}
-
-// PluginsInstallDataOutputManifestContributesHooksItemRuntime 枚举：declarative | wasm | process | http
-type PluginsInstallDataOutputManifestContributesHooksItemRuntime = string
-
-const (
-	PluginsInstallDataOutputManifestContributesHooksItemRuntimeDeclarative PluginsInstallDataOutputManifestContributesHooksItemRuntime = "declarative"
-	PluginsInstallDataOutputManifestContributesHooksItemRuntimeWasm        PluginsInstallDataOutputManifestContributesHooksItemRuntime = "wasm"
-	PluginsInstallDataOutputManifestContributesHooksItemRuntimeProcess     PluginsInstallDataOutputManifestContributesHooksItemRuntime = "process"
-	PluginsInstallDataOutputManifestContributesHooksItemRuntimeHttp        PluginsInstallDataOutputManifestContributesHooksItemRuntime = "http"
-)
-
-type PluginsInstallDataOutputManifestContributesHooksItem struct {
-	Event   string                                                      `json:"event"`
-	Runtime PluginsInstallDataOutputManifestContributesHooksItemRuntime `json:"runtime"`
-	Entry   string                                                      `json:"entry"`
-}
-
-type PluginsInstallDataOutputManifestContributesUiSlotsItem struct {
-	Slot  string `json:"slot"`
-	Id    string `json:"id"`
-	Title string `json:"title"`
-	Entry string `json:"entry"`
-}
-
-type PluginsInstallDataOutputManifestContributesStudiosItem struct {
-	StudioType     string            `json:"studioType"`
-	Id             string            `json:"id"`
-	Title          map[string]string `json:"title"`
-	Icon           *string           `json:"icon,omitempty"`
-	Entry          string            `json:"entry"`
-	FileExtensions []string          `json:"fileExtensions,omitempty"`
-	Capabilities   []string          `json:"capabilities,omitempty"`
-}
-
-type PluginsInstallDataOutputManifestContributesCommandsItem struct {
-	Id       string            `json:"id"`
-	Title    map[string]string `json:"title"`
-	Category *string           `json:"category,omitempty"`
-}
-
-type PluginsInstallDataOutputManifestContributes struct {
-	Themes      []string                                                  `json:"themes,omitempty"`
-	Styles      []string                                                  `json:"styles,omitempty"`
-	Backgrounds []string                                                  `json:"backgrounds,omitempty"`
-	Layouts     []string                                                  `json:"layouts,omitempty"`
-	Characters  []string                                                  `json:"characters,omitempty"`
-	Agents      []PluginsInstallDataOutputManifestContributesAgentsItem   `json:"agents,omitempty"`
-	Skills      []string                                                  `json:"skills,omitempty"`
-	McpServers  []string                                                  `json:"mcpServers,omitempty"`
-	Hooks       []PluginsInstallDataOutputManifestContributesHooksItem    `json:"hooks,omitempty"`
-	UiSlots     []PluginsInstallDataOutputManifestContributesUiSlotsItem  `json:"uiSlots,omitempty"`
-	Bots        []string                                                  `json:"bots,omitempty"`
-	Connectors  []string                                                  `json:"connectors,omitempty"`
-	Studios     []PluginsInstallDataOutputManifestContributesStudiosItem  `json:"studios,omitempty"`
-	Commands    []PluginsInstallDataOutputManifestContributesCommandsItem `json:"commands,omitempty"`
-}
-
-type PluginsInstallDataOutputManifest struct {
-	SchemaVersion    int64                                        `json:"schemaVersion"`
-	Id               string                                       `json:"id"`
-	Version          string                                       `json:"version"`
-	BridgeApiVersion *string                                      `json:"bridgeApiVersion,omitempty"`
-	Name             map[string]string                            `json:"name"`
-	Description      map[string]string                            `json:"description,omitempty"`
-	Author           *string                                      `json:"author,omitempty"`
-	MinNomiVersion   *string                                      `json:"minNomiVersion,omitempty"`
-	Permissions      []string                                     `json:"permissions,omitempty"`
-	SettingsSchema   map[string]any                               `json:"settingsSchema,omitempty"`
-	Contributes      *PluginsInstallDataOutputManifestContributes `json:"contributes,omitempty"`
-}
-
-// PluginsInstallDataOutputTier 枚举：safe | sandboxed | native
-type PluginsInstallDataOutputTier = string
-
-const (
-	PluginsInstallDataOutputTierSafe      PluginsInstallDataOutputTier = "safe"
-	PluginsInstallDataOutputTierSandboxed PluginsInstallDataOutputTier = "sandboxed"
-	PluginsInstallDataOutputTierNative    PluginsInstallDataOutputTier = "native"
-)
-
-type PluginsInstallDataOutputResolvedStylesItem struct {
-	Path string `json:"path"`
-	Code string `json:"code"`
-}
-
-type PluginsInstallDataOutputResolvedUISlotsItem struct {
-	Slot  string `json:"slot"`
-	Id    string `json:"id"`
-	Title string `json:"title"`
-	Entry string `json:"entry"`
-	Url   string `json:"url"`
-}
-
-type PluginsInstallDataOutputResolvedStudiosItem struct {
-	PluginId       *string           `json:"pluginId,omitempty"`
-	StudioType     string            `json:"studioType"`
-	Id             string            `json:"id"`
-	Title          map[string]string `json:"title"`
-	IconUrl        *string           `json:"iconUrl,omitempty"`
-	Entry          string            `json:"entry"`
-	Url            string            `json:"url"`
-	FileExtensions []string          `json:"fileExtensions,omitempty"`
-	Capabilities   []string          `json:"capabilities,omitempty"`
-}
-
-type PluginsInstallDataOutput struct {
-	Id                 string                                        `json:"id"`
-	Manifest           PluginsInstallDataOutputManifest              `json:"manifest"`
-	Enabled            bool                                          `json:"enabled"`
-	Tier               PluginsInstallDataOutputTier                  `json:"tier"`
-	Settings           map[string]any                                `json:"settings,omitempty"`
-	DevPath            *string                                       `json:"devPath,omitempty"`
-	InstalledAt        int64                                         `json:"installedAt"`
-	GrantedPermissions []string                                      `json:"grantedPermissions,omitempty"`
-	GrantedAt          *int64                                        `json:"grantedAt,omitempty"`
-	Error              *string                                       `json:"error,omitempty"`
-	ResolvedStyles     []PluginsInstallDataOutputResolvedStylesItem  `json:"resolvedStyles,omitempty"`
-	ResolvedUISlots    []PluginsInstallDataOutputResolvedUISlotsItem `json:"resolvedUISlots,omitempty"`
-	ResolvedStudios    []PluginsInstallDataOutputResolvedStudiosItem `json:"resolvedStudios,omitempty"`
-}
-
-// PluginsInstallFileOutputManifestContributesAgentsItemType 枚举：custom | acp | http
-type PluginsInstallFileOutputManifestContributesAgentsItemType = string
-
-const (
-	PluginsInstallFileOutputManifestContributesAgentsItemTypeCustom PluginsInstallFileOutputManifestContributesAgentsItemType = "custom"
-	PluginsInstallFileOutputManifestContributesAgentsItemTypeAcp    PluginsInstallFileOutputManifestContributesAgentsItemType = "acp"
-	PluginsInstallFileOutputManifestContributesAgentsItemTypeHttp   PluginsInstallFileOutputManifestContributesAgentsItemType = "http"
-)
-
-type PluginsInstallFileOutputManifestContributesAgentsItem struct {
-	Type  PluginsInstallFileOutputManifestContributesAgentsItemType `json:"type"`
-	Entry string                                                    `json:"entry"`
-}
-
-// PluginsInstallFileOutputManifestContributesHooksItemRuntime 枚举：declarative | wasm | process | http
-type PluginsInstallFileOutputManifestContributesHooksItemRuntime = string
-
-const (
-	PluginsInstallFileOutputManifestContributesHooksItemRuntimeDeclarative PluginsInstallFileOutputManifestContributesHooksItemRuntime = "declarative"
-	PluginsInstallFileOutputManifestContributesHooksItemRuntimeWasm        PluginsInstallFileOutputManifestContributesHooksItemRuntime = "wasm"
-	PluginsInstallFileOutputManifestContributesHooksItemRuntimeProcess     PluginsInstallFileOutputManifestContributesHooksItemRuntime = "process"
-	PluginsInstallFileOutputManifestContributesHooksItemRuntimeHttp        PluginsInstallFileOutputManifestContributesHooksItemRuntime = "http"
-)
-
-type PluginsInstallFileOutputManifestContributesHooksItem struct {
-	Event   string                                                      `json:"event"`
-	Runtime PluginsInstallFileOutputManifestContributesHooksItemRuntime `json:"runtime"`
-	Entry   string                                                      `json:"entry"`
-}
-
-type PluginsInstallFileOutputManifestContributesUiSlotsItem struct {
-	Slot  string `json:"slot"`
-	Id    string `json:"id"`
-	Title string `json:"title"`
-	Entry string `json:"entry"`
-}
-
-type PluginsInstallFileOutputManifestContributesStudiosItem struct {
-	StudioType     string            `json:"studioType"`
-	Id             string            `json:"id"`
-	Title          map[string]string `json:"title"`
-	Icon           *string           `json:"icon,omitempty"`
-	Entry          string            `json:"entry"`
-	FileExtensions []string          `json:"fileExtensions,omitempty"`
-	Capabilities   []string          `json:"capabilities,omitempty"`
-}
-
-type PluginsInstallFileOutputManifestContributesCommandsItem struct {
-	Id       string            `json:"id"`
-	Title    map[string]string `json:"title"`
-	Category *string           `json:"category,omitempty"`
-}
-
-type PluginsInstallFileOutputManifestContributes struct {
-	Themes      []string                                                  `json:"themes,omitempty"`
-	Styles      []string                                                  `json:"styles,omitempty"`
-	Backgrounds []string                                                  `json:"backgrounds,omitempty"`
-	Layouts     []string                                                  `json:"layouts,omitempty"`
-	Characters  []string                                                  `json:"characters,omitempty"`
-	Agents      []PluginsInstallFileOutputManifestContributesAgentsItem   `json:"agents,omitempty"`
-	Skills      []string                                                  `json:"skills,omitempty"`
-	McpServers  []string                                                  `json:"mcpServers,omitempty"`
-	Hooks       []PluginsInstallFileOutputManifestContributesHooksItem    `json:"hooks,omitempty"`
-	UiSlots     []PluginsInstallFileOutputManifestContributesUiSlotsItem  `json:"uiSlots,omitempty"`
-	Bots        []string                                                  `json:"bots,omitempty"`
-	Connectors  []string                                                  `json:"connectors,omitempty"`
-	Studios     []PluginsInstallFileOutputManifestContributesStudiosItem  `json:"studios,omitempty"`
-	Commands    []PluginsInstallFileOutputManifestContributesCommandsItem `json:"commands,omitempty"`
-}
-
-type PluginsInstallFileOutputManifest struct {
-	SchemaVersion    int64                                        `json:"schemaVersion"`
-	Id               string                                       `json:"id"`
-	Version          string                                       `json:"version"`
-	BridgeApiVersion *string                                      `json:"bridgeApiVersion,omitempty"`
-	Name             map[string]string                            `json:"name"`
-	Description      map[string]string                            `json:"description,omitempty"`
-	Author           *string                                      `json:"author,omitempty"`
-	MinNomiVersion   *string                                      `json:"minNomiVersion,omitempty"`
-	Permissions      []string                                     `json:"permissions,omitempty"`
-	SettingsSchema   map[string]any                               `json:"settingsSchema,omitempty"`
-	Contributes      *PluginsInstallFileOutputManifestContributes `json:"contributes,omitempty"`
-}
-
-// PluginsInstallFileOutputTier 枚举：safe | sandboxed | native
-type PluginsInstallFileOutputTier = string
-
-const (
-	PluginsInstallFileOutputTierSafe      PluginsInstallFileOutputTier = "safe"
-	PluginsInstallFileOutputTierSandboxed PluginsInstallFileOutputTier = "sandboxed"
-	PluginsInstallFileOutputTierNative    PluginsInstallFileOutputTier = "native"
-)
-
-type PluginsInstallFileOutputResolvedStylesItem struct {
-	Path string `json:"path"`
-	Code string `json:"code"`
-}
-
-type PluginsInstallFileOutputResolvedUISlotsItem struct {
-	Slot  string `json:"slot"`
-	Id    string `json:"id"`
-	Title string `json:"title"`
-	Entry string `json:"entry"`
-	Url   string `json:"url"`
-}
-
-type PluginsInstallFileOutputResolvedStudiosItem struct {
-	PluginId       *string           `json:"pluginId,omitempty"`
-	StudioType     string            `json:"studioType"`
-	Id             string            `json:"id"`
-	Title          map[string]string `json:"title"`
-	IconUrl        *string           `json:"iconUrl,omitempty"`
-	Entry          string            `json:"entry"`
-	Url            string            `json:"url"`
-	FileExtensions []string          `json:"fileExtensions,omitempty"`
-	Capabilities   []string          `json:"capabilities,omitempty"`
-}
-
-type PluginsInstallFileOutput struct {
-	Id                 string                                        `json:"id"`
-	Manifest           PluginsInstallFileOutputManifest              `json:"manifest"`
-	Enabled            bool                                          `json:"enabled"`
-	Tier               PluginsInstallFileOutputTier                  `json:"tier"`
-	Settings           map[string]any                                `json:"settings,omitempty"`
-	DevPath            *string                                       `json:"devPath,omitempty"`
-	InstalledAt        int64                                         `json:"installedAt"`
-	GrantedPermissions []string                                      `json:"grantedPermissions,omitempty"`
-	GrantedAt          *int64                                        `json:"grantedAt,omitempty"`
-	Error              *string                                       `json:"error,omitempty"`
-	ResolvedStyles     []PluginsInstallFileOutputResolvedStylesItem  `json:"resolvedStyles,omitempty"`
-	ResolvedUISlots    []PluginsInstallFileOutputResolvedUISlotsItem `json:"resolvedUISlots,omitempty"`
-	ResolvedStudios    []PluginsInstallFileOutputResolvedStudiosItem `json:"resolvedStudios,omitempty"`
+	Id                         string                                  `json:"id"`
+	Manifest                   PluginsGrantOutputManifest              `json:"manifest"`
+	Enabled                    bool                                    `json:"enabled"`
+	Tier                       PluginsGrantOutputTier                  `json:"tier"`
+	Settings                   map[string]any                          `json:"settings,omitempty"`
+	RuntimeRevision            string                                  `json:"runtimeRevision"`
+	MarketplaceSourceId        *string                                 `json:"marketplaceSourceId,omitempty"`
+	RequiresMarketplaceInstall *bool                                   `json:"requiresMarketplaceInstall,omitempty"`
+	InstalledAt                int64                                   `json:"installedAt"`
+	GrantedPermissions         []string                                `json:"grantedPermissions,omitempty"`
+	GrantedAt                  *int64                                  `json:"grantedAt,omitempty"`
+	Error                      *string                                 `json:"error,omitempty"`
+	ResolvedStyles             []PluginsGrantOutputResolvedStylesItem  `json:"resolvedStyles,omitempty"`
+	ResolvedUISlots            []PluginsGrantOutputResolvedUISlotsItem `json:"resolvedUISlots,omitempty"`
+	ResolvedStudios            []PluginsGrantOutputResolvedStudiosItem `json:"resolvedStudios,omitempty"`
 }
 
 type PluginsInstallFromMarketplaceInput struct {
@@ -49355,19 +49085,21 @@ type PluginsInstallFromMarketplaceOutputResolvedStudiosItem struct {
 }
 
 type PluginsInstallFromMarketplaceOutput struct {
-	Id                 string                                                   `json:"id"`
-	Manifest           PluginsInstallFromMarketplaceOutputManifest              `json:"manifest"`
-	Enabled            bool                                                     `json:"enabled"`
-	Tier               PluginsInstallFromMarketplaceOutputTier                  `json:"tier"`
-	Settings           map[string]any                                           `json:"settings,omitempty"`
-	DevPath            *string                                                  `json:"devPath,omitempty"`
-	InstalledAt        int64                                                    `json:"installedAt"`
-	GrantedPermissions []string                                                 `json:"grantedPermissions,omitempty"`
-	GrantedAt          *int64                                                   `json:"grantedAt,omitempty"`
-	Error              *string                                                  `json:"error,omitempty"`
-	ResolvedStyles     []PluginsInstallFromMarketplaceOutputResolvedStylesItem  `json:"resolvedStyles,omitempty"`
-	ResolvedUISlots    []PluginsInstallFromMarketplaceOutputResolvedUISlotsItem `json:"resolvedUISlots,omitempty"`
-	ResolvedStudios    []PluginsInstallFromMarketplaceOutputResolvedStudiosItem `json:"resolvedStudios,omitempty"`
+	Id                         string                                                   `json:"id"`
+	Manifest                   PluginsInstallFromMarketplaceOutputManifest              `json:"manifest"`
+	Enabled                    bool                                                     `json:"enabled"`
+	Tier                       PluginsInstallFromMarketplaceOutputTier                  `json:"tier"`
+	Settings                   map[string]any                                           `json:"settings,omitempty"`
+	RuntimeRevision            string                                                   `json:"runtimeRevision"`
+	MarketplaceSourceId        *string                                                  `json:"marketplaceSourceId,omitempty"`
+	RequiresMarketplaceInstall *bool                                                    `json:"requiresMarketplaceInstall,omitempty"`
+	InstalledAt                int64                                                    `json:"installedAt"`
+	GrantedPermissions         []string                                                 `json:"grantedPermissions,omitempty"`
+	GrantedAt                  *int64                                                   `json:"grantedAt,omitempty"`
+	Error                      *string                                                  `json:"error,omitempty"`
+	ResolvedStyles             []PluginsInstallFromMarketplaceOutputResolvedStylesItem  `json:"resolvedStyles,omitempty"`
+	ResolvedUISlots            []PluginsInstallFromMarketplaceOutputResolvedUISlotsItem `json:"resolvedUISlots,omitempty"`
+	ResolvedStudios            []PluginsInstallFromMarketplaceOutputResolvedStudiosItem `json:"resolvedStudios,omitempty"`
 }
 
 // PluginsListOutputItemManifestContributesAgentsItemType 枚举：custom | acp | http
@@ -49489,19 +49221,21 @@ type PluginsListOutputItemResolvedStudiosItem struct {
 }
 
 type PluginsListOutputItem struct {
-	Id                 string                                     `json:"id"`
-	Manifest           PluginsListOutputItemManifest              `json:"manifest"`
-	Enabled            bool                                       `json:"enabled"`
-	Tier               PluginsListOutputItemTier                  `json:"tier"`
-	Settings           map[string]any                             `json:"settings,omitempty"`
-	DevPath            *string                                    `json:"devPath,omitempty"`
-	InstalledAt        int64                                      `json:"installedAt"`
-	GrantedPermissions []string                                   `json:"grantedPermissions,omitempty"`
-	GrantedAt          *int64                                     `json:"grantedAt,omitempty"`
-	Error              *string                                    `json:"error,omitempty"`
-	ResolvedStyles     []PluginsListOutputItemResolvedStylesItem  `json:"resolvedStyles,omitempty"`
-	ResolvedUISlots    []PluginsListOutputItemResolvedUISlotsItem `json:"resolvedUISlots,omitempty"`
-	ResolvedStudios    []PluginsListOutputItemResolvedStudiosItem `json:"resolvedStudios,omitempty"`
+	Id                         string                                     `json:"id"`
+	Manifest                   PluginsListOutputItemManifest              `json:"manifest"`
+	Enabled                    bool                                       `json:"enabled"`
+	Tier                       PluginsListOutputItemTier                  `json:"tier"`
+	Settings                   map[string]any                             `json:"settings,omitempty"`
+	RuntimeRevision            string                                     `json:"runtimeRevision"`
+	MarketplaceSourceId        *string                                    `json:"marketplaceSourceId,omitempty"`
+	RequiresMarketplaceInstall *bool                                      `json:"requiresMarketplaceInstall,omitempty"`
+	InstalledAt                int64                                      `json:"installedAt"`
+	GrantedPermissions         []string                                   `json:"grantedPermissions,omitempty"`
+	GrantedAt                  *int64                                     `json:"grantedAt,omitempty"`
+	Error                      *string                                    `json:"error,omitempty"`
+	ResolvedStyles             []PluginsListOutputItemResolvedStylesItem  `json:"resolvedStyles,omitempty"`
+	ResolvedUISlots            []PluginsListOutputItemResolvedUISlotsItem `json:"resolvedUISlots,omitempty"`
+	ResolvedStudios            []PluginsListOutputItemResolvedStudiosItem `json:"resolvedStudios,omitempty"`
 }
 
 type PluginsMarketplaceCatalogOutputEntriesItem struct {
@@ -49541,149 +49275,16 @@ type PluginsMountCloseInput struct {
 	MountId string `json:"mountId"`
 }
 
-// PluginsMountDevOutputManifestContributesAgentsItemType 枚举：custom | acp | http
-type PluginsMountDevOutputManifestContributesAgentsItemType = string
-
-const (
-	PluginsMountDevOutputManifestContributesAgentsItemTypeCustom PluginsMountDevOutputManifestContributesAgentsItemType = "custom"
-	PluginsMountDevOutputManifestContributesAgentsItemTypeAcp    PluginsMountDevOutputManifestContributesAgentsItemType = "acp"
-	PluginsMountDevOutputManifestContributesAgentsItemTypeHttp   PluginsMountDevOutputManifestContributesAgentsItemType = "http"
-)
-
-type PluginsMountDevOutputManifestContributesAgentsItem struct {
-	Type  PluginsMountDevOutputManifestContributesAgentsItemType `json:"type"`
-	Entry string                                                 `json:"entry"`
-}
-
-// PluginsMountDevOutputManifestContributesHooksItemRuntime 枚举：declarative | wasm | process | http
-type PluginsMountDevOutputManifestContributesHooksItemRuntime = string
-
-const (
-	PluginsMountDevOutputManifestContributesHooksItemRuntimeDeclarative PluginsMountDevOutputManifestContributesHooksItemRuntime = "declarative"
-	PluginsMountDevOutputManifestContributesHooksItemRuntimeWasm        PluginsMountDevOutputManifestContributesHooksItemRuntime = "wasm"
-	PluginsMountDevOutputManifestContributesHooksItemRuntimeProcess     PluginsMountDevOutputManifestContributesHooksItemRuntime = "process"
-	PluginsMountDevOutputManifestContributesHooksItemRuntimeHttp        PluginsMountDevOutputManifestContributesHooksItemRuntime = "http"
-)
-
-type PluginsMountDevOutputManifestContributesHooksItem struct {
-	Event   string                                                   `json:"event"`
-	Runtime PluginsMountDevOutputManifestContributesHooksItemRuntime `json:"runtime"`
-	Entry   string                                                   `json:"entry"`
-}
-
-type PluginsMountDevOutputManifestContributesUiSlotsItem struct {
-	Slot  string `json:"slot"`
-	Id    string `json:"id"`
-	Title string `json:"title"`
-	Entry string `json:"entry"`
-}
-
-type PluginsMountDevOutputManifestContributesStudiosItem struct {
-	StudioType     string            `json:"studioType"`
-	Id             string            `json:"id"`
-	Title          map[string]string `json:"title"`
-	Icon           *string           `json:"icon,omitempty"`
-	Entry          string            `json:"entry"`
-	FileExtensions []string          `json:"fileExtensions,omitempty"`
-	Capabilities   []string          `json:"capabilities,omitempty"`
-}
-
-type PluginsMountDevOutputManifestContributesCommandsItem struct {
-	Id       string            `json:"id"`
-	Title    map[string]string `json:"title"`
-	Category *string           `json:"category,omitempty"`
-}
-
-type PluginsMountDevOutputManifestContributes struct {
-	Themes      []string                                               `json:"themes,omitempty"`
-	Styles      []string                                               `json:"styles,omitempty"`
-	Backgrounds []string                                               `json:"backgrounds,omitempty"`
-	Layouts     []string                                               `json:"layouts,omitempty"`
-	Characters  []string                                               `json:"characters,omitempty"`
-	Agents      []PluginsMountDevOutputManifestContributesAgentsItem   `json:"agents,omitempty"`
-	Skills      []string                                               `json:"skills,omitempty"`
-	McpServers  []string                                               `json:"mcpServers,omitempty"`
-	Hooks       []PluginsMountDevOutputManifestContributesHooksItem    `json:"hooks,omitempty"`
-	UiSlots     []PluginsMountDevOutputManifestContributesUiSlotsItem  `json:"uiSlots,omitempty"`
-	Bots        []string                                               `json:"bots,omitempty"`
-	Connectors  []string                                               `json:"connectors,omitempty"`
-	Studios     []PluginsMountDevOutputManifestContributesStudiosItem  `json:"studios,omitempty"`
-	Commands    []PluginsMountDevOutputManifestContributesCommandsItem `json:"commands,omitempty"`
-}
-
-type PluginsMountDevOutputManifest struct {
-	SchemaVersion    int64                                     `json:"schemaVersion"`
-	Id               string                                    `json:"id"`
-	Version          string                                    `json:"version"`
-	BridgeApiVersion *string                                   `json:"bridgeApiVersion,omitempty"`
-	Name             map[string]string                         `json:"name"`
-	Description      map[string]string                         `json:"description,omitempty"`
-	Author           *string                                   `json:"author,omitempty"`
-	MinNomiVersion   *string                                   `json:"minNomiVersion,omitempty"`
-	Permissions      []string                                  `json:"permissions,omitempty"`
-	SettingsSchema   map[string]any                            `json:"settingsSchema,omitempty"`
-	Contributes      *PluginsMountDevOutputManifestContributes `json:"contributes,omitempty"`
-}
-
-// PluginsMountDevOutputTier 枚举：safe | sandboxed | native
-type PluginsMountDevOutputTier = string
-
-const (
-	PluginsMountDevOutputTierSafe      PluginsMountDevOutputTier = "safe"
-	PluginsMountDevOutputTierSandboxed PluginsMountDevOutputTier = "sandboxed"
-	PluginsMountDevOutputTierNative    PluginsMountDevOutputTier = "native"
-)
-
-type PluginsMountDevOutputResolvedStylesItem struct {
-	Path string `json:"path"`
-	Code string `json:"code"`
-}
-
-type PluginsMountDevOutputResolvedUISlotsItem struct {
-	Slot  string `json:"slot"`
-	Id    string `json:"id"`
-	Title string `json:"title"`
-	Entry string `json:"entry"`
-	Url   string `json:"url"`
-}
-
-type PluginsMountDevOutputResolvedStudiosItem struct {
-	PluginId       *string           `json:"pluginId,omitempty"`
-	StudioType     string            `json:"studioType"`
-	Id             string            `json:"id"`
-	Title          map[string]string `json:"title"`
-	IconUrl        *string           `json:"iconUrl,omitempty"`
-	Entry          string            `json:"entry"`
-	Url            string            `json:"url"`
-	FileExtensions []string          `json:"fileExtensions,omitempty"`
-	Capabilities   []string          `json:"capabilities,omitempty"`
-}
-
-type PluginsMountDevOutput struct {
-	Id                 string                                     `json:"id"`
-	Manifest           PluginsMountDevOutputManifest              `json:"manifest"`
-	Enabled            bool                                       `json:"enabled"`
-	Tier               PluginsMountDevOutputTier                  `json:"tier"`
-	Settings           map[string]any                             `json:"settings,omitempty"`
-	DevPath            *string                                    `json:"devPath,omitempty"`
-	InstalledAt        int64                                      `json:"installedAt"`
-	GrantedPermissions []string                                   `json:"grantedPermissions,omitempty"`
-	GrantedAt          *int64                                     `json:"grantedAt,omitempty"`
-	Error              *string                                    `json:"error,omitempty"`
-	ResolvedStyles     []PluginsMountDevOutputResolvedStylesItem  `json:"resolvedStyles,omitempty"`
-	ResolvedUISlots    []PluginsMountDevOutputResolvedUISlotsItem `json:"resolvedUISlots,omitempty"`
-	ResolvedStudios    []PluginsMountDevOutputResolvedStudiosItem `json:"resolvedStudios,omitempty"`
-}
-
 type PluginsMountOpenInput struct {
-	PluginId   string  `json:"pluginId"`
-	MountId    string  `json:"mountId"`
-	Slot       string  `json:"slot"`
-	SlotId     string  `json:"slotId"`
-	DocId      *string `json:"docId,omitempty"`
-	ProjectId  *string `json:"projectId,omitempty"`
-	SessionId  *string `json:"sessionId,omitempty"`
-	StudioType *string `json:"studioType,omitempty"`
+	PluginId        string  `json:"pluginId"`
+	RuntimeRevision string  `json:"runtimeRevision"`
+	MountId         string  `json:"mountId"`
+	Slot            string  `json:"slot"`
+	SlotId          string  `json:"slotId"`
+	DocId           *string `json:"docId,omitempty"`
+	ProjectId       *string `json:"projectId,omitempty"`
+	SessionId       *string `json:"sessionId,omitempty"`
+	StudioType      *string `json:"studioType,omitempty"`
 }
 
 type PluginsReloadInput struct {
@@ -49809,19 +49410,21 @@ type PluginsReloadOutputResolvedStudiosItem struct {
 }
 
 type PluginsReloadOutput struct {
-	Id                 string                                   `json:"id"`
-	Manifest           PluginsReloadOutputManifest              `json:"manifest"`
-	Enabled            bool                                     `json:"enabled"`
-	Tier               PluginsReloadOutputTier                  `json:"tier"`
-	Settings           map[string]any                           `json:"settings,omitempty"`
-	DevPath            *string                                  `json:"devPath,omitempty"`
-	InstalledAt        int64                                    `json:"installedAt"`
-	GrantedPermissions []string                                 `json:"grantedPermissions,omitempty"`
-	GrantedAt          *int64                                   `json:"grantedAt,omitempty"`
-	Error              *string                                  `json:"error,omitempty"`
-	ResolvedStyles     []PluginsReloadOutputResolvedStylesItem  `json:"resolvedStyles,omitempty"`
-	ResolvedUISlots    []PluginsReloadOutputResolvedUISlotsItem `json:"resolvedUISlots,omitempty"`
-	ResolvedStudios    []PluginsReloadOutputResolvedStudiosItem `json:"resolvedStudios,omitempty"`
+	Id                         string                                   `json:"id"`
+	Manifest                   PluginsReloadOutputManifest              `json:"manifest"`
+	Enabled                    bool                                     `json:"enabled"`
+	Tier                       PluginsReloadOutputTier                  `json:"tier"`
+	Settings                   map[string]any                           `json:"settings,omitempty"`
+	RuntimeRevision            string                                   `json:"runtimeRevision"`
+	MarketplaceSourceId        *string                                  `json:"marketplaceSourceId,omitempty"`
+	RequiresMarketplaceInstall *bool                                    `json:"requiresMarketplaceInstall,omitempty"`
+	InstalledAt                int64                                    `json:"installedAt"`
+	GrantedPermissions         []string                                 `json:"grantedPermissions,omitempty"`
+	GrantedAt                  *int64                                   `json:"grantedAt,omitempty"`
+	Error                      *string                                  `json:"error,omitempty"`
+	ResolvedStyles             []PluginsReloadOutputResolvedStylesItem  `json:"resolvedStyles,omitempty"`
+	ResolvedUISlots            []PluginsReloadOutputResolvedUISlotsItem `json:"resolvedUISlots,omitempty"`
+	ResolvedStudios            []PluginsReloadOutputResolvedStudiosItem `json:"resolvedStudios,omitempty"`
 }
 
 type PluginsSaveLoopbackMarketplaceSourceInput struct {
@@ -49984,19 +49587,21 @@ type PluginsSetEnabledOutputResolvedStudiosItem struct {
 }
 
 type PluginsSetEnabledOutput struct {
-	Id                 string                                       `json:"id"`
-	Manifest           PluginsSetEnabledOutputManifest              `json:"manifest"`
-	Enabled            bool                                         `json:"enabled"`
-	Tier               PluginsSetEnabledOutputTier                  `json:"tier"`
-	Settings           map[string]any                               `json:"settings,omitempty"`
-	DevPath            *string                                      `json:"devPath,omitempty"`
-	InstalledAt        int64                                        `json:"installedAt"`
-	GrantedPermissions []string                                     `json:"grantedPermissions,omitempty"`
-	GrantedAt          *int64                                       `json:"grantedAt,omitempty"`
-	Error              *string                                      `json:"error,omitempty"`
-	ResolvedStyles     []PluginsSetEnabledOutputResolvedStylesItem  `json:"resolvedStyles,omitempty"`
-	ResolvedUISlots    []PluginsSetEnabledOutputResolvedUISlotsItem `json:"resolvedUISlots,omitempty"`
-	ResolvedStudios    []PluginsSetEnabledOutputResolvedStudiosItem `json:"resolvedStudios,omitempty"`
+	Id                         string                                       `json:"id"`
+	Manifest                   PluginsSetEnabledOutputManifest              `json:"manifest"`
+	Enabled                    bool                                         `json:"enabled"`
+	Tier                       PluginsSetEnabledOutputTier                  `json:"tier"`
+	Settings                   map[string]any                               `json:"settings,omitempty"`
+	RuntimeRevision            string                                       `json:"runtimeRevision"`
+	MarketplaceSourceId        *string                                      `json:"marketplaceSourceId,omitempty"`
+	RequiresMarketplaceInstall *bool                                        `json:"requiresMarketplaceInstall,omitempty"`
+	InstalledAt                int64                                        `json:"installedAt"`
+	GrantedPermissions         []string                                     `json:"grantedPermissions,omitempty"`
+	GrantedAt                  *int64                                       `json:"grantedAt,omitempty"`
+	Error                      *string                                      `json:"error,omitempty"`
+	ResolvedStyles             []PluginsSetEnabledOutputResolvedStylesItem  `json:"resolvedStyles,omitempty"`
+	ResolvedUISlots            []PluginsSetEnabledOutputResolvedUISlotsItem `json:"resolvedUISlots,omitempty"`
+	ResolvedStudios            []PluginsSetEnabledOutputResolvedStudiosItem `json:"resolvedStudios,omitempty"`
 }
 
 type PluginsSetSettingsInput struct {
@@ -50123,19 +49728,21 @@ type PluginsSetSettingsOutputResolvedStudiosItem struct {
 }
 
 type PluginsSetSettingsOutput struct {
-	Id                 string                                        `json:"id"`
-	Manifest           PluginsSetSettingsOutputManifest              `json:"manifest"`
-	Enabled            bool                                          `json:"enabled"`
-	Tier               PluginsSetSettingsOutputTier                  `json:"tier"`
-	Settings           map[string]any                                `json:"settings,omitempty"`
-	DevPath            *string                                       `json:"devPath,omitempty"`
-	InstalledAt        int64                                         `json:"installedAt"`
-	GrantedPermissions []string                                      `json:"grantedPermissions,omitempty"`
-	GrantedAt          *int64                                        `json:"grantedAt,omitempty"`
-	Error              *string                                       `json:"error,omitempty"`
-	ResolvedStyles     []PluginsSetSettingsOutputResolvedStylesItem  `json:"resolvedStyles,omitempty"`
-	ResolvedUISlots    []PluginsSetSettingsOutputResolvedUISlotsItem `json:"resolvedUISlots,omitempty"`
-	ResolvedStudios    []PluginsSetSettingsOutputResolvedStudiosItem `json:"resolvedStudios,omitempty"`
+	Id                         string                                        `json:"id"`
+	Manifest                   PluginsSetSettingsOutputManifest              `json:"manifest"`
+	Enabled                    bool                                          `json:"enabled"`
+	Tier                       PluginsSetSettingsOutputTier                  `json:"tier"`
+	Settings                   map[string]any                                `json:"settings,omitempty"`
+	RuntimeRevision            string                                        `json:"runtimeRevision"`
+	MarketplaceSourceId        *string                                       `json:"marketplaceSourceId,omitempty"`
+	RequiresMarketplaceInstall *bool                                         `json:"requiresMarketplaceInstall,omitempty"`
+	InstalledAt                int64                                         `json:"installedAt"`
+	GrantedPermissions         []string                                      `json:"grantedPermissions,omitempty"`
+	GrantedAt                  *int64                                        `json:"grantedAt,omitempty"`
+	Error                      *string                                       `json:"error,omitempty"`
+	ResolvedStyles             []PluginsSetSettingsOutputResolvedStylesItem  `json:"resolvedStyles,omitempty"`
+	ResolvedUISlots            []PluginsSetSettingsOutputResolvedUISlotsItem `json:"resolvedUISlots,omitempty"`
+	ResolvedStudios            []PluginsSetSettingsOutputResolvedStudiosItem `json:"resolvedStudios,omitempty"`
 }
 
 type PluginsUninstallInput struct {
@@ -53313,6 +52920,46 @@ type SideTerminalCloseInput struct {
 	Generation *int64 `json:"generation,omitempty"`
 }
 
+type SideTerminalListProcessesInput struct {
+	ProjectId   *string `json:"projectId,omitempty"`
+	Cwd         *string `json:"cwd,omitempty"`
+	ExplicitCwd *bool   `json:"explicitCwd,omitempty"`
+	TabId       *string `json:"tabId,omitempty"`
+}
+
+// SideTerminalListProcessesOutputProcessesItemSource 枚举：session | terminal | workspace
+type SideTerminalListProcessesOutputProcessesItemSource = string
+
+const (
+	SideTerminalListProcessesOutputProcessesItemSourceSession   SideTerminalListProcessesOutputProcessesItemSource = "session"
+	SideTerminalListProcessesOutputProcessesItemSourceTerminal  SideTerminalListProcessesOutputProcessesItemSource = "terminal"
+	SideTerminalListProcessesOutputProcessesItemSourceWorkspace SideTerminalListProcessesOutputProcessesItemSource = "workspace"
+)
+
+type SideTerminalListProcessesOutputProcessesItemChildrenItem struct {
+	Pid  int64  `json:"pid"`
+	Name string `json:"name"`
+	Cmd  string `json:"cmd"`
+}
+
+type SideTerminalListProcessesOutputProcessesItem struct {
+	Pid      int64                                                      `json:"pid"`
+	Ppid     int64                                                      `json:"ppid"`
+	Name     string                                                     `json:"name"`
+	Cmd      string                                                     `json:"cmd"`
+	Cwd      *string                                                    `json:"cwd,omitempty"`
+	RssBytes float64                                                    `json:"rssBytes"`
+	Ports    []int64                                                    `json:"ports"`
+	LogPath  *string                                                    `json:"logPath,omitempty"`
+	Source   SideTerminalListProcessesOutputProcessesItemSource         `json:"source"`
+	Children []SideTerminalListProcessesOutputProcessesItemChildrenItem `json:"children"`
+}
+
+type SideTerminalListProcessesOutput struct {
+	Cwd       *string                                        `json:"cwd,omitempty"`
+	Processes []SideTerminalListProcessesOutputProcessesItem `json:"processes"`
+}
+
 type SideTerminalOpenInput struct {
 	Id          string  `json:"id"`
 	ProjectId   *string `json:"projectId,omitempty"`
@@ -53351,6 +52998,19 @@ type SideTerminalResizeInput struct {
 	Cols       int64  `json:"cols"`
 	Rows       int64  `json:"rows"`
 	Generation *int64 `json:"generation,omitempty"`
+}
+
+type SideTerminalStopProcessInput struct {
+	Pid         int64   `json:"pid"`
+	ProjectId   *string `json:"projectId,omitempty"`
+	Cwd         *string `json:"cwd,omitempty"`
+	ExplicitCwd *bool   `json:"explicitCwd,omitempty"`
+	TabId       *string `json:"tabId,omitempty"`
+}
+
+type SideTerminalStopProcessOutput struct {
+	Ok      bool    `json:"ok"`
+	Message *string `json:"message,omitempty"`
 }
 
 type SideTerminalSyncInput struct {
@@ -76638,19 +76298,21 @@ type EventPluginsChangedItemResolvedStudiosItem struct {
 }
 
 type EventPluginsChangedItem struct {
-	Id                 string                                       `json:"id"`
-	Manifest           EventPluginsChangedItemManifest              `json:"manifest"`
-	Enabled            bool                                         `json:"enabled"`
-	Tier               EventPluginsChangedItemTier                  `json:"tier"`
-	Settings           map[string]any                               `json:"settings,omitempty"`
-	DevPath            *string                                      `json:"devPath,omitempty"`
-	InstalledAt        int64                                        `json:"installedAt"`
-	GrantedPermissions []string                                     `json:"grantedPermissions,omitempty"`
-	GrantedAt          *int64                                       `json:"grantedAt,omitempty"`
-	Error              *string                                      `json:"error,omitempty"`
-	ResolvedStyles     []EventPluginsChangedItemResolvedStylesItem  `json:"resolvedStyles,omitempty"`
-	ResolvedUISlots    []EventPluginsChangedItemResolvedUISlotsItem `json:"resolvedUISlots,omitempty"`
-	ResolvedStudios    []EventPluginsChangedItemResolvedStudiosItem `json:"resolvedStudios,omitempty"`
+	Id                         string                                       `json:"id"`
+	Manifest                   EventPluginsChangedItemManifest              `json:"manifest"`
+	Enabled                    bool                                         `json:"enabled"`
+	Tier                       EventPluginsChangedItemTier                  `json:"tier"`
+	Settings                   map[string]any                               `json:"settings,omitempty"`
+	RuntimeRevision            string                                       `json:"runtimeRevision"`
+	MarketplaceSourceId        *string                                      `json:"marketplaceSourceId,omitempty"`
+	RequiresMarketplaceInstall *bool                                        `json:"requiresMarketplaceInstall,omitempty"`
+	InstalledAt                int64                                        `json:"installedAt"`
+	GrantedPermissions         []string                                     `json:"grantedPermissions,omitempty"`
+	GrantedAt                  *int64                                       `json:"grantedAt,omitempty"`
+	Error                      *string                                      `json:"error,omitempty"`
+	ResolvedStyles             []EventPluginsChangedItemResolvedStylesItem  `json:"resolvedStyles,omitempty"`
+	ResolvedUISlots            []EventPluginsChangedItemResolvedUISlotsItem `json:"resolvedUISlots,omitempty"`
+	ResolvedStudios            []EventPluginsChangedItemResolvedStudiosItem `json:"resolvedStudios,omitempty"`
 }
 
 // EventProjectChangedItemColor 枚举：blue | purple | green | amber | rose | teal | orange | slate
@@ -80925,14 +80587,6 @@ type PluginsExportBundleOutputT = *string
 type PluginsGrantInputT = PluginsGrantInput
 type PluginsGrantOutputT = PluginsGrantOutput
 
-// PluginsInstallDataInputT 是 plugins.installData 的入参
-type PluginsInstallDataInputT = PluginsInstallDataInput
-type PluginsInstallDataOutputT = PluginsInstallDataOutput
-
-// PluginsInstallFileInputT 是 plugins.installFile 的入参
-type PluginsInstallFileInputT = any
-type PluginsInstallFileOutputT = *PluginsInstallFileOutput
-
 // PluginsInstallFromMarketplaceInputT 是 plugins.installFromMarketplace 的入参
 type PluginsInstallFromMarketplaceInputT = PluginsInstallFromMarketplaceInput
 type PluginsInstallFromMarketplaceOutputT = PluginsInstallFromMarketplaceOutput
@@ -80952,10 +80606,6 @@ type PluginsMarketplaceSourcesOutputT = []PluginsMarketplaceSourcesOutputItem
 // PluginsMountCloseInputT 是 plugins.mountClose 的入参
 type PluginsMountCloseInputT = PluginsMountCloseInput
 type PluginsMountCloseOutputT = any
-
-// PluginsMountDevInputT 是 plugins.mountDev 的入参
-type PluginsMountDevInputT = map[string]any
-type PluginsMountDevOutputT = *PluginsMountDevOutput
 
 // PluginsMountOpenInputT 是 plugins.mountOpen 的入参
 type PluginsMountOpenInputT = PluginsMountOpenInput
@@ -81149,6 +80799,10 @@ type SideTerminalCloseOutputT = bool
 type SideTerminalCloseAllInputT = map[string]any
 type SideTerminalCloseAllOutputT = bool
 
+// SideTerminalListProcessesInputT 是 sideTerminal.listProcesses 的入参
+type SideTerminalListProcessesInputT = SideTerminalListProcessesInput
+type SideTerminalListProcessesOutputT = SideTerminalListProcessesOutput
+
 // SideTerminalOpenInputT 是 sideTerminal.open 的入参
 type SideTerminalOpenInputT = SideTerminalOpenInput
 type SideTerminalOpenOutputT = SideTerminalOpenOutput
@@ -81156,6 +80810,10 @@ type SideTerminalOpenOutputT = SideTerminalOpenOutput
 // SideTerminalResizeInputT 是 sideTerminal.resize 的入参
 type SideTerminalResizeInputT = SideTerminalResizeInput
 type SideTerminalResizeOutputT = bool
+
+// SideTerminalStopProcessInputT 是 sideTerminal.stopProcess 的入参
+type SideTerminalStopProcessInputT = SideTerminalStopProcessInput
+type SideTerminalStopProcessOutputT = SideTerminalStopProcessOutput
 
 // SideTerminalSyncInputT 是 sideTerminal.sync 的入参
 type SideTerminalSyncInputT = SideTerminalSyncInput

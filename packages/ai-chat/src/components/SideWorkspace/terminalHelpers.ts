@@ -138,3 +138,16 @@ export function matchCycleDirection(e: KeyboardEvent, mac: boolean): -1 | 1 | nu
   if (e.code === 'BracketRight' || e.key === ']') return 1;
   return null;
 }
+
+export function isWindowsPlatform(mac: boolean): boolean {
+  const platformAttr =
+    typeof document !== 'undefined' ? document.documentElement.dataset.platform : undefined;
+  return (
+    platformAttr === 'win32' ||
+    (!mac &&
+      platformAttr !== 'darwin' &&
+      platformAttr !== 'linux' &&
+      typeof navigator !== 'undefined' &&
+      /^Win|\bWindows\b/i.test(navigator.platform || navigator.userAgent))
+  );
+}

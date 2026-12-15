@@ -69,6 +69,24 @@ func (o *Orchestrator) TabPids(tabID string) []int {
 	return out
 }
 
+// AllTabPids：返回所有现存标签当前存活的 CLI 根进程号快照（tabID → []pid）。
+func (o *Orchestrator) AllTabPids() map[string][]int {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if len(o.tabProcs) == 0 {
+		return nil
+	}
+	out := make(map[string][]int, len(o.tabProcs))
+	for tabID := range o.tabProcs {
+		if pids := o.tabPidsLocked(tabID); len(pids) > 0 {
+			cp := make([]int, len(pids))
+			copy(cp, pids)
+			out[tabID] = cp
+		}
+	}
+	return out
+}
+
 // PendingPermissions：标签上等用户回应的授权请求数
 func (o *Orchestrator) PendingPermissions(tabID string) int {
 	o.mu.Lock()

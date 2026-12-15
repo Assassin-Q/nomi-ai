@@ -16,6 +16,8 @@ export type LocalBridgeHandler = (
 ) => Promise<unknown> | unknown;
 
 interface MountRecord {
+  viewState: AttachPluginBridgeOptions['viewState'];
+  runtimeRevision: string;
   mountId: string;
   nonce: string;
   pluginId: string;
@@ -30,6 +32,8 @@ interface MountRecord {
 }
 
 export interface AttachPluginBridgeOptions {
+  viewState: { current: Record<string, unknown> | undefined };
+  runtimeRevision: string;
   frame: HTMLIFrameElement;
   pluginId: string;
   slot: string;
@@ -98,12 +102,13 @@ function ensureWorkbenchWatch(): void {
   });
 }
 
-function isPluginEnabledNow(pluginId: string): boolean {
+function isPluginEnabledNow({ pluginId, runtimeRevision }: MountRecord): boolean {
   const list = getInstalledPlugins();
   // Fail-closed：插件列表未就绪或为空时不允许任何 Bridge 调用
   if (list.length === 0) return false;
   const found = list.find((p) => p.id === pluginId);
-  if (!found || !found.enabled || found.error) return false;
+  if (!found || !found.enabled || found.error || found.runtimeRevision !== runtimeRevision)
+    return false;
   return found.tier === 'safe' || (found.grantedAt ?? 0) > 0;
 }
 
@@ -178,6 +183,14 @@ async function handleBridgeRpc(
 ): Promise<unknown> {
   if (method === 'host.ready') {
     return { ok: true, mountId: rec.mountId, apiVersion: BRIDGE_API_VERSION };
+  }
+  if (method === 'host.saveViewState') {
+    const serialized = JSON.stringify(params);
+    if (serialized.length > 65536 || new TextEncoder().encode(serialized).length > 65536) {
+      throw Object.assign(new Error('View state exceeds 64 KiB'), { code: 'BAD_INPUT' });
+    }
+    rec.viewState.current = JSON.parse(serialized);
+    return true;
   }
   if (method === 'ui.getTheme') {
     return collectThemeTokens();
@@ -280,6 +293,7 @@ function registerHostMount(rec: MountRecord, ctx?: Record<string, unknown>): voi
   const promise = api.plugins
     .mountOpen({
       pluginId: rec.pluginId,
+      runtimeRevision: rec.runtimeRevision,
       mountId: rec.mountId,
       slot: rec.slot,
       slotId: rec.slotId,
@@ -316,6 +330,8 @@ export function attachPluginBridge(opts: AttachPluginBridgeOptions): AttachedPlu
 
   const channel = new MessageChannel();
   const rec: MountRecord = {
+    viewState: opts.viewState,
+    runtimeRevision: opts.runtimeRevision,
     mountId,
     nonce,
     pluginId: opts.pluginId,
@@ -348,7 +364,7 @@ export function attachPluginBridge(opts: AttachPluginBridgeOptions): AttachedPlu
       sendError(rec.port, id, 'SAFE_MODE_ACTIVE', 'Plugin bridge disabled in Safe Mode');
       return;
     }
-    if (!isPluginEnabledNow(rec.pluginId)) {
+    if (!isPluginEnabledNow(rec)) {
       sendError(rec.port, id, 'PLUGIN_INACTIVE', 'Plugin is disabled or inactive');
       return;
     }
@@ -389,6 +405,7 @@ export function attachPluginBridge(opts: AttachPluginBridgeOptions): AttachedPlu
           locale: opts.locale,
           themeVars,
           settings: opts.settings ?? {},
+          viewState: opts.viewState.current,
           context: opts.context,
         },
       },

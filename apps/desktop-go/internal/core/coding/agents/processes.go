@@ -336,9 +336,14 @@ func ReadProcesses(platform string) []RawProc {
 
 // readProcessesShared：同 ReadProcesses，另返回这份列表的采样时间（算 CPU 用）。
 func readProcessesShared(platform string) ([]RawProc, time.Time) {
+	return readProcessesMaxAge(platform, ProcessesShareTTL)
+}
+
+// readProcessesMaxAge：按指定缓存有效期读取本机进程表；maxAge <= 0 时强制实时重读并刷新共享缓存。
+func readProcessesMaxAge(platform string, maxAge time.Duration) ([]RawProc, time.Time) {
 	procShare.Lock()
 	defer procShare.Unlock()
-	if procShare.procs != nil && procShare.platform == platform && time.Since(procShare.at) < ProcessesShareTTL {
+	if maxAge > 0 && procShare.procs != nil && procShare.platform == platform && time.Since(procShare.at) < maxAge {
 		return procShare.procs, procShare.at
 	}
 	at := time.Now()

@@ -551,25 +551,6 @@
   color: var(--cd-color-text);
 }
 
-.dropzone {
-  padding: var(--cd-space-2) var(--cd-space-3);
-  border-radius: var(--cd-radius-md);
-  border: 1px dashed var(--cd-color-border-strong);
-  background: var(--cd-prism-well-bg);
-  text-align: center;
-  font-size: var(--cd-font-size-xs);
-  color: var(--cd-color-text-muted);
-  transition:
-    border-color 0.15s,
-    background 0.15s;
-}
-
-.dropzoneActive {
-  border-color: var(--cd-color-accent);
-  background: var(--cd-color-accent-soft);
-  color: var(--cd-color-text);
-}
-
 .permList {
   display: flex;
   flex-wrap: wrap;
@@ -672,7 +653,6 @@
 :global(html[data-chat-bg]) .switchTile,
 :global(html[data-chat-bg]) .toggleCard:not([data-checked='true']),
 :global(html[data-chat-bg]) .codeArea,
-:global(html[data-chat-bg]) .dropzone,
 :global(html[data-chat-bg]) .stepRow,
 :global(html[data-chat-bg]) .bgPreviewStage {
   background: color-mix(in srgb, #000 32%, var(--cd-glass-base));
@@ -863,7 +843,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .dropzone,
   .toggleCard {
     transition: none;
   }

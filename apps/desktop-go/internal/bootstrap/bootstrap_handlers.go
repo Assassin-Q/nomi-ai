@@ -315,7 +315,23 @@ func (a *bootstrapApp) initHandlers() {
 			return ""
 		},
 		IsDeniedDir: a.desktopSvc.Broker.CheckProtectedDir,
-		Emit:        func(event string, data any) { a.router.EmitTo(event, data, "chat") },
+		CheckProjectDir: func(dir string) string {
+			_, reason := a.desktopSvc.Broker.CheckProjectFolder(dir)
+			return reason
+		},
+		TabPids: func(tabID string) []int {
+			if harnessOrch == nil {
+				return nil
+			}
+			return harnessOrch.TabPids(tabID)
+		},
+		AllTabPids: func() map[string][]int {
+			if harnessOrch == nil {
+				return nil
+			}
+			return harnessOrch.AllTabPids()
+		},
+		Emit: func(event string, data any) { a.router.EmitTo(event, data, "chat") },
 	})
 	a.addCleanup("side-terminal", sideTermMgr.CloseAll)
 	sideterminal.Register(a.router, sideTermMgr)
