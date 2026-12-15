@@ -7,6 +7,21 @@ All notable changes to Nomi. Generated from [changesets](.changeset/) by
 
 ### Maintenance
 
+- **release:** empty changeset after archiving 2.6.3
+
+## 2.6.3 — 2026-12-15
+
+### Features
+
+- **bots:** Bot 手动对话自动发现已登记的 Nomi 本地项目并开放工程读写与命令工具，支持在 Bot 设置中切换自动发现或绑定单个项目，并保留多轮对话上下文
+- **workbench:** 在会话顶栏、会话详情与内置终端中展示工作区与会话的后台进程及监听端口（含 Windows 原生进程与端口探测），支持一键跟踪日志、查看详情或二次确认停止
+
+### Fixes
+
+- **ai-chat:** 修复正在查看中的 Nomi 对话与 CLI 标签（含分屏面板）完成后仍显示完成点的问题并保留手动标未读；修复内置终端 macOS 中文输入法切英文时重复上屏与音节空格问题及流光边框动画停驻
+
+### Maintenance
+
 - **release:** empty changeset after archiving 2.6.2
 
 ### Other
