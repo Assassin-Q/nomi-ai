@@ -9,6 +9,7 @@ import (
 	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/contract"
 	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/contract/gen"
 	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/core/foundation/deps"
+	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/core/intelligence/bots"
 )
 
 func TestBotChatSuggestsButOnlyExplicitChoiceExecutes(t *testing.T) {
@@ -71,5 +72,31 @@ func TestBotChatSuggestsButOnlyExplicitChoiceExecutes(t *testing.T) {
 	detail, err := b.Bots.GetRunDetail(result.Id)
 	if err != nil || detail.Run.WorkflowID != "reports" || len(detail.Checkpoints) != 1 || detail.Checkpoints[0].NodeID != "second" || len(detail.Run.PlaybookSnapshot.Capabilities.AllowedTools) > 0 {
 		t.Fatalf("wrong execution: %+v %v", detail, err)
+	}
+}
+
+func TestAnswerBotIncludesRegisteredHostProjects(t *testing.T) {
+	r := contract.NewRouter()
+	var seenSystem string
+	b := Wire(WireDeps{UserData: t.TempDir(), Router: r, Secrets: testSecretBox{}, Complete: func(ctx context.Context, msgs []deps.Msg) (string, error) {
+		seenSystem = msgs[0].Content
+		return "我可以读取项目里的 nomi-ai", nil
+	}})
+	t.Cleanup(func() { b.Stop() })
+	if err := b.Bots.Start(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	b.Bots.SetProjectLister(func() []bots.ProjectSummary {
+		return []bots.ProjectSummary{{ID: "p_nomi", Name: "nomi-ai", Primary: "/work/self/nomi-ai"}}
+	})
+	const definition = `{"id":"release-helper","name":"发布助手","enabled":true,"capabilities":{},"playbook":{"schemaVersion":1,"nodes":[{"id":"main","type":"trigger","label":"Start","position":{"x":0,"y":0}}],"edges":[]}}`
+	callOK[gen.BotsCreateOutput](t, r, "bots.create", definition)
+
+	out := callOK[gen.BotsChatOutput](t, r, "bots.chat", `{"botId":"release-helper","message":"找到项目里面的nomi-ai","chatOnly":true}`)
+	if out.Reply == "" {
+		t.Fatalf("expected non-empty reply")
+	}
+	if !strings.Contains(seenSystem, "nomi-ai") || !strings.Contains(seenSystem, "/work/self/nomi-ai") {
+		t.Fatalf("expected AnswerBot system prompt to include registered host projects, got: %s", seenSystem)
 	}
 }

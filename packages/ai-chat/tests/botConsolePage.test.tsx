@@ -83,6 +83,7 @@ import type { BotsDataController } from '../src/components/Bots/useBotsData';
 import { Sidebar } from '../src/components/Sidebar';
 import { SidebarBots } from '../src/components/Sidebar/SidebarBots';
 import * as nomiModel from '../src/services/nomiModel';
+import { __setProjectsForTest } from '../src/services/projects';
 
 afterEach(() => {
   cleanup();
@@ -2303,5 +2304,61 @@ describe('BotsPage Console & Panels', () => {
       expect(screen.getByText('Second reply')).toBeTruthy();
       expect(screen.getByText('Third reply')).toBeTruthy();
     });
+  });
+
+  it('allows switching between auto-discover and pinned project in Bot Details drawer', async () => {
+    __setProjectsForTest([
+      {
+        id: 'p_nomi',
+        name: 'nomi-ai',
+        primary: '/Users/dev/self/nomi-ai',
+        folders: [],
+        createdAt: 1,
+        updatedAt: 1,
+      },
+    ]);
+    try {
+      const ctrl = createMockController();
+      render(
+        <BotsPage
+          active
+          controller={ctrl}
+          routeTarget={{ mode: 'studio', botId: 'bot-1', tab: 'chat', nonce: 1 }}
+        />,
+      );
+
+      fireEvent.click(screen.getByTestId('bot-details-toggle'));
+      const sel = screen.getByTestId('bot-details-project-select') as HTMLSelectElement;
+      expect(sel.value).toBe('');
+      expect(screen.getByTestId('bot-details-project-hint').textContent).toContain('1');
+
+      fireEvent.change(sel, { target: { value: 'p_nomi' } });
+      expect(screen.getByTestId('bot-details-project-hint').textContent).toBe(
+        '/Users/dev/self/nomi-ai',
+      );
+      fireEvent.click(screen.getByTestId('bot-details-save'));
+
+      await waitFor(() => {
+        expect(ctrl.updateBot).toHaveBeenCalledWith(
+          expect.objectContaining({
+            id: 'bot-1',
+            capabilities: expect.objectContaining({ projectId: 'p_nomi' }),
+          }),
+        );
+      });
+
+      // 切换回自动发现全部项目
+      fireEvent.change(screen.getByTestId('bot-details-project-select'), {
+        target: { value: '' },
+      });
+      fireEvent.click(screen.getByTestId('bot-details-save'));
+
+      await waitFor(() => {
+        const lastCall = (ctrl.updateBot as ReturnType<typeof vi.fn>).mock.calls.at(-1)?.[0];
+        expect(lastCall.capabilities.projectId).toBeUndefined();
+      });
+    } finally {
+      __setProjectsForTest([]);
+    }
   });
 });

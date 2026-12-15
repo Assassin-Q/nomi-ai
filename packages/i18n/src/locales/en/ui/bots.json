@@ -369,7 +369,7 @@
   "ui.bots.create-example-digest-role": "Distill scattered updates into structured digests highlighting key changes, risks, and action items.\nStart with 3 takeaways followed by details.",
   "ui.bots.create-resources-title": "Resources",
   "ui.bots.create-workspace-auto-title": "Bot workspace",
-  "ui.bots.create-workspace-auto-desc": "Runs standalone by default with no folder access required",
+  "ui.bots.create-workspace-auto-desc": "Auto-discover registered local projects from conversation context, or pin a specific project below",
   "ui.bots.create-projects-title": "Projects & Folders",
   "ui.bots.create-add-project": "Link a project or workspace",
   "ui.bots.create-no-projects": "No saved projects yet",
@@ -445,5 +445,9 @@
   "ui.bots.check-access": "Review workflow access",
   "ui.bots.fix-model": "Check the model and API key.",
   "ui.bots.fix-connector": "Check the external service connection.",
-  "ui.bots.fix-permission": "Access was denied. Review the workflow action and its permissions."
+  "ui.bots.fix-permission": "Access was denied. Review the workflow action and its permissions.",
+  "ui.bots.settings-group-project": "Project & Workspace",
+  "ui.bots.project-scope-label": "Project scope",
+  "ui.bots.project-auto-discover": "Auto-discover all projects",
+  "ui.bots.project-auto-hint": "{0} local project(s) available for automatic discovery by name in chat"
 }

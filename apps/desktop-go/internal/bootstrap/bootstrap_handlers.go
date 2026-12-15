@@ -28,6 +28,7 @@ import (
 	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/core/companion/island"
 	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/core/foundation/deps"
 	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/core/i18n"
+	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/core/intelligence/bots"
 	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/core/media/voice"
 	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/core/mediahandlers"
 	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/core/provider/providerlink"
@@ -122,6 +123,7 @@ func (a *bootstrapApp) initHandlers() {
 	gatewayRequestsRef.Store(gatewayRequests)
 	a.addCleanup("gateway-requests", gatewayRequests.Dispose)
 	projs := wireProjects(a.router, a.userData, a.desktopSvc.Broker)
+	registerProjectTools(a.toolRegistry, projs)
 	if a.bundle != nil && a.bundle.Studio != nil {
 		a.bundle.Studio.SetProjectRootResolver(func(projectID string) string {
 			return projs.Roots(projectID).Primary
@@ -130,6 +132,9 @@ func (a *bootstrapApp) initHandlers() {
 	if a.b8 != nil && a.b8.Bots != nil {
 		a.b8.Bots.SetActionHelpers(nil, func(projectID string) string {
 			return projs.Roots(projectID).Primary
+		})
+		a.b8.Bots.SetProjectLister(func() []bots.ProjectSummary {
+			return projectSummariesOf(projs)
 		})
 	}
 	a.wireFileWatch(projs)

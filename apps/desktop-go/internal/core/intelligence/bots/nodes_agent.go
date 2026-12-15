@@ -21,9 +21,18 @@ func execAgent(ctx context.Context, d NodeExecutorDeps, nctx NodeExecContext) (N
 	}
 	briefTpl, _ := configString(cfg, "brief")
 	cwdTpl, _ := configString(cfg, "cwd")
+	model, _ := configString(cfg, "model")
 	resolvedCwd := strings.TrimSpace(EvalTemplate(cwdTpl, nctx.Env))
+	renderedBrief := EvalTemplate(briefTpl, nctx.Env)
 
-	// S7: Resolve projectId via host core/projects when specified, or validate cwd against non-empty AllowedPaths.
+	var history []DialogueTurnSummary
+	isManualClean := nctx.Run != nil && nctx.Run.TriggerKind == "manual" && !nctx.Run.TaintedFromExternal
+	if isManualClean && nctx.Node.ID == "n_reply" {
+		history = LoadRecentManualHistory(d.Store, nctx.Bot.ID, nctx.Run.ID, 6)
+	}
+
+	// S7: Resolve projectId via host core/projects when specified, validate cwd against non-empty AllowedPaths,
+	// or auto-discover Nomi workspace projects only for clean manual interactive Bot turns.
 	projectID, _ := configString(cfg, "projectId")
 	projectID = strings.TrimSpace(projectID)
 	if projectID == "" {
@@ -31,7 +40,12 @@ func execAgent(ctx context.Context, d NodeExecutorDeps, nctx NodeExecContext) (N
 	}
 
 	var allowedPaths []string
+	var projectsList []ProjectSummary
+	var activeProj *ProjectSummary
+	projectBound := false
+
 	if projectID != "" {
+		projectBound = true
 		if d.ResolveProjectRoot == nil {
 			return NodeExecResult{}, fmt.Errorf("%w: project root resolver unavailable for project %q", ErrActionDenied, projectID)
 		}
@@ -45,9 +59,22 @@ func execAgent(ctx context.Context, d NodeExecutorDeps, nctx NodeExecContext) (N
 			return NodeExecResult{}, fmt.Errorf("%w: cwd %q outside project root", ErrActionDenied, resolvedCwd)
 		}
 		allowedPaths = []string{projRoot}
-	} else if len(nctx.Bot.Capabilities.AllowedPaths) == 0 {
-		return NodeExecResult{}, fmt.Errorf("%w: agent requires non-empty projectId or allowedPaths", ErrActionDenied)
-	} else {
+		if d.ListProjects != nil {
+			for _, p := range d.ListProjects() {
+				if p.ID != projectID {
+					continue
+				}
+				cp := p
+				activeProj = &cp
+				for _, extra := range p.Folders {
+					if extra != "" && !isBroadOrSensitiveRoot(extra) && !slices.Contains(allowedPaths, extra) {
+						allowedPaths = append(allowedPaths, extra)
+					}
+				}
+				break
+			}
+		}
+	} else if len(nctx.Bot.Capabilities.AllowedPaths) > 0 {
 		if resolvedCwd == "" {
 			resolvedCwd = strings.TrimSpace(nctx.Bot.Capabilities.AllowedPaths[0])
 		}
@@ -55,6 +82,32 @@ func execAgent(ctx context.Context, d NodeExecutorDeps, nctx NodeExecContext) (N
 			return NodeExecResult{}, fmt.Errorf("%w: cwd %q outside allowedPaths", ErrActionDenied, resolvedCwd)
 		}
 		allowedPaths = slices.Clone(nctx.Bot.Capabilities.AllowedPaths)
+	} else if isManualClean && d.ListProjects != nil {
+		var searchParts []string
+		if userText := extractTriggerUserText(nctx.Run.TriggerPayload); userText != "" {
+			searchParts = append(searchParts, userText)
+		} else if strings.TrimSpace(renderedBrief) != "" {
+			searchParts = append(searchParts, renderedBrief)
+		}
+		for _, turn := range history {
+			if strings.TrimSpace(turn.User) != "" {
+				searchParts = append(searchParts, turn.User)
+			}
+		}
+		scope := resolveManualProjectScope(nctx.Bot, cfg, strings.Join(searchParts, "\n"), resolvedCwd, d)
+		if len(scope.AllowedPaths) == 0 {
+			return NodeExecResult{}, fmt.Errorf("%w: agent requires non-empty projectId or allowedPaths", ErrActionDenied)
+		}
+		if resolvedCwd != "" && !isPathWithinAllowed(resolvedCwd, scope.AllowedPaths) {
+			return NodeExecResult{}, fmt.Errorf("%w: cwd %q outside discovered projects", ErrActionDenied, resolvedCwd)
+		}
+		allowedPaths = scope.AllowedPaths
+		projectsList = scope.Projects
+		activeProj = scope.Active
+		projectID = scope.ProjectID
+		resolvedCwd = scope.Cwd
+	} else {
+		return NodeExecResult{}, fmt.Errorf("%w: agent requires non-empty projectId or allowedPaths", ErrActionDenied)
 	}
 
 	if resolvedCwd != "" && isBroadOrSensitiveRoot(resolvedCwd) {
@@ -75,16 +128,28 @@ func execAgent(ctx context.Context, d NodeExecutorDeps, nctx NodeExecContext) (N
 		tools = slices.Clone(nctx.Bot.Capabilities.AllowedTools)
 	}
 
+	triggerKind := ""
+	if nctx.Run != nil {
+		triggerKind = nctx.Run.TriggerKind
+	}
 	resp, err := d.Agent(ctx, AgentRequest{
-		BotID:        nctx.Bot.ID,
-		RunID:        nctx.Run.ID,
-		NodeID:       nctx.Node.ID,
-		AgentID:      agentID,
-		Brief:        EvalTemplate(briefTpl, nctx.Env),
-		Cwd:          resolvedCwd,
-		Tools:        tools,
-		AllowedPaths: allowedPaths,
-		Tainted:      nctx.Run.TaintedFromExternal,
+		BotID:         nctx.Bot.ID,
+		BotName:       nctx.Bot.Name,
+		RunID:         nctx.Run.ID,
+		NodeID:        nctx.Node.ID,
+		TriggerKind:   triggerKind,
+		AgentID:       agentID,
+		Model:         model,
+		Brief:         renderedBrief,
+		ProjectID:     projectID,
+		Cwd:           resolvedCwd,
+		Tools:         tools,
+		AllowedPaths:  allowedPaths,
+		Projects:      projectsList,
+		ActiveProject: activeProj,
+		ProjectBound:  projectBound,
+		History:       history,
+		Tainted:       nctx.Run.TaintedFromExternal,
 	})
 	if err != nil {
 		return NodeExecResult{}, err

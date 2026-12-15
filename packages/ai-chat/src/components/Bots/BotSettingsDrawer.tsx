@@ -30,6 +30,7 @@ import {
 } from '@tabler/icons-react';
 import React, { useEffect } from 'react';
 
+import { useProjects } from '../../services/projects';
 import { confirmDialog } from '../ConfirmDialog';
 
 import { BotAvatarPicker } from './BotAvatarPicker';
@@ -98,6 +99,8 @@ export const BotSettingsDrawer: React.FC<BotSettingsDrawerProps> = ({
   onDeleteBot,
 }) => {
   useLocale();
+  const projects = useProjects();
+  const selectedProject = projects.find((p) => p.id === (draftBot.capabilities.projectId ?? ''));
   const { value: visible, closing } = usePresence(open);
 
   useEffect(() => {
@@ -309,6 +312,42 @@ export const BotSettingsDrawer: React.FC<BotSettingsDrawerProps> = ({
                   }
                 />
               </FormField>
+            </div>
+          </SettingsGroup>
+
+          <SettingsGroup title={t('ui.bots.settings-group-project')}>
+            <div className={styles.modalStack}>
+              <FormField label={t('ui.bots.project-scope-label')}>
+                <Select
+                  size="sm"
+                  aria-label={t('ui.bots.project-scope-label')}
+                  data-testid="bot-details-project-select"
+                  value={draftBot.capabilities.projectId ?? ''}
+                  onChange={(e) => {
+                    const nextProjectId = e.target.value;
+                    onUpdateDraft((prev) => {
+                      const nextCaps = { ...prev.capabilities };
+                      if (nextProjectId) nextCaps.projectId = nextProjectId;
+                      else delete nextCaps.projectId;
+                      return { ...prev, capabilities: nextCaps };
+                    });
+                  }}
+                  options={[
+                    { value: '', label: String(t('ui.bots.project-auto-discover')) },
+                    ...projects.map((p) => ({
+                      value: p.id,
+                      label: `${p.name} (${p.primary})`,
+                    })),
+                  ]}
+                />
+              </FormField>
+              <span className={styles.muted} data-testid="bot-details-project-hint">
+                {selectedProject
+                  ? selectedProject.primary
+                  : projects.length > 0
+                    ? t('ui.bots.project-auto-hint', projects.length)
+                    : t('ui.bots.create-no-projects')}
+              </span>
             </div>
           </SettingsGroup>
 

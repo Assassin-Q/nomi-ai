@@ -13,14 +13,24 @@ import (
 )
 
 type LLMRequest struct {
-	BotID   string         `json:"botId"`
-	RunID   string         `json:"runId"`
-	NodeID  string         `json:"nodeId"`
-	Prompt  string         `json:"prompt"`
-	System  string         `json:"system,omitempty"`
-	Model   string         `json:"model,omitempty"`
-	Schema  map[string]any `json:"schema,omitempty"`
-	Tainted bool           `json:"tainted"`
+	BotID              string                `json:"botId"`
+	BotName            string                `json:"botName,omitempty"`
+	RunID              string                `json:"runId"`
+	NodeID             string                `json:"nodeId"`
+	TriggerKind        string                `json:"triggerKind,omitempty"`
+	Prompt             string                `json:"prompt"`
+	System             string                `json:"system,omitempty"`
+	Model              string                `json:"model,omitempty"`
+	Schema             map[string]any        `json:"schema,omitempty"`
+	ProjectID          string                `json:"projectId,omitempty"`
+	Cwd                string                `json:"cwd,omitempty"`
+	AllowedPaths       []string              `json:"allowedPaths,omitempty"`
+	Projects           []ProjectSummary      `json:"projects,omitempty"`
+	ActiveProject      *ProjectSummary       `json:"activeProject,omitempty"`
+	ProjectBound       bool                  `json:"projectBound,omitempty"`
+	History            []DialogueTurnSummary `json:"history,omitempty"`
+	EnableProjectTools bool                  `json:"enableProjectTools,omitempty"`
+	Tainted            bool                  `json:"tainted"`
 }
 
 type LLMResponse struct {
@@ -29,15 +39,23 @@ type LLMResponse struct {
 }
 
 type AgentRequest struct {
-	BotID        string   `json:"botId"`
-	RunID        string   `json:"runId"`
-	NodeID       string   `json:"nodeId"`
-	AgentID      string   `json:"agentId,omitempty"`
-	Brief        string   `json:"brief"`
-	Cwd          string   `json:"cwd,omitempty"`
-	Tools        []string `json:"tools,omitempty"`
-	AllowedPaths []string `json:"allowedPaths,omitempty"`
-	Tainted      bool     `json:"tainted"`
+	BotID         string                `json:"botId"`
+	BotName       string                `json:"botName,omitempty"`
+	RunID         string                `json:"runId"`
+	NodeID        string                `json:"nodeId"`
+	TriggerKind   string                `json:"triggerKind,omitempty"`
+	AgentID       string                `json:"agentId,omitempty"`
+	Model         string                `json:"model,omitempty"`
+	Brief         string                `json:"brief"`
+	ProjectID     string                `json:"projectId,omitempty"`
+	Cwd           string                `json:"cwd,omitempty"`
+	Tools         []string              `json:"tools,omitempty"`
+	AllowedPaths  []string              `json:"allowedPaths,omitempty"`
+	Projects      []ProjectSummary      `json:"projects,omitempty"`
+	ActiveProject *ProjectSummary       `json:"activeProject,omitempty"`
+	ProjectBound  bool                  `json:"projectBound,omitempty"`
+	History       []DialogueTurnSummary `json:"history,omitempty"`
+	Tainted       bool                  `json:"tainted"`
 }
 
 type AgentResponse struct {
@@ -142,6 +160,7 @@ type NodeExecutorDeps struct {
 	Hook               HookRunner
 	IsMCPToolReadOnly  func(action string) bool
 	ResolveProjectRoot func(projectID string) string
+	ListProjects       func() []ProjectSummary
 }
 
 func executeNode(ctx context.Context, d NodeExecutorDeps, nctx NodeExecContext) (NodeExecResult, error) {
@@ -306,16 +325,50 @@ func execLLM(ctx context.Context, d NodeExecutorDeps, nctx NodeExecContext, cfg 
 	systemTpl, _ := configString(cfg, "system")
 	model, _ := configString(cfg, "model")
 	schema, _ := cfg["schema"].(map[string]any)
-	resp, err := d.LLM(ctx, LLMRequest{
+	renderedPrompt := EvalTemplate(promptTpl, nctx.Env)
+	renderedSystem := EvalTemplate(systemTpl, nctx.Env)
+
+	req := LLMRequest{
 		BotID:   nctx.Bot.ID,
+		BotName: nctx.Bot.Name,
 		RunID:   nctx.Run.ID,
 		NodeID:  nctx.Node.ID,
-		Prompt:  EvalTemplate(promptTpl, nctx.Env),
-		System:  EvalTemplate(systemTpl, nctx.Env),
+		Prompt:  renderedPrompt,
+		System:  renderedSystem,
 		Model:   model,
 		Schema:  schema,
 		Tainted: nctx.Run.TaintedFromExternal,
-	})
+	}
+	if nctx.Run != nil {
+		req.TriggerKind = nctx.Run.TriggerKind
+	}
+
+	if nctx.Run != nil && nctx.Run.TriggerKind == "manual" && !nctx.Run.TaintedFromExternal && len(schema) == 0 && nctx.Node.ID == "n_reply" {
+		req.History = LoadRecentManualHistory(d.Store, nctx.Bot.ID, nctx.Run.ID, 6)
+		var searchParts []string
+		if userText := extractTriggerUserText(nctx.Run.TriggerPayload); userText != "" {
+			searchParts = append(searchParts, userText)
+		} else if strings.TrimSpace(renderedPrompt) != "" {
+			searchParts = append(searchParts, renderedPrompt)
+		}
+		for _, turn := range req.History {
+			if strings.TrimSpace(turn.User) != "" {
+				searchParts = append(searchParts, turn.User)
+			}
+		}
+		scope := resolveManualProjectScope(nctx.Bot, cfg, strings.Join(searchParts, "\n"), "", d)
+		req.ProjectID = scope.ProjectID
+		req.Cwd = scope.Cwd
+		req.AllowedPaths = scope.AllowedPaths
+		req.Projects = scope.Projects
+		req.ActiveProject = scope.Active
+		req.ProjectBound = scope.Bound
+		if len(scope.AllowedPaths) > 0 || len(scope.Projects) > 0 {
+			req.EnableProjectTools = true
+		}
+	}
+
+	resp, err := d.LLM(ctx, req)
 	if err != nil {
 		return NodeExecResult{}, err
 	}

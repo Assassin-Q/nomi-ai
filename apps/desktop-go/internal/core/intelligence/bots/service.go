@@ -22,6 +22,7 @@ type ServiceDeps struct {
 	Hook               HookRunner
 	IsMCPToolReadOnly  func(action string) bool
 	ResolveProjectRoot func(projectID string) string
+	ListProjects       func() []ProjectSummary
 	Emit               func(event string, payload any)
 	Now                func() int64
 	Location           *time.Location
@@ -71,6 +72,7 @@ func NewService(d ServiceDeps) (*Service, error) {
 		Hook:               d.Hook,
 		IsMCPToolReadOnly:  d.IsMCPToolReadOnly,
 		ResolveProjectRoot: d.ResolveProjectRoot,
+		ListProjects:       d.ListProjects,
 		Emit:               d.Emit,
 		Now:                d.Now,
 		Location:           d.Location,
@@ -109,6 +111,25 @@ func (s *Service) SetRunners(llm LLMRunner, agent AgentRunner, hook HookRunner) 
 
 func (s *Service) SetActionHelpers(isMCPReadOnly func(action string) bool, resolveProjRoot func(projectID string) string) {
 	s.Engine.SetActionHelpers(isMCPReadOnly, resolveProjRoot)
+}
+
+// SetProjectLister binds a live host project lister for Bot project discovery.
+func (s *Service) SetProjectLister(fn func() []ProjectSummary) {
+	if s == nil {
+		return
+	}
+	s.mu.Lock()
+	s.d.ListProjects = fn
+	s.mu.Unlock()
+	s.Engine.SetProjectLister(fn)
+}
+
+// ListProjects returns host projects currently available to Bots.
+func (s *Service) ListProjects() []ProjectSummary {
+	if s == nil {
+		return nil
+	}
+	return s.Engine.ListProjects()
 }
 
 // HasActiveFileWatchTriggers reports whether at least one enabled Bot uses a filewatch trigger.

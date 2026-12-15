@@ -369,7 +369,7 @@
   "ui.bots.create-example-digest-role": "把零散信息提炼为结构化日报，突出关键变化、风险与待办。\n先给 3 条核心结论，再附详细条目。",
   "ui.bots.create-resources-title": "资源与权限",
   "ui.bots.create-workspace-auto-title": "它的工作区",
-  "ui.bots.create-workspace-auto-desc": "默认独立运行，无需预先授权本地目录",
+  "ui.bots.create-workspace-auto-desc": "自动发现当前已添加的本地项目并按对话定位工程；也可在下方指定单个项目",
   "ui.bots.create-projects-title": "项目和目录",
   "ui.bots.create-add-project": "关联项目或工作目录",
   "ui.bots.create-no-projects": "暂无已保存项目",
@@ -445,5 +445,9 @@
   "ui.bots.check-access": "检查工作流权限",
   "ui.bots.fix-model": "模型不可用，请检查模型和密钥。",
   "ui.bots.fix-connector": "外部服务未连接，请检查连接器。",
-  "ui.bots.fix-permission": "操作被权限策略拦截，请核对工作流中的操作和授权。"
+  "ui.bots.fix-permission": "操作被权限策略拦截，请核对工作流中的操作和授权。",
+  "ui.bots.settings-group-project": "项目与工作区",
+  "ui.bots.project-scope-label": "工程工作区",
+  "ui.bots.project-auto-discover": "自动发现全部项目",
+  "ui.bots.project-auto-hint": "已自动接入 {0} 个本地项目；可在对话中直接提及项目名完成工程任务"
 }
