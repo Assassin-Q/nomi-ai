@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -52,6 +53,7 @@ func TestManualBotAutoDiscoversProjectsAndHistory(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	var mu sync.Mutex
 	var requests []LLMRequest
 	svc, err := NewService(ServiceDeps{
 		ListProjects: func() []ProjectSummary {
@@ -61,7 +63,9 @@ func TestManualBotAutoDiscoversProjectsAndHistory(t *testing.T) {
 			}
 		},
 		LLM: func(_ context.Context, req LLMRequest) (LLMResponse, error) {
+			mu.Lock()
 			requests = append(requests, req)
+			mu.Unlock()
 			return LLMResponse{Output: "ok-" + req.ProjectID}, nil
 		},
 	})
@@ -122,10 +126,14 @@ func TestManualBotAutoDiscoversProjectsAndHistory(t *testing.T) {
 	}
 	waitDone(r2.ID)
 
-	if len(requests) != 2 {
-		t.Fatalf("expected 2 LLM calls, got %d", len(requests))
+	mu.Lock()
+	snap := append([]LLMRequest(nil), requests...)
+	mu.Unlock()
+
+	if len(snap) != 2 {
+		t.Fatalf("expected 2 LLM calls, got %d", len(snap))
 	}
-	req1, req2 := requests[0], requests[1]
+	req1, req2 := snap[0], snap[1]
 	if !req1.EnableProjectTools || req1.ProjectID != "p_nomi" || req1.Cwd != nomiDir {
 		t.Fatalf("turn 1 project discovery mismatch: %+v", req1)
 	}
@@ -147,15 +155,23 @@ func TestManualBotAutoDiscoversProjectsAndHistory(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("DeliverInboundTrigger: %v", err)
 	}
+	reqCount := func() int {
+		mu.Lock()
+		defer mu.Unlock()
+		return len(requests)
+	}
 	deadline := time.Now().Add(2 * time.Second)
-	for time.Now().Before(deadline) && len(requests) < 3 {
+	for time.Now().Before(deadline) && reqCount() < 3 {
 		time.Sleep(15 * time.Millisecond)
 	}
-	if len(requests) < 3 {
+	mu.Lock()
+	snap = append([]LLMRequest(nil), requests...)
+	mu.Unlock()
+	if len(snap) < 3 {
 		t.Fatalf("expected external webhook run LLM call")
 	}
-	if requests[2].EnableProjectTools || requests[2].ProjectID != "" || len(requests[2].Projects) > 0 {
-		t.Fatalf("external trigger must not get project discovery, got %+v", requests[2])
+	if snap[2].EnableProjectTools || snap[2].ProjectID != "" || len(snap[2].Projects) > 0 {
+		t.Fatalf("external trigger must not get project discovery, got %+v", snap[2])
 	}
 }
 
@@ -166,6 +182,7 @@ func TestManualAgentBotAutoDiscoveryRespectsS7Boundaries(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	var mu sync.Mutex
 	var agentReq *AgentRequest
 	svc, err := NewService(ServiceDeps{
 		ListProjects: func() []ProjectSummary {
@@ -173,7 +190,9 @@ func TestManualAgentBotAutoDiscoveryRespectsS7Boundaries(t *testing.T) {
 		},
 		Agent: func(_ context.Context, req AgentRequest) (AgentResponse, error) {
 			cp := req
+			mu.Lock()
 			agentReq = &cp
+			mu.Unlock()
 			return AgentResponse{Summary: "done"}, nil
 		},
 	})
@@ -206,12 +225,15 @@ func TestManualAgentBotAutoDiscoveryRespectsS7Boundaries(t *testing.T) {
 		}
 		time.Sleep(15 * time.Millisecond)
 	}
-	if agentReq == nil || agentReq.Cwd != nomiDir || agentReq.ProjectID != "p_nomi" {
-		t.Fatalf("expected agent request auto-discovered nomi-ai, got %+v", agentReq)
+	mu.Lock()
+	gotAgentReq := agentReq
+	agentReq = nil
+	mu.Unlock()
+	if gotAgentReq == nil || gotAgentReq.Cwd != nomiDir || gotAgentReq.ProjectID != "p_nomi" {
+		t.Fatalf("expected agent request auto-discovered nomi-ai, got %+v", gotAgentReq)
 	}
 
 	// Tainted/external webhook agent bot without projectId/allowedPaths must STILL fail closed (S7).
-	agentReq = nil
 	botWebhook := BotSpec{
 		ID:      "bot-agent-wh",
 		Name:    "wh-agent",
@@ -243,7 +265,10 @@ func TestManualAgentBotAutoDiscoveryRespectsS7Boundaries(t *testing.T) {
 	for time.Now().Before(deadline) {
 		runs, _ := svc.ListRuns("bot-agent-wh", 5)
 		if len(runs) == 1 && (runs[0].Status == RunFailed || runs[0].Status == RunDeadLettered) {
-			if agentReq != nil {
+			mu.Lock()
+			ran := agentReq != nil
+			mu.Unlock()
+			if ran {
 				t.Fatalf("external agent without grant must not run")
 			}
 			return
@@ -265,6 +290,7 @@ func TestManualBotMultiTurnProjectSwitchingAndFollowUp(t *testing.T) {
 		}
 	}
 
+	var mu sync.Mutex
 	var requests []LLMRequest
 	svc, err := NewService(ServiceDeps{
 		ListProjects: func() []ProjectSummary {
@@ -276,7 +302,9 @@ func TestManualBotMultiTurnProjectSwitchingAndFollowUp(t *testing.T) {
 			}
 		},
 		LLM: func(_ context.Context, req LLMRequest) (LLMResponse, error) {
+			mu.Lock()
 			requests = append(requests, req)
+			mu.Unlock()
 			return LLMResponse{Output: "ok-" + req.ProjectID}, nil
 		},
 	})
@@ -326,12 +354,15 @@ func TestManualBotMultiTurnProjectSwitchingAndFollowUp(t *testing.T) {
 		}
 		waitDone(r.ID)
 	}
-	if len(requests) != len(wantIDs) {
-		t.Fatalf("expected %d requests, got %d", len(wantIDs), len(requests))
+	mu.Lock()
+	switchReqs := append([]LLMRequest(nil), requests...)
+	mu.Unlock()
+	if len(switchReqs) != len(wantIDs) {
+		t.Fatalf("expected %d requests, got %d", len(wantIDs), len(switchReqs))
 	}
 	for i, want := range wantIDs {
-		if requests[i].ProjectID != want {
-			t.Fatalf("turn %d (%q): got projectId=%q, want %q", i+1, msgs[i], requests[i].ProjectID, want)
+		if switchReqs[i].ProjectID != want {
+			t.Fatalf("turn %d (%q): got projectId=%q, want %q", i+1, msgs[i], switchReqs[i].ProjectID, want)
 		}
 	}
 }
@@ -347,6 +378,7 @@ func TestBoundAgentAllowsExtraFolderCwd(t *testing.T) {
 		}
 	}
 
+	var mu sync.Mutex
 	var seenReq *AgentRequest
 	svc, err := NewService(ServiceDeps{
 		ResolveProjectRoot: func(id string) string {
@@ -360,7 +392,9 @@ func TestBoundAgentAllowsExtraFolderCwd(t *testing.T) {
 		},
 		Agent: func(_ context.Context, req AgentRequest) (AgentResponse, error) {
 			cp := req
+			mu.Lock()
 			seenReq = &cp
+			mu.Unlock()
 			return AgentResponse{Summary: "done"}, nil
 		},
 	})
@@ -395,8 +429,11 @@ func TestBoundAgentAllowsExtraFolderCwd(t *testing.T) {
 		}
 		time.Sleep(15 * time.Millisecond)
 	}
-	if seenReq == nil || seenReq.Cwd != extraDir {
-		t.Fatalf("expected agent cwd=%q, got %+v", extraDir, seenReq)
+	mu.Lock()
+	gotSeenReq := seenReq
+	mu.Unlock()
+	if gotSeenReq == nil || gotSeenReq.Cwd != extraDir {
+		t.Fatalf("expected agent cwd=%q, got %+v", extraDir, gotSeenReq)
 	}
 
 	botBad := baseTriggerBot(
@@ -429,13 +466,16 @@ func TestManualBotCustomReplySinkNodeEnablesDiscoveryAndHistory(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	var mu sync.Mutex
 	var requests []LLMRequest
 	svc, err := NewService(ServiceDeps{
 		ListProjects: func() []ProjectSummary {
 			return []ProjectSummary{{ID: "p_nomi", Name: "nomi-ai", Primary: nomiDir}}
 		},
 		LLM: func(_ context.Context, req LLMRequest) (LLMResponse, error) {
+			mu.Lock()
 			requests = append(requests, req)
+			mu.Unlock()
 			return LLMResponse{Output: "ok-" + req.NodeID}, nil
 		},
 	})
@@ -487,14 +527,17 @@ func TestManualBotCustomReplySinkNodeEnablesDiscoveryAndHistory(t *testing.T) {
 	}
 	waitDone(r2.ID)
 
-	if len(requests) != 4 {
-		t.Fatalf("expected 4 LLM calls across 2 turns, got %d", len(requests))
+	mu.Lock()
+	sinkReqs := append([]LLMRequest(nil), requests...)
+	mu.Unlock()
+	if len(sinkReqs) != 4 {
+		t.Fatalf("expected 4 LLM calls across 2 turns, got %d", len(sinkReqs))
 	}
 	// Turn 2: n_classify (intermediate) must not get project tools; custom_out (sink) must get discovery & history.
-	if requests[2].NodeID != "n_classify" || requests[2].EnableProjectTools || len(requests[2].History) != 0 {
-		t.Fatalf("intermediate node must not enable project tools/history, got %+v", requests[2])
+	if sinkReqs[2].NodeID != "n_classify" || sinkReqs[2].EnableProjectTools || len(sinkReqs[2].History) != 0 {
+		t.Fatalf("intermediate node must not enable project tools/history, got %+v", sinkReqs[2])
 	}
-	if requests[3].NodeID != "custom_out" || !requests[3].EnableProjectTools || requests[3].ProjectID != "p_nomi" || len(requests[3].History) != 1 {
-		t.Fatalf("custom sink node must enable project tools and history, got %+v", requests[3])
+	if sinkReqs[3].NodeID != "custom_out" || !sinkReqs[3].EnableProjectTools || sinkReqs[3].ProjectID != "p_nomi" || len(sinkReqs[3].History) != 1 {
+		t.Fatalf("custom sink node must enable project tools and history, got %+v", sinkReqs[3])
 	}
 }
