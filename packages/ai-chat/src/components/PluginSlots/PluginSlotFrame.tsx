@@ -7,7 +7,7 @@ import {
   collectThemeTokens,
   type AttachedPluginBridge,
 } from '../../services/pluginBridge';
-import type { ActivePluginUISlot } from '../../services/plugins';
+import { withPluginRevision, type ActivePluginUISlot } from '../../services/plugins';
 import { getWorkbenchState, subscribeWorkbench } from '../../services/workbench';
 
 import styles from './PluginSlots.module.css';
@@ -21,14 +21,26 @@ interface Props {
   context?: Record<string, unknown>;
 }
 
-export const PluginSlotFrame: React.FC<Props> = ({
-  slotItem,
-  compact = false,
-  fill = false,
-  height,
-  visible = true,
-  context,
-}) => {
+// View state belongs to this tab and document, never a global plugin cache.
+export const PluginSlotFrame: React.FC<Props> = (props) => {
+  const { pluginId, slot, id } = props.slotItem;
+  const { docId, projectId, sessionId, studioType } = props.context ?? {};
+  const scope = JSON.stringify([pluginId, slot, id, docId, projectId, sessionId, studioType]);
+  return <FrameSession key={scope} {...props} />;
+};
+
+const FrameSession: React.FC<Props> = (props) => {
+  const viewState = useRef<Record<string, unknown> | undefined>(undefined);
+  const { url, runtimeRevision } = props.slotItem;
+  // Reset the iframe, navigation guard and bridge together, including same-URL reloads.
+  return (
+    <MountedFrame key={JSON.stringify([url, runtimeRevision])} viewState={viewState} {...props} />
+  );
+};
+
+const MountedFrame: React.FC<
+  Props & { viewState: React.RefObject<Record<string, unknown> | undefined> }
+> = ({ viewState, slotItem, compact = false, fill = false, height, visible = true, context }) => {
   const ref = useRef<HTMLIFrameElement | null>(null);
   const bridgeRef = useRef<AttachedPluginBridge | null>(null);
   const handshakedRef = useRef(false);
@@ -58,6 +70,8 @@ export const PluginSlotFrame: React.FC<Props> = ({
     bridgeRef.current = attachPluginBridge({
       frame,
       pluginId: slotItem.pluginId,
+      runtimeRevision: slotItem.runtimeRevision,
+      viewState,
       slot: slotItem.slot,
       slotId: slotItem.id,
       locale,
@@ -94,14 +108,7 @@ export const PluginSlotFrame: React.FC<Props> = ({
     });
   }, []);
 
-  useEffect(() => {
-    handshakedRef.current = false;
-    setNavBlocked(false);
-    return () => {
-      handshakedRef.current = false;
-      teardownBridge();
-    };
-  }, [slotItem.pluginId, slotItem.id, slotItem.url]);
+  useEffect(() => () => teardownBridge(), []);
 
   if (navBlocked) {
     return (
@@ -115,7 +122,7 @@ export const PluginSlotFrame: React.FC<Props> = ({
     );
   }
 
-  const resolvedUrl = hostAssetUrl(slotItem.url);
+  const resolvedUrl = hostAssetUrl(withPluginRevision(slotItem.url, slotItem.runtimeRevision));
 
   return (
     <iframe

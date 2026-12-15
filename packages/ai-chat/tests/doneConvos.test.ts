@@ -105,4 +105,50 @@ describe('doneConvos', () => {
     const opened = aiChatReducer(s, { type: 'SET_MESSAGES', payload: [], convoId: 'c1' });
     expect(opened.doneConvos).toEqual([]);
   });
+
+  it('用户正看着当前会话完成时（viewing: true）不进 doneConvos 也不留 done 结果，切走后不再提示', () => {
+    let s = idle();
+    s = aiChatReducer(s, { type: 'SET_LOADING', payload: true, convoId: 'c1' });
+    s = aiChatReducer(s, {
+      type: 'SET_LOADING',
+      payload: false,
+      convoId: 'c1',
+      outcome: 'done',
+      viewing: true,
+    });
+    expect(s.doneConvos).toEqual([]);
+    expect(s.convoOutcomes).toEqual({});
+
+    // error / stopped 在正看着时仍记录真实结果（各自显示红点/停止徽标）
+    s = aiChatReducer(s, { type: 'SET_LOADING', payload: true, convoId: 'c1' });
+    s = aiChatReducer(s, {
+      type: 'SET_LOADING',
+      payload: false,
+      convoId: 'c1',
+      outcome: 'error',
+      viewing: true,
+    });
+    expect(s.doneConvos).toEqual([]);
+    expect(s.convoOutcomes).toEqual({ c1: 'error' });
+
+    // 之前后台完成留下的 done 状态，若在新一轮于前台完成也会一起收敛清掉
+    s = aiChatReducer(s, { type: 'SET_LOADING', payload: true, convoId: 'c2' });
+    s = aiChatReducer(s, {
+      type: 'SET_LOADING',
+      payload: false,
+      convoId: 'c2',
+      outcome: 'done',
+      viewing: false,
+    });
+    expect(s.doneConvos).toEqual(['c2']);
+    s = aiChatReducer(s, {
+      type: 'SET_LOADING',
+      payload: false,
+      convoId: 'c2',
+      outcome: 'done',
+      viewing: true,
+    });
+    expect(s.doneConvos).toEqual([]);
+    expect(s.convoOutcomes?.c2).toBeUndefined();
+  });
 });

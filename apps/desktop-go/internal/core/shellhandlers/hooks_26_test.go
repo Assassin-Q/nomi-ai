@@ -91,7 +91,6 @@ func TestHooksAndPluginSyncHandlers(t *testing.T) {
 		UserData:    dir,
 		Router:      r,
 		SystemLangs: []string{"zh-CN"},
-		PickDir:     func(string) (string, error) { return devPlugin, nil },
 	})
 	procs.Install(r)
 
@@ -99,15 +98,8 @@ func TestHooksAndPluginSyncHandlers(t *testing.T) {
 	s := r.NewSession(context.Background(), contract.Caller{Surface: "chat"}, func(f contract.ServerFrame) { ch <- f })
 	defer s.Close()
 
-	// Drain or call directly: use distinct request ID matching to ignore async events safely.
-	mountReq, _ := json.Marshal(map[string]any{
-		"t": "req", "id": "m1", "kind": "call", "name": "plugins.mountDev",
-		"input": map[string]any{},
-	})
-	res := callRouterRes(t, s, ch, string(mountReq))
-	if res.T != "res" {
-		t.Fatalf("plugins.mountDev failed: %+v", res)
-	}
+	installMarketPlugin(t, b, s, ch, devPlugin)
+	var res contract.ServerFrame
 	if res = callRouterRes(t, s, ch, `{"t":"req","id":"g1","kind":"call","name":"plugins.grant","input":{"id":"sync.demo","permissions":[]}}`); res.T != "res" {
 		t.Fatalf("plugins.grant failed: %+v", res)
 	}
@@ -197,21 +189,14 @@ func TestPluginDisableClearsWorkbenchAndSkills(t *testing.T) {
 		UserData:    dir,
 		Router:      r,
 		SystemLangs: []string{"zh-CN"},
-		PickDir:     func(string) (string, error) { return devPlugin, nil },
 	})
 	procs.Install(r)
 	ch := make(chan contract.ServerFrame, 64)
 	s := r.NewSession(context.Background(), contract.Caller{Surface: "chat"}, func(f contract.ServerFrame) { ch <- f })
 	defer s.Close()
 
-	mountReq, _ := json.Marshal(map[string]any{
-		"t": "req", "id": "m1", "kind": "call", "name": "plugins.mountDev",
-		"input": map[string]any{},
-	})
-	res := callRouterRes(t, s, ch, string(mountReq))
-	if res.T != "res" {
-		t.Fatalf("mountDev failed: %+v", res)
-	}
+	installMarketPlugin(t, b, s, ch, devPlugin)
+	var res contract.ServerFrame
 	skillLink := filepath.Join(dir, "skills", "plugin.edge.demo.demo")
 	if _, err := os.Lstat(skillLink); err != nil {
 		t.Fatalf("skill symlink missing: %v", err)
@@ -281,7 +266,6 @@ func TestPluginSyncRejectsManifestRuntimeAndProtocolMismatch(t *testing.T) {
 		UserData:    dir,
 		Router:      r,
 		SystemLangs: []string{"zh-CN"},
-		PickDir:     func(string) (string, error) { return devPlugin, nil },
 	})
 	procs.Install(r)
 
@@ -289,9 +273,7 @@ func TestPluginSyncRejectsManifestRuntimeAndProtocolMismatch(t *testing.T) {
 	s := r.NewSession(context.Background(), contract.Caller{Surface: "chat"}, func(f contract.ServerFrame) { ch <- f })
 	defer s.Close()
 
-	if res := callRouterRes(t, s, ch, `{"t":"req","id":"m1","kind":"call","name":"plugins.mountDev","input":{}}`); res.T != "res" {
-		t.Fatalf("plugins.mountDev failed: %+v", res)
-	}
+	installMarketPlugin(t, b, s, ch, devPlugin)
 	if res := callRouterRes(t, s, ch, `{"t":"req","id":"g1","kind":"call","name":"plugins.grant","input":{"id":"evil.mismatch","permissions":["hooks:process","cli:spawn"]}}`); res.T != "res" {
 		t.Fatalf("plugins.grant failed: %+v", res)
 	}
@@ -308,5 +290,93 @@ func TestPluginSyncRejectsManifestRuntimeAndProtocolMismatch(t *testing.T) {
 		if drv.Source == "plugin" {
 			t.Fatalf("expected protocol-mismatched plugin agent to be dropped, got %+v", drv)
 		}
+	}
+}
+
+func TestPluginHooksRequireExplicitWasmAndNetworkHostGrants(t *testing.T) {
+	dir := t.TempDir()
+	devPlugin := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(devPlugin, "hooks"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(devPlugin, "hooks", "filter.wasm"), []byte("\x00asm\x01\x00\x00\x00"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(devPlugin, "hooks", "notify.json"), []byte(`{"id":"notify","name":"Notify","endpoint":"https://example.com/hook"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// Declares only bridge:kv; omits hooks:wasm and network:hosts:*
+	if err := os.WriteFile(filepath.Join(devPlugin, "manifest.json"), []byte(`{
+		"schemaVersion": 1,
+		"id": "hooks.undeclared",
+		"version": "1.0.0",
+		"name": {"en": "Undeclared Hooks"},
+		"permissions": ["bridge:kv"],
+		"contributes": {
+			"hooks": [
+				{"event": "prompt:beforeBuild", "runtime": "wasm", "entry": "hooks/filter.wasm"},
+				{"event": "turn:finished", "runtime": "http", "entry": "hooks/notify.json"}
+			]
+		}
+	}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	r := contract.NewRouter()
+	b := shellhandlers.Install(shellhandlers.Deps{
+		UserData:    dir,
+		Router:      r,
+		SystemLangs: []string{"zh-CN"},
+	})
+	procs.Install(r)
+
+	ch := make(chan contract.ServerFrame, 64)
+	s := r.NewSession(context.Background(), contract.Caller{Surface: "chat"}, func(f contract.ServerFrame) { ch <- f })
+	defer s.Close()
+
+	installMarketPlugin(t, b, s, ch, devPlugin)
+	if res := callRouterRes(t, s, ch, `{"t":"req","id":"g1","kind":"call","name":"plugins.grant","input":{"id":"hooks.undeclared","permissions":["bridge:kv"]}}`); res.T != "res" {
+		t.Fatalf("plugins.grant failed: %+v", res)
+	}
+	if res := callRouterRes(t, s, ch, `{"t":"req","id":"e1","kind":"call","name":"plugins.setEnabled","input":{"id":"hooks.undeclared","enabled":true}}`); res.T != "res" {
+		t.Fatalf("plugins.setEnabled failed: %+v", res)
+	}
+	for _, rule := range b.Hooks.List() {
+		if rule.Source == "plugin:hooks.undeclared" {
+			t.Fatalf("expected ungranted wasm/http hooks to be blocked, got %+v", rule)
+		}
+	}
+
+	// Now declare and grant hooks:wasm and network:hosts:example.com -> both register.
+	if err := os.WriteFile(filepath.Join(devPlugin, "manifest.json"), []byte(`{
+		"schemaVersion": 1,
+		"id": "hooks.undeclared",
+		"version": "1.0.1",
+		"name": {"en": "Granted Hooks"},
+		"permissions": ["hooks:wasm", "network:hosts:example.com"],
+		"contributes": {
+			"hooks": [
+				{"event": "prompt:beforeBuild", "runtime": "wasm", "entry": "hooks/filter.wasm"},
+				{"event": "turn:finished", "runtime": "http", "entry": "hooks/notify.json"}
+			]
+		}
+	}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	installMarketPlugin(t, b, s, ch, devPlugin)
+	if res := callRouterRes(t, s, ch, `{"t":"req","id":"g2","kind":"call","name":"plugins.grant","input":{"id":"hooks.undeclared","permissions":["hooks:wasm","network:hosts:example.com"]}}`); res.T != "res" {
+		t.Fatalf("plugins.grant 2 failed: %+v", res)
+	}
+	if res := callRouterRes(t, s, ch, `{"t":"req","id":"e2","kind":"call","name":"plugins.setEnabled","input":{"id":"hooks.undeclared","enabled":true}}`); res.T != "res" {
+		t.Fatalf("plugins.setEnabled 2 failed: %+v", res)
+	}
+	count := 0
+	for _, rule := range b.Hooks.List() {
+		if rule.Source == "plugin:hooks.undeclared" {
+			count++
+		}
+	}
+	if count != 2 {
+		t.Fatalf("expected 2 granted plugin hooks registered, got %d (%+v)", count, b.Hooks.List())
 	}
 }

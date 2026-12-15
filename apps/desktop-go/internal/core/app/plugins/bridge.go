@@ -149,7 +149,7 @@ func (r *BridgeRouter) Dispatch(ctx context.Context, req BridgeRequest) BridgeRe
 		return BridgeResponse{OK: false, ErrorCode: "RATE_LIMITED", ErrorMessage: "bridge call rate limit exceeded"}
 	}
 
-	mount, okMount, mountErrMsg := r.resolveMount(mountID, pluginID)
+	mount, okMount, mountErrMsg := r.resolveMount(mountID, pluginID, p.RuntimeRevision)
 	if !okMount {
 		return BridgeResponse{OK: false, ErrorCode: "UNAUTHORIZED", ErrorMessage: mountErrMsg}
 	}

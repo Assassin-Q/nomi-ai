@@ -13,7 +13,7 @@ type Procedure struct {
 	Surfaces  []string
 }
 
-// 合计 704：mutation 502 / query 197 / stream 5
+// 合计 703：mutation 500 / query 198 / stream 5
 var Procedures = []Procedure{
 	{Name: "agents.scan", Kind: "mutation", Dangerous: false, Surfaces: []string{"chat", "settings"}},
 	{Name: "agents.setSettings", Kind: "mutation", Dangerous: false, Surfaces: []string{"chat", "settings"}},
@@ -506,14 +506,11 @@ var Procedures = []Procedure{
 	{Name: "plugins.deleteMarketplaceSource", Kind: "mutation", Dangerous: false, Surfaces: []string{"chat", "settings"}},
 	{Name: "plugins.exportBundle", Kind: "mutation", Dangerous: false, Surfaces: []string{"chat", "settings"}},
 	{Name: "plugins.grant", Kind: "mutation", Dangerous: true, Surfaces: []string{"chat", "settings"}},
-	{Name: "plugins.installData", Kind: "mutation", Dangerous: true, Surfaces: []string{"chat", "settings"}},
-	{Name: "plugins.installFile", Kind: "mutation", Dangerous: true, Surfaces: []string{"chat", "settings"}},
 	{Name: "plugins.installFromMarketplace", Kind: "mutation", Dangerous: true, Surfaces: []string{"chat", "settings"}},
 	{Name: "plugins.list", Kind: "query", Dangerous: false, Surfaces: nil},
 	{Name: "plugins.marketplaceCatalog", Kind: "query", Dangerous: false, Surfaces: []string{"chat", "settings"}},
 	{Name: "plugins.marketplaceSources", Kind: "query", Dangerous: false, Surfaces: []string{"chat", "settings"}},
 	{Name: "plugins.mountClose", Kind: "mutation", Dangerous: false, Surfaces: []string{"chat", "settings"}},
-	{Name: "plugins.mountDev", Kind: "mutation", Dangerous: true, Surfaces: []string{"chat", "settings"}},
 	{Name: "plugins.mountOpen", Kind: "mutation", Dangerous: false, Surfaces: []string{"chat", "settings"}},
 	{Name: "plugins.reload", Kind: "mutation", Dangerous: false, Surfaces: []string{"chat", "settings"}},
 	{Name: "plugins.saveLoopbackMarketplaceSource", Kind: "mutation", Dangerous: true, Surfaces: []string{"chat", "settings"}},
@@ -562,8 +559,10 @@ var Procedures = []Procedure{
 	{Name: "screen.checkSend", Kind: "mutation", Dangerous: false, Surfaces: nil},
 	{Name: "sideTerminal.close", Kind: "mutation", Dangerous: false, Surfaces: []string{"chat"}},
 	{Name: "sideTerminal.closeAll", Kind: "mutation", Dangerous: false, Surfaces: []string{"chat"}},
+	{Name: "sideTerminal.listProcesses", Kind: "query", Dangerous: false, Surfaces: []string{"chat"}},
 	{Name: "sideTerminal.open", Kind: "mutation", Dangerous: false, Surfaces: []string{"chat"}},
 	{Name: "sideTerminal.resize", Kind: "mutation", Dangerous: false, Surfaces: []string{"chat"}},
+	{Name: "sideTerminal.stopProcess", Kind: "mutation", Dangerous: false, Surfaces: []string{"chat"}},
 	{Name: "sideTerminal.sync", Kind: "mutation", Dangerous: false, Surfaces: []string{"chat"}},
 	{Name: "sideTerminal.write", Kind: "mutation", Dangerous: false, Surfaces: []string{"chat"}},
 	{Name: "startup.get", Kind: "query", Dangerous: false, Surfaces: nil},
@@ -1340,14 +1339,11 @@ var ProcPluginsBridgeCall = CallSpec[PluginsBridgeCallInputT, PluginsBridgeCallO
 var ProcPluginsDeleteMarketplaceSource = CallSpec[PluginsDeleteMarketplaceSourceInputT, PluginsDeleteMarketplaceSourceOutputT]{Name: "plugins.deleteMarketplaceSource"}
 var ProcPluginsExportBundle = CallSpec[PluginsExportBundleInputT, PluginsExportBundleOutputT]{Name: "plugins.exportBundle"}
 var ProcPluginsGrant = CallSpec[PluginsGrantInputT, PluginsGrantOutputT]{Name: "plugins.grant"}
-var ProcPluginsInstallData = CallSpec[PluginsInstallDataInputT, PluginsInstallDataOutputT]{Name: "plugins.installData"}
-var ProcPluginsInstallFile = CallSpec[PluginsInstallFileInputT, PluginsInstallFileOutputT]{Name: "plugins.installFile"}
 var ProcPluginsInstallFromMarketplace = CallSpec[PluginsInstallFromMarketplaceInputT, PluginsInstallFromMarketplaceOutputT]{Name: "plugins.installFromMarketplace"}
 var ProcPluginsList = CallSpec[PluginsListInputT, PluginsListOutputT]{Name: "plugins.list"}
 var ProcPluginsMarketplaceCatalog = CallSpec[PluginsMarketplaceCatalogInputT, PluginsMarketplaceCatalogOutputT]{Name: "plugins.marketplaceCatalog"}
 var ProcPluginsMarketplaceSources = CallSpec[PluginsMarketplaceSourcesInputT, PluginsMarketplaceSourcesOutputT]{Name: "plugins.marketplaceSources"}
 var ProcPluginsMountClose = CallSpec[PluginsMountCloseInputT, PluginsMountCloseOutputT]{Name: "plugins.mountClose"}
-var ProcPluginsMountDev = CallSpec[PluginsMountDevInputT, PluginsMountDevOutputT]{Name: "plugins.mountDev"}
 var ProcPluginsMountOpen = CallSpec[PluginsMountOpenInputT, PluginsMountOpenOutputT]{Name: "plugins.mountOpen"}
 var ProcPluginsReload = CallSpec[PluginsReloadInputT, PluginsReloadOutputT]{Name: "plugins.reload"}
 var ProcPluginsSaveLoopbackMarketplaceSource = CallSpec[PluginsSaveLoopbackMarketplaceSourceInputT, PluginsSaveLoopbackMarketplaceSourceOutputT]{Name: "plugins.saveLoopbackMarketplaceSource"}
@@ -1396,8 +1392,10 @@ var ProcSchedUpsertTask = CallSpec[SchedUpsertTaskInputT, SchedUpsertTaskOutputT
 var ProcScreenCheckSend = CallSpec[ScreenCheckSendInputT, ScreenCheckSendOutputT]{Name: "screen.checkSend"}
 var ProcSideTerminalClose = CallSpec[SideTerminalCloseInputT, SideTerminalCloseOutputT]{Name: "sideTerminal.close"}
 var ProcSideTerminalCloseAll = CallSpec[SideTerminalCloseAllInputT, SideTerminalCloseAllOutputT]{Name: "sideTerminal.closeAll"}
+var ProcSideTerminalListProcesses = CallSpec[SideTerminalListProcessesInputT, SideTerminalListProcessesOutputT]{Name: "sideTerminal.listProcesses"}
 var ProcSideTerminalOpen = CallSpec[SideTerminalOpenInputT, SideTerminalOpenOutputT]{Name: "sideTerminal.open"}
 var ProcSideTerminalResize = CallSpec[SideTerminalResizeInputT, SideTerminalResizeOutputT]{Name: "sideTerminal.resize"}
+var ProcSideTerminalStopProcess = CallSpec[SideTerminalStopProcessInputT, SideTerminalStopProcessOutputT]{Name: "sideTerminal.stopProcess"}
 var ProcSideTerminalSync = CallSpec[SideTerminalSyncInputT, SideTerminalSyncOutputT]{Name: "sideTerminal.sync"}
 var ProcSideTerminalWrite = CallSpec[SideTerminalWriteInputT, SideTerminalWriteOutputT]{Name: "sideTerminal.write"}
 var ProcStartupGet = CallSpec[StartupGetInputT, StartupGetOutputT]{Name: "startup.get"}
@@ -2047,14 +2045,11 @@ var SpecNames = map[string]string{
 	"ProcPluginsDeleteMarketplaceSource":       "plugins.deleteMarketplaceSource",
 	"ProcPluginsExportBundle":                  "plugins.exportBundle",
 	"ProcPluginsGrant":                         "plugins.grant",
-	"ProcPluginsInstallData":                   "plugins.installData",
-	"ProcPluginsInstallFile":                   "plugins.installFile",
 	"ProcPluginsInstallFromMarketplace":        "plugins.installFromMarketplace",
 	"ProcPluginsList":                          "plugins.list",
 	"ProcPluginsMarketplaceCatalog":            "plugins.marketplaceCatalog",
 	"ProcPluginsMarketplaceSources":            "plugins.marketplaceSources",
 	"ProcPluginsMountClose":                    "plugins.mountClose",
-	"ProcPluginsMountDev":                      "plugins.mountDev",
 	"ProcPluginsMountOpen":                     "plugins.mountOpen",
 	"ProcPluginsReload":                        "plugins.reload",
 	"ProcPluginsSaveLoopbackMarketplaceSource": "plugins.saveLoopbackMarketplaceSource",
@@ -2103,8 +2098,10 @@ var SpecNames = map[string]string{
 	"ProcScreenCheckSend":                      "screen.checkSend",
 	"ProcSideTerminalClose":                    "sideTerminal.close",
 	"ProcSideTerminalCloseAll":                 "sideTerminal.closeAll",
+	"ProcSideTerminalListProcesses":            "sideTerminal.listProcesses",
 	"ProcSideTerminalOpen":                     "sideTerminal.open",
 	"ProcSideTerminalResize":                   "sideTerminal.resize",
+	"ProcSideTerminalStopProcess":              "sideTerminal.stopProcess",
 	"ProcSideTerminalSync":                     "sideTerminal.sync",
 	"ProcSideTerminalWrite":                    "sideTerminal.write",
 	"ProcStartupGet":                           "startup.get",

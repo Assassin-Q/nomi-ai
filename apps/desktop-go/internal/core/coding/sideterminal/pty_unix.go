@@ -43,7 +43,7 @@ func startPTY(opts StartOptions) (PTY, error) {
 	if opts.Dir != "" {
 		cmd.Dir = opts.Dir
 	}
-	cmd.Env = buildEnv(opts.Env, true)
+	cmd.Env = buildEnv(opts.Env, opts.ExtraEnv, true)
 	cmd.Stdin = slave
 	cmd.Stdout = slave
 	cmd.Stderr = slave
@@ -117,6 +117,10 @@ func checkExecShell(p string) string {
 
 func (u *unixPTY) Shell() string {
 	return u.shell
+}
+
+func (u *unixPTY) PID() int {
+	return u.pid
 }
 
 func (u *unixPTY) Read(p []byte) (int, error) {

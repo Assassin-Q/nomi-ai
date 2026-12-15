@@ -1,7 +1,5 @@
 import { z } from 'zod';
 
-import { Bytes } from '../schemas';
-
 export const PluginTrustTier = z.enum(['safe', 'sandboxed', 'native']);
 
 export const PluginAgentContrib = z.object({
@@ -100,7 +98,9 @@ export const InstalledPlugin = z.object({
   enabled: z.boolean(),
   tier: PluginTrustTier,
   settings: z.record(z.string(), z.unknown()).optional(),
-  devPath: z.string().optional(),
+  runtimeRevision: z.string(),
+  marketplaceSourceId: z.string().optional(),
+  requiresMarketplaceInstall: z.boolean().optional(),
   installedAt: z.number().int(),
   grantedPermissions: z.array(z.string()).optional(),
   grantedAt: z.number().int().optional(),
@@ -113,12 +113,6 @@ export const InstalledPlugin = z.object({
 export const PluginIdInput = z.object({
   id: z.string().min(1).max(64),
 });
-
-export const PluginInstallDataInput = z.object({
-  data: Bytes,
-});
-
-export const PluginMountDevInput = z.object({});
 
 export const PluginGrantInput = z.object({
   id: z.string().min(1).max(64),
@@ -188,6 +182,7 @@ export const PluginInstallMarketplaceInput = z.object({
 
 export const PluginMountOpenInput = z.object({
   pluginId: z.string().min(1).max(64),
+  runtimeRevision: z.string().min(1).max(64),
   mountId: z.string().min(1).max(128),
   slot: z.string().min(1).max(64),
   slotId: z.string().min(1).max(128),

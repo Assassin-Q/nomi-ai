@@ -221,6 +221,8 @@ describe('Manifest v1.1 validation and browser bridge client', () => {
       if (msg.nonce !== 'nonce-123') return;
       if (msg.method === 'host.ready') {
         channel.port1.postMessage({ jsonrpc: '2.0', id: msg.id, result: { ok: true } });
+      } else if (msg.method === 'host.saveViewState') {
+        channel.port1.postMessage({ jsonrpc: '2.0', id: msg.id, result: true });
       } else if (msg.method === 'host.ping') {
         channel.port1.postMessage({
           jsonrpc: '2.0',
@@ -249,6 +251,7 @@ describe('Manifest v1.1 validation and browser bridge client', () => {
           locale: 'zh-CN',
           themeVars: { '--cd-color-accent': '#ff6600' },
           settings: { grid: true },
+          viewState: { zoom: 2 },
         },
       },
       ports: [channel.port2],
@@ -259,6 +262,8 @@ describe('Manifest v1.1 validation and browser bridge client', () => {
     const client = await clientPromise;
     expect(listeners.size).toBe(0);
     expect(client.mountId).toBe('mnt-1');
+    expect(client.init.viewState).toEqual({ zoom: 2 });
+    await client.saveViewState({ zoom: 3 });
 
     const ping = await client.ping();
     expect(ping).toMatchObject({ ok: true, pluginId: 'acme.canvas', bridgeApiVersion: '1.0' });

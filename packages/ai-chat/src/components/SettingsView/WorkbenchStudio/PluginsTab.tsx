@@ -1,13 +1,10 @@
-import { Button, Icon, t, useLocale } from '@nomi-ai/ui';
-import { IconFolderCode, IconUpload } from '@tabler/icons-react';
+import { t, useLocale } from '@nomi-ai/ui';
 import React, { useMemo, useState, useSyncExternalStore } from 'react';
 
 import {
   getInstalledPlugins,
   grantPlugin,
-  installPluginData,
-  installPluginFile,
-  mountDevPlugin,
+  reloadPlugin,
   setPluginEnabled,
   subscribePlugins,
   uninstallPlugin,
@@ -62,29 +59,19 @@ function needsPermissionGrant(p: InstalledPlugin): boolean {
 export const PluginsTab: React.FC<Props> = ({ wb, go }) => {
   const plugins = useSyncExternalStore(subscribePlugins, getInstalledPlugins);
   const locale = useLocale();
-  const [dragOver, setDragOver] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
-  const installedIds = useMemo(() => new Set(plugins.map((p) => p.id)), [plugins]);
+  const installed = useMemo(() => new Map(plugins.map((p) => [p.id, p])), [plugins]);
 
   const localizedName = (p: InstalledPlugin) => {
     const lang = locale.startsWith('zh') ? 'zh' : 'en';
     return p.manifest.name[lang] || p.manifest.name.en || p.manifest.name.zh || p.id;
   };
 
-  const handleInstallFile = async () => {
+  const handleReload = async (id: string) => {
     setErrorMsg('');
     try {
-      await installPluginFile();
-    } catch (e) {
-      setErrorMsg(formatPluginError(e));
-    }
-  };
-
-  const handleMountDev = async () => {
-    setErrorMsg('');
-    try {
-      await mountDevPlugin();
+      await reloadPlugin(id);
     } catch (e) {
       setErrorMsg(formatPluginError(e));
     }
@@ -118,20 +105,6 @@ export const PluginsTab: React.FC<Props> = ({ wb, go }) => {
     }
   };
 
-  const handleDrop = async (e: React.DragEvent<HTMLDivElement>) => {
-    e.preventDefault();
-    setDragOver(false);
-    setErrorMsg('');
-    const file = e.dataTransfer.files?.[0];
-    if (!file) return;
-    try {
-      const buf = new Uint8Array(await file.arrayBuffer());
-      await installPluginData(buf);
-    } catch (err) {
-      setErrorMsg(formatPluginError(err));
-    }
-  };
-
   const handleUninstall = async (p: InstalledPlugin) => {
     const ok = await confirmDialog({
       message: t('ui.chat-settings.plugin-uninstall-confirm', localizedName(p)),
@@ -142,31 +115,6 @@ export const PluginsTab: React.FC<Props> = ({ wb, go }) => {
 
   return (
     <div className={styles.cardList}>
-      <div className={styles.toolbar}>
-        <div className={styles.rowGroup}>
-          <Button size="sm" variant="primary" onClick={() => void handleInstallFile()}>
-            <Icon icon={IconUpload} size={14} />
-            {t('ui.chat-settings.plugin-install-file')}
-          </Button>
-          <Button size="sm" variant="secondary" onClick={() => void handleMountDev()}>
-            <Icon icon={IconFolderCode} size={14} />
-            {t('ui.chat-settings.plugin-mount-dev')}
-          </Button>
-        </div>
-      </div>
-
-      <div
-        className={`${styles.dropzone} ${dragOver ? styles.dropzoneActive : ''}`}
-        onDragOver={(e) => {
-          e.preventDefault();
-          setDragOver(true);
-        }}
-        onDragLeave={() => setDragOver(false)}
-        onDrop={(e) => void handleDrop(e)}
-      >
-        {t('ui.chat-settings.plugin-drop-hint')}
-      </div>
-
       {errorMsg ? <p className={styles.errorText}>{errorMsg}</p> : null}
 
       {plugins.map((p) => (
@@ -175,20 +123,20 @@ export const PluginsTab: React.FC<Props> = ({ wb, go }) => {
           plugin={p}
           name={localizedName(p)}
           tierText={tierLabel(p.tier)}
+          onReload={(id) => void handleReload(id)}
           onToggleEnabled={(item, en) => void handleToggleEnabled(item, en)}
           onUninstall={(item) => void handleUninstall(item)}
         />
       ))}
 
-      <PluginExportGroup wb={wb} onError={setErrorMsg} formatError={formatPluginError} />
-
       <WorkbenchMarketplaceGroup
         locale={locale}
-        installedIds={installedIds}
+        installed={installed}
         onError={setErrorMsg}
         formatError={formatPluginError}
         go={go}
       />
+      <PluginExportGroup wb={wb} onError={setErrorMsg} formatError={formatPluginError} />
     </div>
   );
 };

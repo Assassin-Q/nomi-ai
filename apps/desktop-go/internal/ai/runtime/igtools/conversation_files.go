@@ -53,7 +53,7 @@ func (k *deskKit) readFile(ctx context.Context, path string, ec tools.ExecContex
 			return f, nil
 		}
 	}
-	g, err := k.guard(ctx, path, "read", false, k.d.Broker.WorkspaceOf(k.project(ec)))
+	g, err := k.guard(ctx, path, "read", false, k.workspace(ctx, ec))
 	if err != nil {
 		return ReadFile{}, err
 	}

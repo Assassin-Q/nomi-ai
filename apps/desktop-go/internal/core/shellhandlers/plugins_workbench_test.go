@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/contract"
+	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/core/app/plugins/plugintest"
 	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/core/shellhandlers"
 	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/procs"
 )
@@ -25,6 +26,15 @@ func callRouter(t *testing.T, s *contract.Session, ch <-chan contract.ServerFram
 	}
 }
 
+func installMarketPlugin(t *testing.T, b *shellhandlers.Bundle, s *contract.Session, ch <-chan contract.ServerFrame, dir string) {
+	t.Helper()
+	id := plugintest.Serve(t, b.Plugins, dir)
+	res := callRouterRPC(t, s, ch, "market", "plugins.installFromMarketplace", map[string]any{"sourceId": "fixture", "pluginId": id})
+	if res.T != "res" {
+		t.Fatalf("plugins.installFromMarketplace failed: %+v", res)
+	}
+}
+
 func TestPluginsAndWorkbenchHandlers(t *testing.T) {
 	dir := t.TempDir()
 	devPlugin := t.TempDir()
@@ -33,11 +43,10 @@ func TestPluginsAndWorkbenchHandlers(t *testing.T) {
 	}
 
 	r := contract.NewRouter()
-	shellhandlers.Install(shellhandlers.Deps{
+	bundle := shellhandlers.Install(shellhandlers.Deps{
 		UserData:    dir,
 		Router:      r,
 		SystemLangs: []string{"zh-CN"},
-		PickDir:     func(string) (string, error) { return devPlugin, nil },
 	})
 	procs.Install(r)
 
@@ -64,18 +73,7 @@ func TestPluginsAndWorkbenchHandlers(t *testing.T) {
 		t.Fatalf("expected safeMode=true, got %s err=%v", string(b), err)
 	}
 
-	// plugins.mountDev
-	mountInput, _ := json.Marshal(map[string]any{
-		"t":     "req",
-		"id":    "3",
-		"kind":  "call",
-		"name":  "plugins.mountDev",
-		"input": map[string]any{},
-	})
-	res = callRouter(t, s, ch, string(mountInput))
-	if res.T != "res" {
-		t.Fatalf("plugins.mountDev failed: %+v", res)
-	}
+	installMarketPlugin(t, bundle, s, ch, devPlugin)
 
 	// plugins.list
 	res = callRouter(t, s, ch, `{"t":"req","id":"4","kind":"call","name":"plugins.list"}`)
@@ -128,7 +126,10 @@ func TestPluginsAndWorkbenchHandlers(t *testing.T) {
 	if err := json.Unmarshal(brBytes, &br); err != nil || br.OK || br.ErrorCode != "UNAUTHORIZED" {
 		t.Fatalf("expected UNAUTHORIZED for unregistered mountId, got %s err=%v", string(brBytes), err)
 	}
-	res = callRouter(t, s, ch, `{"t":"req","id":"9m","kind":"call","name":"plugins.mountOpen","input":{"pluginId":"test.wb","mountId":"mnt-1","slot":"sidebar","slotId":"main"}}`)
+	active, _ := bundle.Plugins.Get("test.wb")
+	res = callRouterRPC(t, s, ch, "9m", "plugins.mountOpen", map[string]any{
+		"pluginId": "test.wb", "mountId": "mnt-1", "slot": "sidebar", "slotId": "main", "runtimeRevision": active.RuntimeRevision,
+	})
 	if res.T != "res" {
 		t.Fatalf("plugins.mountOpen failed: %+v", res)
 	}

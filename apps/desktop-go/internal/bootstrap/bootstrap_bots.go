@@ -54,6 +54,76 @@ func buildBotAgentBackgroundRun(req bots.AgentRequest) *desktop.BackgroundRun {
 	}
 }
 
+func botAllowedProjectIDs(projectID string, bound bool, projs []bots.ProjectSummary) []string {
+	if bound && projectID != "" {
+		return []string{projectID}
+	}
+	var ids []string
+	if projectID != "" {
+		ids = append(ids, projectID)
+	}
+	for _, p := range projs {
+		if p.ID != "" && !slices.Contains(ids, p.ID) {
+			ids = append(ids, p.ID)
+		}
+	}
+	return ids
+}
+
+func botConversationID(botID, runID, triggerKind string, tainted bool) string {
+	if triggerKind == "manual" && !tainted {
+		return "bot:manual:" + botID
+	}
+	if runID != "" {
+		return "bot:run:" + runID
+	}
+	return "bot:run:" + botID
+}
+
+func buildBotManualInteractiveRun(ctx context.Context, paths []string, projectIDs []string, broker *desktop.PermissionBroker) *desktop.BackgroundRun {
+	pathsCopy := slices.Clone(paths)
+	if pathsCopy == nil {
+		pathsCopy = []string{}
+	}
+	projectIDsCopy := slices.Clone(projectIDs)
+	return &desktop.BackgroundRun{
+		Level: 3,
+		Ask: func(tool, summary, detail string) bool {
+			if broker == nil || broker.UI == nil {
+				return false
+			}
+			danger, ok := desktop.ToolDanger[tool]
+			if !ok || danger == "read" {
+				danger = "write"
+			}
+			preview := detail
+			dec := broker.Authorize(desktop.AuthorizeInput{
+				Tool:       tool,
+				Danger:     danger,
+				Summary:    summary,
+				Preview:    &preview,
+				Signal:     ctx,
+				IgnoreMode: true,
+				Force:      &struct{ Dialog bool }{Dialog: true},
+			})
+			return dec == "allowed" || dec == "auto"
+		},
+		Tainted:    false,
+		Trusted:    false,
+		AutoJudge:  true,
+		AutoAll:    func() bool { return broker != nil && broker.AutoApprove() },
+		Paths:      pathsCopy,
+		ProjectIDs: projectIDsCopy,
+		Live: func() (desktop.LiveGrant, bool) {
+			return desktop.LiveGrant{
+				Level:     3,
+				Paths:     pathsCopy,
+				AutoJudge: true,
+			}, true
+		},
+	}
+}
+
 func isConnectedMCPTool(mcpSvc *mcpbridge.Service, toolName string) bool {
 	if mcpSvc == nil || strings.TrimSpace(toolName) == "" {
 		return false
@@ -142,11 +212,31 @@ func (a *bootstrapApp) wireBotRunners(chatFacade *facade.Chat, mcpSvc *mcpbridge
 		}
 	}
 
+	var broker *desktop.PermissionBroker
+	if a.desktopSvc != nil {
+		broker = a.desktopSvc.Broker
+	}
+
 	a.b8.SetBotRunners(
 		func(ctx context.Context, req bots.LLMRequest) (bots.LLMResponse, error) {
 			var msgs []blm.ChatMessage
-			if req.System != "" {
-				msgs = append(msgs, blm.ChatMessage{Role: "system", Content: req.System})
+			var sysParts []string
+			if strings.TrimSpace(req.System) != "" {
+				sysParts = append(sysParts, req.System)
+			}
+			if projCtx := bots.BuildProjectsPromptContext(req.Projects, req.ActiveProject, req.ProjectBound); projCtx != "" {
+				sysParts = append(sysParts, projCtx)
+			}
+			if len(sysParts) > 0 {
+				msgs = append(msgs, blm.ChatMessage{Role: "system", Content: strings.Join(sysParts, "\n\n")})
+			}
+			for _, h := range req.History {
+				if strings.TrimSpace(h.User) != "" {
+					msgs = append(msgs, blm.ChatMessage{Role: "user", Content: h.User})
+				}
+				if strings.TrimSpace(h.Assistant) != "" {
+					msgs = append(msgs, blm.ChatMessage{Role: "assistant", Content: h.Assistant})
+				}
 			}
 			prompt := req.Prompt
 			if len(req.Schema) > 0 {
@@ -155,6 +245,41 @@ func (a *bootstrapApp) wireBotRunners(chatFacade *facade.Chat, mcpSvc *mcpbridge
 				}
 			}
 			msgs = append(msgs, blm.ChatMessage{Role: "user", Content: prompt})
+
+			if req.EnableProjectTools {
+				role := "agent-tools"
+				extra := map[string]any{
+					"conversationId": botConversationID(req.BotID, req.RunID, req.TriggerKind, req.Tainted),
+				}
+				if req.ProjectID != "" {
+					extra["projectId"] = req.ProjectID
+				}
+				if req.Cwd != "" {
+					extra["cwd"] = req.Cwd
+				}
+				bgRun := buildBotManualInteractiveRun(ctx, req.AllowedPaths, botAllowedProjectIDs(req.ProjectID, req.ProjectBound, req.Projects), broker)
+				bgCtx := desktop.WithBackground(ctx, bgRun)
+				opts := &facade.ChatStreamOptions{
+					Role:     &role,
+					Messages: msgs,
+					Extra:    extra,
+					Quiet:    true,
+					Signal:   bgCtx.Done(),
+				}
+				if req.Model != "" {
+					m := req.Model
+					opts.Model = &m
+				}
+				resp, err := chatFacade.Agent(bgCtx, opts)
+				if err != nil {
+					return bots.LLMResponse{}, err
+				}
+				return bots.LLMResponse{
+					Output: resp.Content,
+					Usage:  usageCost(resp.Model, resp.Usage),
+				}, nil
+			}
+
 			role := "chat"
 			opts := &facade.ChatStreamOptions{
 				Role:     &role,
@@ -191,8 +316,19 @@ func (a *bootstrapApp) wireBotRunners(chatFacade *facade.Chat, mcpSvc *mcpbridge
 					sysParts = append(sysParts, ca.SystemPrompt)
 				}
 			}
+			if projCtx := bots.BuildProjectsPromptContext(req.Projects, req.ActiveProject, req.ProjectBound); projCtx != "" {
+				sysParts = append(sysParts, projCtx)
+			}
 			if len(sysParts) > 0 {
 				msgs = append(msgs, blm.ChatMessage{Role: "system", Content: strings.Join(sysParts, "\n\n")})
+			}
+			for _, h := range req.History {
+				if strings.TrimSpace(h.User) != "" {
+					msgs = append(msgs, blm.ChatMessage{Role: "user", Content: h.User})
+				}
+				if strings.TrimSpace(h.Assistant) != "" {
+					msgs = append(msgs, blm.ChatMessage{Role: "assistant", Content: h.Assistant})
+				}
 			}
 			prompt := req.Brief
 			if req.Cwd != "" {
@@ -200,15 +336,39 @@ func (a *bootstrapApp) wireBotRunners(chatFacade *facade.Chat, mcpSvc *mcpbridge
 			}
 			msgs = append(msgs, blm.ChatMessage{Role: "user", Content: prompt})
 
-			bgRun := buildBotAgentBackgroundRun(req)
+			var bgRun *desktop.BackgroundRun
+			if req.TriggerKind == "manual" && !req.Tainted {
+				paths := req.AllowedPaths
+				if len(paths) == 0 && strings.TrimSpace(req.Cwd) != "" {
+					paths = []string{req.Cwd}
+				}
+				bgRun = buildBotManualInteractiveRun(ctx, paths, botAllowedProjectIDs(req.ProjectID, req.ProjectBound, req.Projects), broker)
+			} else {
+				bgRun = buildBotAgentBackgroundRun(req)
+			}
 			bgCtx := desktop.WithBackground(ctx, bgRun)
-			resp, err := chatFacade.Agent(bgCtx, &facade.ChatStreamOptions{
+			extra := map[string]any{
+				"conversationId": botConversationID(req.BotID, req.RunID, req.TriggerKind, req.Tainted),
+			}
+			if req.ProjectID != "" {
+				extra["projectId"] = req.ProjectID
+			}
+			if req.Cwd != "" {
+				extra["cwd"] = req.Cwd
+			}
+			opts := &facade.ChatStreamOptions{
 				Role:     &role,
 				Messages: msgs,
 				Tools:    req.Tools,
+				Extra:    extra,
 				Quiet:    true,
 				Signal:   bgCtx.Done(),
-			})
+			}
+			if req.Model != "" {
+				m := req.Model
+				opts.Model = &m
+			}
+			resp, err := chatFacade.Agent(bgCtx, opts)
 			if err != nil {
 				return bots.AgentResponse{}, err
 			}

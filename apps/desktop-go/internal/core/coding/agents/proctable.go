@@ -39,7 +39,17 @@ func NewProcTable(procs []RawProc) *ProcTable {
 
 // ReadProcTable：读本机进程表（nil = 读不到）。
 func ReadProcTable(platform string) *ProcTable {
-	procs, at := readProcessesShared(platform)
+	return ReadProcTableMaxAge(platform, ProcessesShareTTL)
+}
+
+// ReadProcTableFresh：跳过共享缓存，实时重读本机进程表（nil = 读不到）。
+func ReadProcTableFresh(platform string) *ProcTable {
+	return ReadProcTableMaxAge(platform, 0)
+}
+
+// ReadProcTableMaxAge：按指定最大缓存时间读本机进程表（nil = 读不到）。
+func ReadProcTableMaxAge(platform string, maxAge time.Duration) *ProcTable {
+	procs, at := readProcessesMaxAge(platform, maxAge)
 	if procs == nil {
 		return nil
 	}

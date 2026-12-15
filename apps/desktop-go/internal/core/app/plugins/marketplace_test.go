@@ -373,3 +373,20 @@ func TestMarketplaceDialBlocksResolvedLoopback(t *testing.T) {
 		t.Fatal("explicit loopback source should not be blocked by the dial guard")
 	}
 }
+
+func TestSaveMarketplaceSourceForcesAllowLoopbackFalseForNonLoopback(t *testing.T) {
+	svc := New(t.TempDir(), nil)
+	saved, err := svc.SaveMarketplaceSource(MarketplaceSource{
+		ID:            "remote-https",
+		Name:          "Remote",
+		URL:           "https://example.com/catalog.json",
+		Enabled:       true,
+		AllowLoopback: true,
+	})
+	if err != nil {
+		t.Fatalf("SaveMarketplaceSource failed: %v", err)
+	}
+	if saved.AllowLoopback {
+		t.Fatalf("non-loopback source must force AllowLoopback=false, got %+v", saved)
+	}
+}

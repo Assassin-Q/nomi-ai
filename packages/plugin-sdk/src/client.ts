@@ -46,6 +46,8 @@ export interface PluginUIClient {
 }
 
 export interface NomiPluginClient {
+  /** Snapshot transient UI state (64 KiB of JSON per view). Cleared when the view closes. */
+  saveViewState: (state: Record<string, unknown>) => Promise<void>;
   readonly mountId: string;
   readonly init: PluginBridgeHandshakePayload;
   call: <T = unknown>(method: string, params?: Record<string, unknown>) => Promise<T>;
@@ -259,6 +261,9 @@ export function connectNomiHost(options: ConnectNomiHostOptions = {}): Promise<N
       };
 
       const client: NomiPluginClient = {
+        saveViewState: async (state) => {
+          await call('host.saveViewState', state);
+        },
         mountId,
         init,
         call,

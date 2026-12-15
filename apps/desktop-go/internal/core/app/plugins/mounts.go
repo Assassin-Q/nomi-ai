@@ -8,15 +8,16 @@ import (
 // BridgeMount records an active plugin iframe mount opened by the host UI,
 // binding mountId to a specific plugin and optional Studio document/project context.
 type BridgeMount struct {
-	MountID    string `json:"mountId"`
-	PluginID   string `json:"pluginId"`
-	Slot       string `json:"slot"`
-	SlotID     string `json:"slotId"`
-	DocID      string `json:"docId,omitempty"`
-	ProjectID  string `json:"projectId,omitempty"`
-	SessionID  string `json:"sessionId,omitempty"`
-	StudioType string `json:"studioType,omitempty"`
-	OpenedAt   int64  `json:"openedAt"`
+	RuntimeRevision string `json:"runtimeRevision"`
+	MountID         string `json:"mountId"`
+	PluginID        string `json:"pluginId"`
+	Slot            string `json:"slot"`
+	SlotID          string `json:"slotId"`
+	DocID           string `json:"docId,omitempty"`
+	ProjectID       string `json:"projectId,omitempty"`
+	SessionID       string `json:"sessionId,omitempty"`
+	StudioType      string `json:"studioType,omitempty"`
+	OpenedAt        int64  `json:"openedAt"`
 }
 
 // SetRequireRegisteredMount controls whether Dispatch requires a prior OpenMount registration.
@@ -45,10 +46,13 @@ func (r *BridgeRouter) OpenMount(m BridgeMount) error {
 	if slot == "" || len(slot) > 64 || slotID == "" || len(slotID) > 128 {
 		return fmt.Errorf("%w: invalid slot binding", ErrInvalid)
 	}
+	// Serialize registration with activation and mount invalidation (service -> mount).
+	r.svc.mu.Lock()
+	defer r.svc.mu.Unlock()
 	if r.svc.IsSafeMode() {
 		return fmt.Errorf("%w: bridge disabled while Safe Mode is active", ErrInvalid)
 	}
-	p, ok := r.svc.Get(pluginID)
+	p, ok := r.svc.plugins[pluginID]
 	if !ok {
 		return ErrNotFound
 	}
@@ -56,16 +60,20 @@ func (r *BridgeRouter) OpenMount(m BridgeMount) error {
 		return fmt.Errorf("%w: plugin is disabled or has load errors", ErrInvalid)
 	}
 
+	if (r.svc.marketplaceOnly || m.RuntimeRevision != "") && m.RuntimeRevision != p.RuntimeRevision {
+		return fmt.Errorf("%w: plugin runtime changed", ErrInvalid)
+	}
 	norm := BridgeMount{
-		MountID:    mountID,
-		PluginID:   pluginID,
-		Slot:       slot,
-		SlotID:     slotID,
-		DocID:      strings.TrimSpace(m.DocID),
-		ProjectID:  strings.TrimSpace(m.ProjectID),
-		SessionID:  strings.TrimSpace(m.SessionID),
-		StudioType: strings.TrimSpace(m.StudioType),
-		OpenedAt:   r.now().UnixMilli(),
+		RuntimeRevision: p.RuntimeRevision,
+		MountID:         mountID,
+		PluginID:        pluginID,
+		Slot:            slot,
+		SlotID:          slotID,
+		DocID:           strings.TrimSpace(m.DocID),
+		ProjectID:       strings.TrimSpace(m.ProjectID),
+		SessionID:       strings.TrimSpace(m.SessionID),
+		StudioType:      strings.TrimSpace(m.StudioType),
+		OpenedAt:        r.now().UnixMilli(),
 	}
 
 	r.mountMu.Lock()
@@ -127,7 +135,7 @@ func (r *BridgeRouter) CloseAllMounts() {
 	r.mountMu.Unlock()
 }
 
-func (r *BridgeRouter) resolveMount(mountID, pluginID string) (*BridgeMount, bool, string) {
+func (r *BridgeRouter) resolveMount(mountID, pluginID, expectedRevision string) (*BridgeMount, bool, string) {
 	r.mountMu.RLock()
 	m, exists := r.mounts[mountID]
 	r.mountMu.RUnlock()
@@ -135,6 +143,9 @@ func (r *BridgeRouter) resolveMount(mountID, pluginID string) (*BridgeMount, boo
 	if exists {
 		if m.PluginID != pluginID {
 			return nil, false, "bridge mount does not belong to plugin"
+		}
+		if m.RuntimeRevision != "" && m.RuntimeRevision != expectedRevision {
+			return nil, false, "bridge mount runtime revision expired"
 		}
 		cp := m
 		return &cp, true, ""

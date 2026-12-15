@@ -36,8 +36,6 @@ type Deps struct {
 	LiveWindows func() int
 	// ThemeDialogs：主题包导入 / 导出的系统对话框
 	ThemeDialogs ThemeDialogs
-	// PickDir：插件开发目录挂载的系统目录选择框
-	PickDir func(title string) (string, error)
 	// DeferPluginSync：由宿主 bootstrap 统一追加领域 consumer 后单次触发 SyncConsumers（A1）。
 	DeferPluginSync bool
 }
@@ -70,8 +68,8 @@ type Bundle struct {
 	// ConvListeners：convstore 写入后的订阅表（供非托管 Nomi 会话同步到手机控制面）。
 	ConvListeners *ConversationListeners
 	extAgentsMu   sync.Mutex
-	extAgentSubs map[uint64]func([]extagents.ExternalAgentDriver)
-	extAgentSeq  uint64
+	extAgentSubs  map[uint64]func([]extagents.ExternalAgentDriver)
+	extAgentSeq   uint64
 }
 
 // SubscribeExtAgentsChange thread-safely subscribes to external agent driver changes.
@@ -183,7 +181,7 @@ func Install(d Deps) *Bundle {
 		}
 		r.Emit("workbench.changed", s)
 	})
-	b.Plugins = plugins.New(filepath.Join(d.UserData, "plugins"), func(list []plugins.InstalledPlugin) {
+	b.Plugins = plugins.NewMarketplaceOnly(filepath.Join(d.UserData, "plugins"), func(list []plugins.InstalledPlugin) {
 		r.Emit("plugins.changed", list)
 	})
 	b.Plugins.SetSafeMode(b.Workbench.Get().SafeMode)
@@ -200,7 +198,7 @@ func Install(d Deps) *Bundle {
 		},
 	})
 	installWorkbench(r, b.Workbench, d.ThemeDialogs)
-	installPlugins(r, b.Plugins, b.Workbench, b.Theme, d.ThemeDialogs, d.PickDir)
+	installPlugins(r, b.Plugins, b.Workbench, b.Theme, d.ThemeDialogs)
 	installStudio(r, b.Studio)
 	studio.RegisterBridgeMethods(b.Plugins.Bridge(), b.Studio, b.Plugins, d.ThemeDialogs.SaveFile)
 

@@ -15,9 +15,7 @@ import (
 )
 
 var (
-	noInstalledPlugin gen.PluginsInstallFileOutputT
-	noMountedPlugin   gen.PluginsMountDevOutputT
-	noBundlePath      gen.PluginsExportBundleOutputT
+	noBundlePath gen.PluginsExportBundleOutputT
 )
 
 func pluginError(err error) error {
@@ -25,6 +23,8 @@ func pluginError(err error) error {
 		return nil
 	}
 	switch {
+	case errors.Is(err, plugins.ErrMarketplaceRequired):
+		return &contract.Error{Code: "FORBIDDEN", Message: err.Error()}
 	case errors.Is(err, plugins.ErrPermissionRequired):
 		return &contract.Error{Code: "PERMISSION_REQUIRED", Message: err.Error()}
 	case errors.Is(err, plugins.ErrInvalid),
@@ -49,7 +49,6 @@ func installPlugins(
 	wb *workbench.Service,
 	th *theme.Service,
 	dlg ThemeDialogs,
-	pickDir func(title string) (string, error),
 ) {
 	if svc != nil && svc.Bridge() != nil {
 		svc.Bridge().SetRequireRegisteredMount(true)
@@ -60,52 +59,6 @@ func installPlugins(
 			return nil, err
 		}
 		return contract.NonNilSlice(out), nil
-	})
-
-	contract.CallTyped(r, gen.ProcPluginsInstallData, func(_ context.Context, _ contract.Caller, in gen.PluginsInstallDataInputT) (gen.PluginsInstallDataOutputT, error) {
-		data, err := contract.DecodeBytes(in.Data)
-		if err != nil {
-			return gen.PluginsInstallDataOutputT{}, err
-		}
-		p, err := svc.InstallData(data)
-		if err != nil {
-			return gen.PluginsInstallDataOutputT{}, pluginError(err)
-		}
-		return contract.Transcode[gen.PluginsInstallDataOutputT](p)
-	})
-
-	contract.CallTyped(r, gen.ProcPluginsInstallFile, func(context.Context, contract.Caller, gen.PluginsInstallFileInputT) (gen.PluginsInstallFileOutputT, error) {
-		if dlg.PickFile == nil {
-			return nil, &contract.Error{Code: "UNAVAILABLE", Message: "no file dialog"}
-		}
-		path, err := dlg.PickFile(
-			i18n.T("ui.chat-settings.plugin-install-file"),
-			i18n.T("ui.chat-settings.plugin-package"),
-			[]string{"nomiplugin", "zip"},
-		)
-		if err != nil || path == "" {
-			return noInstalledPlugin, err
-		}
-		p, err := svc.InstallFile(path)
-		if err != nil {
-			return nil, pluginError(err)
-		}
-		return contract.Transcode[gen.PluginsInstallFileOutputT](p)
-	})
-
-	contract.CallTyped(r, gen.ProcPluginsMountDev, func(_ context.Context, _ contract.Caller, _ gen.PluginsMountDevInputT) (gen.PluginsMountDevOutputT, error) {
-		if pickDir == nil {
-			return nil, &contract.Error{Code: "UNAVAILABLE", Message: "no directory dialog"}
-		}
-		dir, err := pickDir(i18n.T("ui.chat-settings.plugin-mount-dev"))
-		if err != nil || dir == "" {
-			return noMountedPlugin, err
-		}
-		p, err := svc.MountDevDir(dir)
-		if err != nil {
-			return nil, pluginError(err)
-		}
-		return contract.Transcode[gen.PluginsMountDevOutputT](p)
 	})
 
 	contract.CallTyped(r, gen.ProcPluginsGrant, func(_ context.Context, _ contract.Caller, in gen.PluginsGrantInputT) (gen.PluginsGrantOutputT, error) {
@@ -283,14 +236,15 @@ func installPlugins(
 
 	contract.CallTyped(r, gen.ProcPluginsMountOpen, func(_ context.Context, _ contract.Caller, in gen.PluginsMountOpenInputT) (gen.PluginsMountOpenOutputT, error) {
 		err := svc.Bridge().OpenMount(plugins.BridgeMount{
-			MountID:    in.MountId,
-			PluginID:   in.PluginId,
-			Slot:       in.Slot,
-			SlotID:     in.SlotId,
-			DocID:      strVal(in.DocId),
-			ProjectID:  strVal(in.ProjectId),
-			SessionID:  strVal(in.SessionId),
-			StudioType: strVal(in.StudioType),
+			MountID:         in.MountId,
+			RuntimeRevision: in.RuntimeRevision,
+			PluginID:        in.PluginId,
+			Slot:            in.Slot,
+			SlotID:          in.SlotId,
+			DocID:           strVal(in.DocId),
+			ProjectID:       strVal(in.ProjectId),
+			SessionID:       strVal(in.SessionId),
+			StudioType:      strVal(in.StudioType),
 		})
 		if err != nil {
 			return nil, pluginError(err)

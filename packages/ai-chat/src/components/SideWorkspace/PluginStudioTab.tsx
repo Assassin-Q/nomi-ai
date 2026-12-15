@@ -49,6 +49,7 @@ export const PluginStudioTab: React.FC<{
       t('ui.session-workspace.studio-untitled');
     return {
       pluginId: studio.pluginId,
+      runtimeRevision: studio.runtimeRevision,
       slot: 'studio',
       id: studio.id,
       title: resolvedTitle,

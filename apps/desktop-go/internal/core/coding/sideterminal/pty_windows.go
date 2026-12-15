@@ -33,6 +33,7 @@ type windowsPTY struct {
 	outRead windows.Handle
 	proc    windows.Handle
 	job     windows.Handle
+	pid     int
 	shell   string
 	closed  bool
 	once    sync.Once
@@ -129,7 +130,7 @@ func startPTY(opts StartOptions) (PTY, error) {
 		}
 	}
 
-	envBlock := buildUTF16EnvBlock(buildEnv(opts.Env, false))
+	envBlock := buildUTF16EnvBlock(buildEnv(opts.Env, opts.ExtraEnv, false))
 	var si windows.StartupInfoEx
 	si.Cb = uint32(unsafe.Sizeof(si))
 	si.ProcThreadAttributeList = attrList.List()
@@ -196,6 +197,7 @@ func startPTY(opts StartOptions) (PTY, error) {
 		outRead: outRead,
 		proc:    pi.Process,
 		job:     job,
+		pid:     int(pi.ProcessId),
 		shell:   shellName,
 	}, nil
 }
@@ -237,6 +239,10 @@ func buildUTF16EnvBlock(env []string) []uint16 {
 
 func (w *windowsPTY) Shell() string {
 	return w.shell
+}
+
+func (w *windowsPTY) PID() int {
+	return w.pid
 }
 
 func (w *windowsPTY) Read(p []byte) (int, error) {

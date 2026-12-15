@@ -17,6 +17,7 @@ import { useHarnessTabs } from '../../contexts/HarnessTabsContext';
 import { useSessionPanes } from '../../contexts/SessionPanesContext';
 import { useSubagentPane } from '../../contexts/SubagentPaneContext';
 import { useChatMode } from '../../hooks/useChatMode';
+import { useWorkspaceBgProcesses } from '../../hooks/useWorkspaceBgProcesses';
 import { api } from '../../services/api';
 import {
   CONVERSATIONS_CHANGED_EVENT,
@@ -40,7 +41,11 @@ import chatHeaderStyles from '../ChatHeader/index.module.css';
 import { confirmDialog, promptDialog } from '../ConfirmDialog';
 import { ConversationMenu } from '../ConversationMenu';
 import { fileMenuFromEvent, useFileMenu } from '../FileContextMenu';
-import { SessionDetailsToggle, useSessionDetails } from '../SessionDetails';
+import {
+  SessionBgProcessesButton,
+  SessionDetailsToggle,
+  useSessionDetails,
+} from '../SessionDetails';
 import { FilesRailToggle } from '../SessionWorkspace';
 
 import { TitlebarContent } from './panels';
@@ -55,6 +60,7 @@ interface CurrentSession {
   place: { label: string; title: string; color?: ProjectColor };
   /** 会话的工作目录（顶栏右键菜单要拿它做路径守卫）；取不到时为空串 */
   cwd: string;
+  projectId?: string;
   hasMessages: boolean;
   running: boolean;
 }
@@ -83,6 +89,7 @@ function useCurrentSession(): CurrentSession | null {
       name: tab.title,
       place: sessionPlace({}, tab),
       cwd: sessionCwd({}, tab),
+      projectId: tab.projectId ?? meta?.projectId,
       hasMessages: (tabs.messages ?? []).length > 0,
       running: tab.status === 'running' || tab.status === 'queued',
     };
@@ -97,6 +104,7 @@ function useCurrentSession(): CurrentSession | null {
     name: meta.name ? t(meta.name) : t('ui.chat-settings.new-chat'),
     place: sessionPlace(meta, undefined),
     cwd: sessionCwd(meta, undefined),
+    projectId: meta.projectId,
     hasMessages: count > 0,
     running: false,
   };
@@ -296,16 +304,32 @@ export const SessionTools: React.FC<{
   const railOpen = !!rail?.open;
   useEffect(() => setRailOpen?.(railOpen), [setRailOpen, railOpen]);
   const hasTerminals = !!pane?.pages.some((p) => p.kind === 'terminal');
+  const { processes: bgProcesses } = useWorkspaceBgProcesses({
+    projectId: s?.projectId,
+    cwd: s?.cwd ?? null,
+    tabId: s?.tabId,
+    running: s?.running,
+  });
   const count = useMemo(() => aggregateSessionChanges(messages).length, [messages]);
   return (
     <>
       <TitlebarContent name="session">
-        {!hideDetails && (messages.length > 0 || s?.hasMessages || hasTerminals) && (
-          <SessionDetailsToggle
-            railOpen={!!rail?.open}
+        {!hideDetails && (
+          <SessionBgProcessesButton
+            projectId={s?.projectId}
+            cwd={s?.cwd ?? null}
+            tabId={s?.tabId}
+            running={s?.running}
             bubbleClassName={chatHeaderStyles.actionsTipBubble}
           />
         )}
+        {!hideDetails &&
+          (messages.length > 0 || s?.hasMessages || hasTerminals || bgProcesses.length > 0) && (
+            <SessionDetailsToggle
+              railOpen={!!rail?.open}
+              bubbleClassName={chatHeaderStyles.actionsTipBubble}
+            />
+          )}
       </TitlebarContent>
       {rail && !hideRailToggle && (
         <TitlebarContent name="rail-toggle">

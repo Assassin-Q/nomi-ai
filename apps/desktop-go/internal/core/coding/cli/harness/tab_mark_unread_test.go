@@ -67,3 +67,36 @@ func TestMarkTabUnreadReadAndFrontTab(t *testing.T) {
 		t.Fatal("前台标签不该被标为未读")
 	}
 }
+
+func TestMarkTabUnreadNilClearsFinishedAndUnreadWithoutChangingActiveTab(t *testing.T) {
+	tmp := t.TempDir()
+	o := New(Deps{Root: filepath.Join(tmp, "h"), Home: tmp, DefaultCwd: filepath.Join(tmp, "docs", "nomi"),
+		LegacyDefaultCwd: filepath.Join(tmp, "docs"), Logger: nopLogger{}, Ports: nopPorts{}})
+	defer o.Dispose()
+
+	tabA := o.CreateTab(util.NewObj("backend", "claude", "activate", false))
+	idA := util.Str(tabA.Get("id"))
+	tabB := o.CreateTab(util.NewObj("backend", "codex", "activate", true))
+	idB := util.Str(tabB.Get("id"))
+	o.SetActiveTab(idB)
+
+	// 让 idA 在后台跑完，积累 finished 和 unread
+	o.finish(o.tab(idA), true, "done in bg", nil)
+	if !truthy(o.tab(idA).Get("finished")) || jsToNumber(o.tab(idA).Get("unread")) != 1 {
+		t.Fatalf("后台完成应有 finished=true, unread=1; got finished=%v unread=%v",
+			o.tab(idA).Get("finished"), o.tab(idA).Get("unread"))
+	}
+
+	// 对非焦点但可见的标签（如分屏另一侧）或右键「标记为已读」调 MarkTabUnread(idA, nil)
+	o.MarkTabUnread(idA, nil)
+	if truthy(o.tab(idA).Get("finished")) || jsToNumber(o.tab(idA).Get("unread")) != 0 || o.tab(idA).Get("unreadAt") != nil {
+		t.Fatalf("MarkTabUnread(nil) 应清掉 finished/unread/unreadAt; got finished=%v unread=%v unreadAt=%v",
+			o.tab(idA).Get("finished"), o.tab(idA).Get("unread"), o.tab(idA).Get("unreadAt"))
+	}
+	o.mu.Lock()
+	activeID := o.activeTabID
+	o.mu.Unlock()
+	if activeID != idB {
+		t.Fatalf("MarkTabUnread(nil) 不应抢走 activeTabID: got %q want %q", activeID, idB)
+	}
+}

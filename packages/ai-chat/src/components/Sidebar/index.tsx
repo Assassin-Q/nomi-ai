@@ -1,6 +1,7 @@
 import { Icon, t, useLocale, usePresence } from '@nomi-ai/ui';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
+import { resolveTabId } from '../../app/useSessionPanes';
 import type { ConvoOutcome } from '../../contexts/aiChatState';
 import {
   selectBusyConvos,
@@ -14,6 +15,7 @@ import {
   useAiChatSelector,
 } from '../../contexts/aiChatStore';
 import { useHarnessTabs } from '../../contexts/HarnessTabsContext';
+import { useSessionPanes } from '../../contexts/SessionPanesContext';
 import { useChatMode } from '../../hooks/useChatMode';
 import { useCliTabSync } from '../../hooks/useCliTabSync';
 import { useConversationListView } from '../../hooks/useConversationListView';
@@ -36,7 +38,7 @@ import { formatCombo, useShortcutBindings } from '../../services/shortcuts';
 import { type ConversationBackend } from '../../types/chat';
 import { CLI_BACKENDS } from '../../utils/endpointBadge';
 import { isSessionPaneDragging } from '../../utils/sessionPaneDrag';
-import type { SessionPaneSide } from '../../utils/sessionPanes';
+import { parseSessionKey, type SessionPaneSide } from '../../utils/sessionPanes';
 import type { SidebarBotItem } from '../Bots/botDefaults';
 import { GettingStarted } from '../GettingStarted';
 import { PluginSlotHost } from '../PluginSlots';
@@ -72,14 +74,14 @@ import { SidebarThreads } from './SidebarThreads';
 import type { Meta } from './types';
 import { useRowBackends } from './useRowBackends';
 import { useSessionActions } from './useSessionActions';
-
-const EMPTY_UNREAD: readonly string[] = [];
 import { useModeRedirect } from './useSidebarEndpoints';
 import { useSidebarHistory } from './useSidebarHistory';
 import { useSidebarRename } from './useSidebarRename';
 import { useSidebarResize } from './useSidebarResize';
 import { useSidebarSearch } from './useSidebarSearch';
 import { useSidebarSessions } from './useSidebarSessions';
+
+const EMPTY_UNREAD: readonly string[] = [];
 
 interface SidebarProps {
   collapsed: boolean;
@@ -242,6 +244,7 @@ const SidebarImpl: React.FC<SidebarProps> = ({
     return out;
   }, [doneIds, convoOutcomes, unreadSet]);
   const tabs = useHarnessTabs();
+  const sessionPanes = useSessionPanes();
   const swarmIndex = useSwarmIndex();
   const swarmJoinables = useSwarmJoinables();
   const swarmInboxCounts = useSwarmUnreadInboxCounts();
@@ -354,41 +357,74 @@ const SidebarImpl: React.FC<SidebarProps> = ({
     };
   }, [newMenu]);
 
+  const activeTabId = tabs.state?.activeTabId;
+  const chatVisible = !pageOpen && !settingsActive;
+  const visibleTabIds = useMemo(() => {
+    const out = new Set<string>();
+    if (!chatVisible) return out;
+    if (isDev && activeTabId && activeTabId !== MAIN_TAB_ID) out.add(activeTabId);
+    for (const p of sessionPanes?.panes ?? []) {
+      const tid = resolveTabId(tabs.state?.tabs, p.sessionKey);
+      if (tid && tid !== MAIN_TAB_ID) out.add(tid);
+    }
+    return out;
+  }, [chatVisible, isDev, activeTabId, sessionPanes?.panes, tabs.state?.tabs]);
+
   const tabById = useMemo(() => {
     const m = new Map<string, HarnessTabMeta>();
-    // Nomi 主对话正在回复时也算「进行中」（主标签自身的状态不反映 Nomi 的生成）
-    for (const x of tabs.state?.tabs ?? [])
-      m.set(x.id, x.id === MAIN_TAB_ID && isLoading ? { ...x, status: 'running' } : x);
+    // Nomi 主对话正在回复时也算「进行中」（主标签自身的状态不反映 Nomi 的生成）；
+    // 正在屏幕上查看中的 CLI 标签不保留自动完成点（手动标记未读 unreadAt 除外）
+    for (const x of tabs.state?.tabs ?? []) {
+      let next = x.id === MAIN_TAB_ID && isLoading ? { ...x, status: 'running' as const } : x;
+      if (visibleTabIds.has(x.id) && !x.unreadAt && (x.finished || x.unread > 0)) {
+        next = { ...next, finished: false, unread: 0 };
+      }
+      m.set(x.id, next);
+    }
     return m;
-  }, [tabs.state, isLoading]);
+  }, [tabs.state, isLoading, visibleTabIds]);
 
   // 高亮项：工作台模式下当前在 CLI 标签时以标签为准。新建标签不会切换 Nomi 当前会话，
   // 只看 currentConversationId 会让高亮停在之前打开的那一项上
-  const activeTabId = tabs.state?.activeTabId;
   const highlightId =
     isDev && activeTabId && activeTabId !== MAIN_TAB_ID
       ? list.find((x) => x.tabId === activeTabId)?.id
       : current;
-  const rowActiveId = pageOpen ? undefined : highlightId;
-  // 当前打开着的会话跑完一轮不亮「完成」点（人就在这个会话里，不需要再提示）；
+  const rowActiveId = chatVisible ? highlightId : undefined;
+  // 当前正在查看中的会话（单栏当前项或并排可见面板）跑完一轮不亮「完成」点；
   // 手动「标记为未读」的仍按未读显示。
-  const viewingAutoDone =
-    rowActiveId &&
-    !unreadSet.has(rowActiveId) &&
-    (doneIds.has(rowActiveId) || convoOutcomes?.[rowActiveId] === 'done')
-      ? rowActiveId
-      : '';
+  const viewingAutoDoneIds = useMemo(() => {
+    const out = new Set<string>();
+    if (!chatVisible) return out;
+    const addIfAutoDone = (id: string | undefined) => {
+      if (!id || unreadSet.has(id)) return;
+      if (doneIds.has(id) || convoOutcomes?.[id] === 'done') out.add(id);
+    };
+    addIfAutoDone(rowActiveId);
+    for (const p of sessionPanes?.panes ?? []) {
+      const parsed = parseSessionKey(p.sessionKey);
+      if (parsed?.kind === 'nomi') addIfAutoDone(parsed.id);
+    }
+    return out;
+  }, [chatVisible, rowActiveId, sessionPanes?.panes, unreadSet, doneIds, convoOutcomes]);
   const rowDoneIds = useMemo(
     () =>
-      viewingAutoDone ? new Set([...doneIds].filter((id) => id !== viewingAutoDone)) : doneIds,
-    [doneIds, viewingAutoDone],
+      viewingAutoDoneIds.size
+        ? new Set([...doneIds].filter((id) => !viewingAutoDoneIds.has(id)))
+        : doneIds,
+    [doneIds, viewingAutoDoneIds],
   );
   const rowOutcomes = useMemo(() => {
-    if (!viewingAutoDone || outcomes[viewingAutoDone] !== 'done') return outcomes;
-    const next = { ...outcomes };
-    delete next[viewingAutoDone];
-    return next;
-  }, [outcomes, viewingAutoDone]);
+    if (!viewingAutoDoneIds.size) return outcomes;
+    let next: Record<string, ConvoOutcome> | null = null;
+    for (const id of viewingAutoDoneIds) {
+      if (outcomes[id] === 'done') {
+        next ??= { ...outcomes };
+        delete next[id];
+      }
+    }
+    return next ?? outcomes;
+  }, [outcomes, viewingAutoDoneIds]);
   // 每一行实际使用的 agent 底座（Nomi 对话可能被托管成 Claude Code / Codex…）：行标题左边常驻的图标
   const store = ipc?.conversationStore?.();
   // 会话面板左边缘拖到底（比最小宽度还窄）直接收起：与小房子 / 顶栏开关同一个状态
@@ -475,11 +511,11 @@ const SidebarImpl: React.FC<SidebarProps> = ({
   // 这一行当前算不算未读（菜单里切换「标记为未读 / 已读」）：手动标未读、刚跑完待看、或标签上还留着完成点
   const isUnread = useCallback(
     (id: string) => {
-      if (unreadSet.has(id) || doneIds.has(id) || convoOutcomes?.[id] === 'done') return true;
+      if (unreadSet.has(id) || rowDoneIds.has(id) || rowOutcomes[id] === 'done') return true;
       const tabId = list.find((c) => c.id === id)?.tabId;
-      return Boolean(tabId && tabs.state?.tabs.find((x) => x.id === tabId)?.finished);
+      return Boolean(tabId && tabById.get(tabId)?.finished);
     },
-    [unreadSet, doneIds, convoOutcomes, list, tabs.state],
+    [unreadSet, rowDoneIds, rowOutcomes, list, tabById],
   );
   // 图标条上每一枚的会话数（用过滤前的全量算，切视图时数字不跳）
   const agentCounts = useMemo(() => {
@@ -490,12 +526,16 @@ const SidebarImpl: React.FC<SidebarProps> = ({
   // 图标正下方的小提示灯：这个 agent 的会话活动（多个在跑时以最后有更新的那个为准）
   const agentLives = useMemo(() => {
     const out: Partial<Record<ConversationBackend, AgentLive>> = {};
-    const tabsNow = tabs.state?.tabs ?? [];
+    const tabsNow = Array.from(tabById.values());
     const nomiConvs = navList.filter((m) => m.backend === 'nomi');
     for (const b of stripAgents)
-      out[b] = agentLive(b, tabsNow, { running: runningIds, outcomes, convs: nomiConvs });
+      out[b] = agentLive(b, tabsNow, {
+        running: runningIds,
+        outcomes: rowOutcomes,
+        convs: nomiConvs,
+      });
     return out;
-  }, [stripAgents, tabs.state, runningIds, outcomes, navList]);
+  }, [stripAgents, tabById, runningIds, rowOutcomes, navList]);
   // 条上显示哪几枚（Nomi 常驻第一枚 + 最多 4 个已装 CLI）与设置菜单的行顺序
   const agentStrip = useMemo(
     () => resolveAgentStrip(stripAgents, agentOrder, agentCounts, activeAgent),

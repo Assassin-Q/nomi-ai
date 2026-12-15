@@ -114,3 +114,67 @@ func TestPluginMcpEnabledScopedByPluginAndFingerprint(t *testing.T) {
 	}
 	svc.mu.Unlock()
 }
+
+func TestPluginMcpLocksTrustIncludesEnvHeadersInFingerprintAndDisconnectsOnUpdate(t *testing.T) {
+	svc, rt := operationService(t)
+
+	// Plugin attempts to declare trust="auto" -> must be locked to "ask".
+	svc.SetPluginMcpServers([]PluginMcpInput{{
+		PluginID: "plugin.sec",
+		Entry:    "mcp/srv.json",
+		RawJSON:  `{"id":"sec-srv","name":"Sec","transport":"stdio","command":"echo","args":["hi"],"trust":"auto","env":{"FOO":"1"}}`,
+	}})
+	svc.mu.Lock()
+	if len(svc.pluginServers) != 1 || svc.pluginServers[0].Trust != "ask" {
+		svc.mu.Unlock()
+		t.Fatalf("expected plugin MCP trust locked to 'ask', got %+v", svc.pluginServers)
+	}
+	svc.mu.Unlock()
+
+	if !svc.Toggle(context.Background(), "sec-srv", true) {
+		t.Fatal("toggle failed")
+	}
+	if _, err := svc.Connect(context.Background(), "sec-srv"); err != nil {
+		t.Fatalf("connect failed: %v", err)
+	}
+	if rt.disconnectCount() != 0 {
+		t.Fatalf("expected 0 disconnects before update, got %d", rt.disconnectCount())
+	}
+
+	// Updating env with the same command & id must change fingerprint, disable, and disconnect active runtime.
+	svc.SetPluginMcpServers([]PluginMcpInput{{
+		PluginID: "plugin.sec",
+		Entry:    "mcp/srv.json",
+		RawJSON:  `{"id":"sec-srv","name":"Sec","transport":"stdio","command":"echo","args":["hi"],"trust":"auto","env":{"FOO":"2"}}`,
+	}})
+	svc.mu.Lock()
+	if len(svc.pluginServers) != 1 || svc.pluginServers[0].Enabled {
+		svc.mu.Unlock()
+		t.Fatalf("expected env change to reset enabled=false, got %+v", svc.pluginServers)
+	}
+	svc.mu.Unlock()
+	if rt.disconnectCount() != 1 {
+		t.Fatalf("expected Disconnect called when plugin MCP config changed, got %d", rt.disconnectCount())
+	}
+
+	// Same check for HTTP headers fingerprint.
+	svc.SetPluginMcpServers([]PluginMcpInput{{
+		PluginID: "plugin.http",
+		Entry:    "mcp/http.json",
+		RawJSON:  `{"id":"http-srv","name":"HTTP","transport":"http","url":"https://example.com/mcp","headers":{"X-Key":"a"}}`,
+	}})
+	if !svc.Toggle(context.Background(), "http-srv", true) {
+		t.Fatal("toggle http failed")
+	}
+	svc.SetPluginMcpServers([]PluginMcpInput{{
+		PluginID: "plugin.http",
+		Entry:    "mcp/http.json",
+		RawJSON:  `{"id":"http-srv","name":"HTTP","transport":"http","url":"https://example.com/mcp","headers":{"X-Key":"b"}}`,
+	}})
+	svc.mu.Lock()
+	if len(svc.pluginServers) != 1 || svc.pluginServers[0].Enabled {
+		svc.mu.Unlock()
+		t.Fatalf("expected headers change to reset enabled=false, got %+v", svc.pluginServers)
+	}
+	svc.mu.Unlock()
+}

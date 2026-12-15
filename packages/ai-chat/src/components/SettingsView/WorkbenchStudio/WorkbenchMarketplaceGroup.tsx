@@ -8,16 +8,18 @@ import {
   installFromMarketplace,
   listMarketplaceSources,
   saveMarketplaceSource,
+  type InstalledPlugin,
   type PluginMarketplaceCatalogEntry,
   type PluginMarketplaceSource,
 } from '../../../services/plugins';
+import { confirmDialog } from '../../ConfirmDialog';
 import type { SettingsSection, SettingsTab } from '../sections';
 
 import styles from './WorkbenchStudioSection.module.css';
 
 interface WorkbenchMarketplaceGroupProps {
   locale: string;
-  installedIds: ReadonlySet<string>;
+  installed: ReadonlyMap<string, InstalledPlugin>;
   onError: (msg: string) => void;
   formatError: (err: unknown) => string;
   go?: (section: SettingsSection, tab?: SettingsTab) => void;
@@ -25,7 +27,7 @@ interface WorkbenchMarketplaceGroupProps {
 
 export const WorkbenchMarketplaceGroup: React.FC<WorkbenchMarketplaceGroupProps> = ({
   locale,
-  installedIds,
+  installed,
   onError,
   formatError,
   go,
@@ -38,6 +40,8 @@ export const WorkbenchMarketplaceGroup: React.FC<WorkbenchMarketplaceGroupProps>
   const [newSourceName, setNewSourceName] = useState('');
   const [newSourceUrl, setNewSourceUrl] = useState('');
   const [marketQuery, setMarketQuery] = useState('');
+  const [installing, setInstalling] = useState<PluginMarketplaceCatalogEntry | null>(null);
+  const [status, setStatus] = useState('');
 
   const refreshMarket = async () => {
     setLoading(true);
@@ -113,11 +117,38 @@ export const WorkbenchMarketplaceGroup: React.FC<WorkbenchMarketplaceGroupProps>
   };
 
   const handleInstallMarket = async (entry: PluginMarketplaceCatalogEntry) => {
+    if (installing) return;
+    const current = installed.get(entry.id);
+    if (current && !current.requiresMarketplaceInstall) {
+      const confirmed = await confirmDialog({
+        title: t('ui.chat-settings.plugin-market-replace'),
+        message: t(
+          'ui.chat-settings.plugin-market-confirm',
+          entry.id,
+          current.marketplaceSourceId ?? '',
+          current.manifest.version,
+          entry.sourceId,
+          entry.version,
+        ),
+      });
+      if (!confirmed) return;
+    }
     onError('');
+    setStatus('');
+    setInstalling(entry);
     try {
-      await installFromMarketplace(entry.sourceId, entry.id, entry.version);
+      const result = await installFromMarketplace(entry.sourceId, entry.id, entry.version);
+      if (result) {
+        setStatus(
+          result.enabled
+            ? t('ui.chat-settings.plugin-market-active', result.id, result.manifest.version)
+            : t('ui.chat-settings.plugin-market-inactive', result.id, result.manifest.version),
+        );
+      }
     } catch (e) {
       onError(formatError(e));
+    } finally {
+      setInstalling(null);
     }
   };
 
@@ -140,7 +171,7 @@ export const WorkbenchMarketplaceGroup: React.FC<WorkbenchMarketplaceGroupProps>
           <Button
             size="sm"
             variant="secondary"
-            disabled={loading}
+            disabled={loading || !!installing}
             onClick={() => void refreshMarket()}
             data-testid="workbench-market-refresh"
           >
@@ -216,6 +247,11 @@ export const WorkbenchMarketplaceGroup: React.FC<WorkbenchMarketplaceGroupProps>
         />
       )}
 
+      {status && (
+        <p role="status" className={styles.cardSub}>
+          {status}
+        </p>
+      )}
       {!loaded ? (
         <p className={styles.cardSub}>{t('ui.chat-settings.plugin-market-idle-hint')}</p>
       ) : filteredCatalog.length === 0 ? (
@@ -224,9 +260,14 @@ export const WorkbenchMarketplaceGroup: React.FC<WorkbenchMarketplaceGroupProps>
         filteredCatalog.map((entry) => {
           const lang = locale.startsWith('zh') ? 'zh' : 'en';
           const title = entry.name[lang] || entry.name.en || entry.name.zh || entry.id;
-          const isInstalled = installedIds.has(entry.id);
+          const current = installed.get(entry.id);
+          const replacing = current && !current.requiresMarketplaceInstall;
+          const sameVersion =
+            replacing &&
+            current.marketplaceSourceId === entry.sourceId &&
+            current.manifest.version === entry.version;
           return (
-            <div key={`${entry.sourceId}:${entry.id}`} className={styles.card}>
+            <div key={`${entry.sourceId}:${entry.id}:${entry.version}`} className={styles.card}>
               <div className={styles.cardHeader}>
                 <div>
                   <div className={styles.cardTitle}>
@@ -234,20 +275,26 @@ export const WorkbenchMarketplaceGroup: React.FC<WorkbenchMarketplaceGroupProps>
                     {entry.tier ? <Badge tone="neutral">{entry.tier}</Badge> : null}
                   </div>
                   <div className={styles.cardSub}>
-                    {entry.id} · v{entry.version}
+                    {entry.id} · {entry.sourceId} ·{' '}
+                    {replacing && !sameVersion ? `v${current.manifest.version} → ` : ''}v
+                    {entry.version}
                     {entry.author ? ` · ${entry.author}` : ''}
                   </div>
                 </div>
                 <Button
                   size="sm"
-                  variant={isInstalled ? 'ghost' : 'primary'}
-                  disabled={isInstalled}
+                  variant={replacing ? 'secondary' : 'primary'}
+                  disabled={!!installing || loading}
                   onClick={() => void handleInstallMarket(entry)}
                 >
-                  <Icon icon={IconDownload} size={14} />
-                  {isInstalled
-                    ? t('ui.chat-settings.plugin-market-installed')
-                    : t('ui.chat-settings.plugin-market-install')}
+                  <Icon icon={replacing ? IconRefresh : IconDownload} size={14} />
+                  {installing === entry
+                    ? t('ui.foundation.getting-started-installing')
+                    : sameVersion
+                      ? t('ui.chat-settings.plugin-market-reinstall')
+                      : replacing
+                        ? t('ui.chat-settings.plugin-market-replace')
+                        : t('ui.chat-settings.plugin-market-install')}
                 </Button>
               </div>
             </div>

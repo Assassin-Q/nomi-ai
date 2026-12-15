@@ -591,7 +591,7 @@ func (m *mobilecpSessionSource) tabs() []mobilecp.SessionSummary {
 				continue
 			}
 			id := util.Str(tab.Get("id"))
-			if !mobilecpTabIDOK(id) || tabTransientEmpty(tab) {
+			if !mobilecpTabIDOK(id) || (tabTransientEmpty(tab) && len(orch.TabMessages(id)) == 0) {
 				continue
 			}
 			backend := util.Str(tab.Get("backend"))

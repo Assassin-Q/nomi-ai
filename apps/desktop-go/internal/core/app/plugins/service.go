@@ -4,12 +4,14 @@ import (
 	"archive/zip"
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
-	"path"
 	"path/filepath"
 	"regexp"
 	"sort"
@@ -38,32 +40,40 @@ type PluginStyleAsset struct {
 }
 
 var ErrPermissionRequired = errors.New("plugin requires permission confirmation before enabling")
+var ErrMarketplaceRequired = errors.New("plugin must be installed from the marketplace")
 
 type InstalledPlugin struct {
-	ID                 string              `json:"id"`
-	Manifest           Manifest            `json:"manifest"`
-	Enabled            bool                `json:"enabled"`
-	Tier               string              `json:"tier"`
-	Settings           map[string]any      `json:"settings,omitempty"`
-	DevPath            string              `json:"devPath,omitempty"`
-	InstalledAt        int64               `json:"installedAt"`
-	GrantedPermissions []string            `json:"grantedPermissions,omitempty"`
-	GrantedAt          int64               `json:"grantedAt,omitempty"`
-	Error              string              `json:"error,omitempty"`
-	ResolvedStyles     []PluginStyleAsset  `json:"resolvedStyles,omitempty"`
-	ResolvedUISlots    []PluginUISlotAsset `json:"resolvedUISlots,omitempty"`
-	ResolvedStudios    []PluginStudioAsset `json:"resolvedStudios,omitempty"`
+	RuntimeRevision            string              `json:"runtimeRevision"`
+	MarketplaceSourceID        string              `json:"marketplaceSourceId,omitempty"`
+	RequiresMarketplaceInstall bool                `json:"requiresMarketplaceInstall,omitempty"`
+	ID                         string              `json:"id"`
+	Manifest                   Manifest            `json:"manifest"`
+	Enabled                    bool                `json:"enabled"`
+	Tier                       string              `json:"tier"`
+	Settings                   map[string]any      `json:"settings,omitempty"`
+	DevPath                    string              `json:"-"`
+	InstalledAt                int64               `json:"installedAt"`
+	GrantedPermissions         []string            `json:"grantedPermissions,omitempty"`
+	GrantedAt                  int64               `json:"grantedAt,omitempty"`
+	Error                      string              `json:"error,omitempty"`
+	ResolvedStyles             []PluginStyleAsset  `json:"resolvedStyles,omitempty"`
+	ResolvedUISlots            []PluginUISlotAsset `json:"resolvedUISlots,omitempty"`
+	ResolvedStudios            []PluginStudioAsset `json:"resolvedStudios,omitempty"`
 }
 
 type registryEntry struct {
-	PackageRevision    string         `json:"packageRevision,omitempty"`
-	ID                 string         `json:"id"`
-	Enabled            bool           `json:"enabled"`
-	Settings           map[string]any `json:"settings,omitempty"`
-	DevPath            string         `json:"devPath,omitempty"`
-	InstalledAt        int64          `json:"installedAt"`
-	GrantedPermissions []string       `json:"grantedPermissions,omitempty"`
-	GrantedAt          int64          `json:"grantedAt,omitempty"`
+	MarketplaceSourceID string         `json:"marketplaceSourceId,omitempty"`
+	MarketplaceURL      string         `json:"marketplaceUrl,omitempty"`
+	PackageSHA256       string         `json:"packageSha256,omitempty"`
+	TreeSHA256          string         `json:"treeSha256,omitempty"`
+	PackageRevision     string         `json:"packageRevision,omitempty"`
+	ID                  string         `json:"id"`
+	Enabled             bool           `json:"enabled"`
+	Settings            map[string]any `json:"settings,omitempty"`
+	DevPath             string         `json:"devPath,omitempty"`
+	InstalledAt         int64          `json:"installedAt"`
+	GrantedPermissions  []string       `json:"grantedPermissions,omitempty"`
+	GrantedAt           int64          `json:"grantedAt,omitempty"`
 }
 
 type registryDisk struct {
@@ -72,30 +82,61 @@ type registryDisk struct {
 
 // Service 管理 .nomiplugin 插件的安装、开发目录挂载、启停、配置、贡献分发与桥接路由。
 type Service struct {
-	mu       sync.Mutex
-	root     string
-	plugins  map[string]InstalledPlugin
-	entries  map[string]registryEntry
-	onChange func([]InstalledPlugin)
-	registry *ContributionRegistry
-	kv       *KVStore
-	bridge   *BridgeRouter
-	safeMode atomic.Bool
-	logFn    func(string, ...any)
+	marketplaceOnly bool
+	emitMu          sync.Mutex
+	mu              sync.Mutex
+	installLocksMu  sync.Mutex
+	installLocks    map[string]*sync.Mutex
+	uninstallGen    map[string]uint64
+	root            string
+	plugins         map[string]InstalledPlugin
+	entries         map[string]registryEntry
+	onChange        func([]InstalledPlugin)
+	registry        *ContributionRegistry
+	kv              *KVStore
+	bridge          *BridgeRouter
+	safeMode        atomic.Bool
+	logFn           func(string, ...any)
 }
 
 func New(root string, onChange func([]InstalledPlugin)) *Service {
+	return newService(root, onChange, false)
+}
+
+// NewMarketplaceOnly is the desktop host. Local tooling must not authorize old
+// directory mounts or unverified bundles when the application starts.
+func NewMarketplaceOnly(root string, onChange func([]InstalledPlugin)) *Service {
+	return newService(root, onChange, true)
+}
+
+func newService(root string, onChange func([]InstalledPlugin), marketplaceOnly bool) *Service {
 	s := &Service{
-		root:     root,
-		plugins:  make(map[string]InstalledPlugin),
-		entries:  make(map[string]registryEntry),
-		onChange: onChange,
-		registry: NewContributionRegistry(),
-		kv:       NewKVStore(root),
+		marketplaceOnly: marketplaceOnly,
+		root:            root,
+		plugins:         make(map[string]InstalledPlugin),
+		entries:         make(map[string]registryEntry),
+		installLocks:    make(map[string]*sync.Mutex),
+		uninstallGen:    make(map[string]uint64),
+		onChange:        onChange,
+		registry:        NewContributionRegistry(),
+		kv:              NewKVStore(root),
 	}
 	s.bridge = NewBridgeRouter(s)
+	s.bridge.SetRequireRegisteredMount(marketplaceOnly)
 	s.load()
 	return s
+}
+
+func (s *Service) lockPluginInstall(id string) func() {
+	s.installLocksMu.Lock()
+	mu := s.installLocks[id]
+	if mu == nil {
+		mu = &sync.Mutex{}
+		s.installLocks[id] = mu
+	}
+	s.installLocksMu.Unlock()
+	mu.Lock()
+	return mu.Unlock
 }
 
 // SetLogger injects a structured logger function used for consumer sync and error reporting.
@@ -193,9 +234,93 @@ func (s *Service) load() {
 			continue
 		}
 		entry.ID = id
+		if s.marketplaceOnly && !entry.fromMarketplace() {
+			// Older registries cannot prove where a package came from. Keep user
+			// data and the uninstall path, but never activate it or inherit grants.
+			entry.Enabled = false
+			entry.GrantedAt = 0
+			entry.GrantedPermissions = nil
+		}
 		s.entries[id] = entry
 		s.plugins[id] = s.loadOne(entry)
 	}
+	s.cleanupOrphanDirs()
+}
+
+func (s *Service) cleanupOrphanDirs() {
+	_ = os.RemoveAll(s.tmpDir())
+	entries, err := os.ReadDir(s.installedDir())
+	if err != nil {
+		return
+	}
+	keep := make(map[string]bool, len(s.entries))
+	for _, entry := range s.entries {
+		if entry.DevPath == "" {
+			keep[filepath.Clean(s.dirForEntry(entry))] = true
+		}
+	}
+	for _, ent := range entries {
+		full := filepath.Clean(filepath.Join(s.installedDir(), ent.Name()))
+		if !keep[full] {
+			_ = os.RemoveAll(full)
+		}
+	}
+}
+
+func (entry registryEntry) fromMarketplace() bool {
+	return entry.DevPath == "" && entry.PackageRevision != "" &&
+		marketplaceIDRe.MatchString(entry.MarketplaceSourceID) && entry.MarketplaceURL != "" &&
+		isHexSha256(entry.PackageSHA256) && isHexSha256(entry.TreeSHA256)
+}
+
+func computeDirTreeSHA256(dir string) (string, error) {
+	var relFiles []string
+	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			return walkErr
+		}
+		if d.Type()&os.ModeSymlink != 0 {
+			return fmt.Errorf("%w: symlinks are not allowed in plugin packages", ErrInvalid)
+		}
+		if d.IsDir() {
+			return nil
+		}
+		rel, err := filepath.Rel(dir, p)
+		if err != nil {
+			return err
+		}
+		relFiles = append(relFiles, filepath.ToSlash(rel))
+		return nil
+	})
+	if err != nil {
+		return "", err
+	}
+	sort.Strings(relFiles)
+	treeHash := sha256.New()
+	var total int64
+	for _, rel := range relFiles {
+		full := filepath.Join(dir, filepath.FromSlash(rel))
+		f, err := os.Open(full)
+		if err != nil {
+			return "", err
+		}
+		rem := int64(MaxUncompressedBytes) - total
+		fh := sha256.New()
+		n, copyErr := io.Copy(fh, io.LimitReader(f, rem+1))
+		_ = f.Close()
+		if copyErr != nil {
+			return "", copyErr
+		}
+		total += n
+		if total > MaxUncompressedBytes {
+			return "", fmt.Errorf("%w: uncompressed payload exceeds limit", ErrTooLarge)
+		}
+		treeHash.Write([]byte(rel))
+		treeHash.Write([]byte{0})
+		treeHash.Write([]byte(hex.EncodeToString(fh.Sum(nil))))
+		treeHash.Write([]byte{'\n'})
+	}
+	return hex.EncodeToString(treeHash.Sum(nil)), nil
 }
 
 func (s *Service) dirForEntry(entry registryEntry) string {
@@ -260,6 +385,51 @@ func hasPrivilegeEscalation(prevM, nextM Manifest, prevTier, nextTier string) bo
 			return true
 		}
 	}
+	return hasContributionEscalation(prevM.Contributes, nextM.Contributes)
+}
+
+func contribCapabilities(c Contributes) map[string]bool {
+	caps := make(map[string]bool)
+	if len(c.Styles) > 0 {
+		caps["contrib:styles"] = true
+	}
+	if len(c.McpServers) > 0 {
+		caps["contrib:mcpServers"] = true
+	}
+	if len(c.Bots) > 0 {
+		caps["contrib:bots"] = true
+	}
+	if len(c.Connectors) > 0 {
+		caps["contrib:connectors"] = true
+	}
+	if len(c.UISlots) > 0 {
+		caps["contrib:uiSlots"] = true
+		for _, u := range c.UISlots {
+			caps["contrib:uiSlot:"+strings.TrimSpace(u.Slot)] = true
+		}
+	}
+	if len(c.Studios) > 0 {
+		caps["contrib:studios"] = true
+		for _, s := range c.Studios {
+			caps["contrib:studio:"+strings.TrimSpace(s.StudioType)] = true
+		}
+	}
+	for _, a := range c.Agents {
+		caps["contrib:agent:"+strings.TrimSpace(a.Type)] = true
+	}
+	for _, h := range c.Hooks {
+		caps["contrib:hook:"+strings.TrimSpace(h.Runtime)+":"+strings.TrimSpace(h.Event)] = true
+	}
+	return caps
+}
+
+func hasContributionEscalation(prev, next Contributes) bool {
+	prevCaps := contribCapabilities(prev)
+	for capKey := range contribCapabilities(next) {
+		if !prevCaps[capKey] {
+			return true
+		}
+	}
 	return false
 }
 
@@ -283,15 +453,37 @@ func HasGrantedPermission(p InstalledPlugin, perm string) bool {
 
 func (s *Service) loadOne(entry registryEntry) InstalledPlugin {
 	p := InstalledPlugin{
-		ID:          entry.ID,
-		Enabled:     entry.Enabled,
-		Settings:    cloneSettings(entry.Settings),
-		DevPath:     entry.DevPath,
-		InstalledAt: entry.InstalledAt,
-		GrantedAt:   entry.GrantedAt,
-		Tier:        TierSafe,
+		RuntimeRevision:     uuid.NewString(),
+		MarketplaceSourceID: entry.MarketplaceSourceID,
+		ID:                  entry.ID,
+		Enabled:             entry.Enabled,
+		Settings:            cloneSettings(entry.Settings),
+		DevPath:             entry.DevPath,
+		InstalledAt:         entry.InstalledAt,
+		GrantedAt:           entry.GrantedAt,
+		Tier:                TierSafe,
+	}
+	if s.marketplaceOnly && !entry.fromMarketplace() {
+		p.RequiresMarketplaceInstall = true
+		p.Manifest = Manifest{SchemaVersion: CurrentSchemaVersion, ID: entry.ID,
+			Name: map[string]string{"en": entry.ID}, Version: ""}
+		return p
 	}
 	dir := s.dirForEntry(entry)
+	if entry.DevPath == "" && isHexSha256(entry.TreeSHA256) {
+		actualTree, err := computeDirTreeSHA256(dir)
+		if err != nil || actualTree != entry.TreeSHA256 {
+			p.Error = ErrChecksumMismatch.Error()
+			p.Enabled = false
+			p.Manifest = Manifest{
+				SchemaVersion: CurrentSchemaVersion,
+				ID:            entry.ID,
+				Version:       "0.0.0",
+				Name:          map[string]string{"en": entry.ID, "zh": entry.ID},
+			}
+			return p
+		}
+	}
 	m, err := readManifestDir(dir)
 	if err != nil {
 		p.Error = err.Error()
@@ -405,10 +597,13 @@ func (s *Service) listLocked() []InstalledPlugin {
 	return out
 }
 
-func (s *Service) emitList(snapshot []InstalledPlugin) {
+func (s *Service) emitList() {
 	s.SyncConsumers()
 	if s.onChange != nil {
-		s.onChange(snapshot)
+		// A slower earlier sync must never advertise an obsolete runtime.
+		s.emitMu.Lock()
+		defer s.emitMu.Unlock()
+		s.onChange(s.List())
 	}
 }
 
@@ -429,6 +624,9 @@ func (s *Service) Get(id string) (InstalledPlugin, bool) {
 }
 
 func (s *Service) InstallFile(filePath string) (InstalledPlugin, error) {
+	if s.marketplaceOnly {
+		return InstalledPlugin{}, ErrMarketplaceRequired
+	}
 	info, err := os.Stat(filePath)
 	if err != nil {
 		return InstalledPlugin{}, err
@@ -444,6 +642,23 @@ func (s *Service) InstallFile(filePath string) (InstalledPlugin, error) {
 }
 
 func (s *Service) InstallData(zipBytes []byte) (InstalledPlugin, error) {
+	if s.marketplaceOnly {
+		return InstalledPlugin{}, ErrMarketplaceRequired
+	}
+	return s.installData(zipBytes, MarketplaceSource{}, "")
+}
+
+func (s *Service) installData(zipBytes []byte, source MarketplaceSource, sha256 string) (InstalledPlugin, error) {
+	return s.installDataWithGuard(zipBytes, source, sha256, false, 0)
+}
+
+func (s *Service) installDataWithGuard(
+	zipBytes []byte,
+	source MarketplaceSource,
+	sha256 string,
+	wasInstalled bool,
+	startUninstallGen uint64,
+) (InstalledPlugin, error) {
 	if len(zipBytes) > MaxZipBytes {
 		return InstalledPlugin{}, ErrTooLarge
 	}
@@ -478,19 +693,36 @@ func (s *Service) InstallData(zipBytes []byte) (InstalledPlugin, error) {
 		return InstalledPlugin{}, err
 	}
 
+	treeSha := ""
+	if source.ID != "" {
+		treeSha, err = computeDirTreeSHA256(stageDir)
+		if err != nil {
+			return InstalledPlugin{}, err
+		}
+	}
+
 	s.mu.Lock()
+	if wasInstalled && s.uninstallGen[manifest.ID] != startUninstallGen {
+		s.mu.Unlock()
+		return InstalledPlugin{}, ErrNotFound
+	}
 	prev, existed := s.entries[manifest.ID]
 	prevPlug := s.plugins[manifest.ID]
 	newTier := ComputeTrustTier(manifest)
 	entry := registryEntry{
-		ID:              manifest.ID,
-		PackageRevision: uuid.NewString(),
-		Enabled:         newTier == TierSafe,
-		Settings:        prev.Settings,
-		InstalledAt:     time.Now().UnixMilli(),
+		ID:                  manifest.ID,
+		MarketplaceSourceID: source.ID,
+		MarketplaceURL:      source.URL,
+		PackageSHA256:       sha256,
+		TreeSHA256:          treeSha,
+		PackageRevision:     uuid.NewString(),
+		Enabled:             newTier == TierSafe,
+		Settings:            prev.Settings,
+		InstalledAt:         time.Now().UnixMilli(),
 	}
-	if existed {
-		if hasPrivilegeEscalation(prevPlug.Manifest, manifest, prevPlug.Tier, newTier) {
+	if existed && !prevPlug.RequiresMarketplaceInstall {
+		if prev.MarketplaceSourceID != source.ID || prev.MarketplaceURL != source.URL ||
+			hasPrivilegeEscalation(prevPlug.Manifest, manifest, prevPlug.Tier, newTier) {
 			entry.Enabled = false
 			entry.GrantedPermissions = nil
 			entry.GrantedAt = 0
@@ -512,6 +744,11 @@ func (s *Service) InstallData(zipBytes []byte) (InstalledPlugin, error) {
 	cleanupStage = false
 
 	installed := s.loadOne(entry)
+	if err := validateLoaded(targetDir, installed); err != nil {
+		_ = os.RemoveAll(targetDir)
+		s.mu.Unlock()
+		return InstalledPlugin{}, err
+	}
 	s.entries[manifest.ID] = entry
 	if err := s.persistLocked(); err != nil {
 		if existed {
@@ -524,155 +761,26 @@ func (s *Service) InstallData(zipBytes []byte) (InstalledPlugin, error) {
 		return InstalledPlugin{}, err
 	}
 	s.plugins[manifest.ID] = installed
+	s.bridge.ClosePluginMounts(manifest.ID)
+	oldDir := ""
 	if existed && prev.DevPath == "" {
-		_ = os.RemoveAll(s.dirForEntry(prev))
+		prevDir := s.dirForEntry(prev)
+		if prevDir != targetDir {
+			oldDir = prevDir
+		}
 	}
-	snap := s.listLocked()
 	s.mu.Unlock()
-	s.emitList(snap)
+	s.emitList()
+	if oldDir != "" {
+		_ = os.RemoveAll(oldDir)
+	}
 	return cloneInstalled(installed), nil
 }
 
-func normalizeZipEntryName(raw string) (string, bool) {
-	if strings.ContainsRune(raw, '\x00') || strings.ContainsRune(raw, '\\') {
-		return "", false
-	}
-	if strings.HasPrefix(raw, "/") || (len(raw) >= 2 && raw[1] == ':') {
-		return "", false
-	}
-	clean := path.Clean(raw)
-	clean = strings.TrimPrefix(clean, "./")
-	if clean == "" || clean == "." || clean == ".." || strings.HasPrefix(clean, "../") {
-		return "", false
-	}
-	return clean, true
-}
-
-func validateZipEntriesUnique(zr *zip.Reader) error {
-	seen := make(map[string]bool, len(zr.File))
-	manifestCount := 0
-	for _, f := range zr.File {
-		if f.Mode()&os.ModeSymlink != 0 {
-			return fmt.Errorf("%w: symlinks are not allowed in plugin packages", ErrInvalid)
-		}
-		if f.FileInfo().IsDir() {
-			continue
-		}
-		norm, ok := normalizeZipEntryName(f.Name)
-		if !ok {
-			return fmt.Errorf("%w: unsafe archive entry %q", ErrInvalid, f.Name)
-		}
-		if seen[norm] {
-			return fmt.Errorf("%w: duplicate archive entry %q", ErrInvalid, norm)
-		}
-		seen[norm] = true
-		if norm == manifestFileName {
-			manifestCount++
-		}
-	}
-	if manifestCount == 0 {
-		return fmt.Errorf("%w: missing %s at archive root", ErrInvalid, manifestFileName)
-	}
-	if manifestCount > 1 {
-		return fmt.Errorf("%w: duplicate %s in archive", ErrInvalid, manifestFileName)
-	}
-	return nil
-}
-
-func readZipManifest(zr *zip.Reader) (Manifest, error) {
-	if err := validateZipEntriesUnique(zr); err != nil {
-		return Manifest{}, err
-	}
-	for _, f := range zr.File {
-		if f.FileInfo().IsDir() {
-			continue
-		}
-		norm, ok := normalizeZipEntryName(f.Name)
-		if !ok || norm != manifestFileName {
-			continue
-		}
-		if f.UncompressedSize64 > 1<<20 {
-			return Manifest{}, fmt.Errorf("%w: manifest.json too large", ErrTooLarge)
-		}
-		rc, err := f.Open()
-		if err != nil {
-			return Manifest{}, err
-		}
-		raw, err := io.ReadAll(io.LimitReader(rc, (1<<20)+1))
-		_ = rc.Close()
-		if err != nil {
-			return Manifest{}, err
-		}
-		if len(raw) > 1<<20 {
-			return Manifest{}, fmt.Errorf("%w: manifest.json too large", ErrTooLarge)
-		}
-		var m Manifest
-		if err := json.Unmarshal(raw, &m); err != nil {
-			return Manifest{}, fmt.Errorf("%w: parse manifest.json: %v", ErrInvalid, err)
-		}
-		if err := ValidateManifest(&m); err != nil {
-			return Manifest{}, err
-		}
-		return m, nil
-	}
-	return Manifest{}, fmt.Errorf("%w: missing %s at archive root", ErrInvalid, manifestFileName)
-}
-
-func extractZipSafe(zr *zip.Reader, dest string) error {
-	if err := validateZipEntriesUnique(zr); err != nil {
-		return err
-	}
-	baseAbs, err := filepath.Abs(dest)
-	if err != nil {
-		return err
-	}
-	var total int64
-	for _, f := range zr.File {
-		if f.Mode()&os.ModeSymlink != 0 {
-			return fmt.Errorf("%w: symlinks are not allowed in plugin packages", ErrInvalid)
-		}
-		clean := filepath.Clean(filepath.FromSlash(f.Name))
-		if clean == "." || filepath.IsAbs(clean) || strings.HasPrefix(clean, "..") {
-			return fmt.Errorf("%w: unsafe archive entry %q", ErrInvalid, f.Name)
-		}
-		target := filepath.Join(baseAbs, clean)
-		if !strings.HasPrefix(target, baseAbs+string(filepath.Separator)) {
-			return fmt.Errorf("%w: archive entry escapes target %q", ErrInvalid, f.Name)
-		}
-		if f.FileInfo().IsDir() {
-			if err := os.MkdirAll(target, 0o700); err != nil {
-				return err
-			}
-			continue
-		}
-		if err := os.MkdirAll(filepath.Dir(target), 0o700); err != nil {
-			return err
-		}
-		rc, err := f.Open()
-		if err != nil {
-			return err
-		}
-		out, err := os.OpenFile(target, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
-		if err != nil {
-			_ = rc.Close()
-			return err
-		}
-		rem := int64(MaxUncompressedBytes) - total
-		n, copyErr := io.Copy(out, io.LimitReader(rc, rem+1))
-		_ = out.Close()
-		_ = rc.Close()
-		if copyErr != nil {
-			return copyErr
-		}
-		total += n
-		if total > MaxUncompressedBytes {
-			return fmt.Errorf("%w: uncompressed payload exceeds limit", ErrTooLarge)
-		}
-	}
-	return nil
-}
-
 func (s *Service) MountDevDir(dir string) (InstalledPlugin, error) {
+	if s.marketplaceOnly {
+		return InstalledPlugin{}, ErrMarketplaceRequired
+	}
 	absDir, err := filepath.Abs(strings.TrimSpace(dir))
 	if err != nil {
 		return InstalledPlugin{}, err
@@ -720,205 +828,8 @@ func (s *Service) MountDevDir(dir string) (InstalledPlugin, error) {
 		return InstalledPlugin{}, err
 	}
 	s.plugins[m.ID] = installed
-	snap := s.listLocked()
+	s.bridge.ClosePluginMounts(m.ID)
 	s.mu.Unlock()
-	s.emitList(snap)
+	s.emitList()
 	return cloneInstalled(installed), nil
-}
-
-func (s *Service) Reload(id string) (InstalledPlugin, error) {
-	s.mu.Lock()
-	entry, ok := s.entries[id]
-	if !ok {
-		s.mu.Unlock()
-		return InstalledPlugin{}, ErrNotFound
-	}
-	prevPlug := s.plugins[id]
-	reloaded := s.loadOne(entry)
-	if reloaded.Error == "" && hasPrivilegeEscalation(prevPlug.Manifest, reloaded.Manifest, prevPlug.Tier, reloaded.Tier) {
-		entry.Enabled = false
-		entry.GrantedPermissions = nil
-		entry.GrantedAt = 0
-		reloaded.Enabled = false
-		reloaded.GrantedPermissions = nil
-		reloaded.GrantedAt = 0
-		s.entries[id] = entry
-		if err := s.persistLocked(); err != nil {
-			s.mu.Unlock()
-			return InstalledPlugin{}, err
-		}
-	}
-	s.plugins[id] = reloaded
-	snap := s.listLocked()
-	s.mu.Unlock()
-	if s.bridge != nil {
-		s.bridge.ClosePluginMounts(id)
-	}
-	s.emitList(snap)
-	return cloneInstalled(reloaded), nil
-}
-
-// Grant persists user-confirmed permission grants for a plugin (grant ∩ declared).
-func (s *Service) Grant(id string, permissions []string) (InstalledPlugin, error) {
-	s.mu.Lock()
-	entry, ok := s.entries[id]
-	if !ok {
-		s.mu.Unlock()
-		return InstalledPlugin{}, ErrNotFound
-	}
-	p := s.plugins[id]
-	if p.Error != "" {
-		s.mu.Unlock()
-		return InstalledPlugin{}, fmt.Errorf("%w: %s", ErrInvalid, p.Error)
-	}
-	granted := intersectPermissions(permissions, p.Manifest.Permissions)
-	entry.GrantedPermissions = granted
-	entry.GrantedAt = time.Now().UnixMilli()
-	s.entries[id] = entry
-	p.GrantedPermissions = granted
-	p.GrantedAt = entry.GrantedAt
-	s.plugins[id] = p
-	if err := s.persistLocked(); err != nil {
-		s.mu.Unlock()
-		return InstalledPlugin{}, err
-	}
-	snap := s.listLocked()
-	s.mu.Unlock()
-	s.emitList(snap)
-	return cloneInstalled(p), nil
-}
-
-func (s *Service) SetEnabled(id string, enabled bool) (InstalledPlugin, error) {
-	s.mu.Lock()
-	entry, ok := s.entries[id]
-	if !ok {
-		s.mu.Unlock()
-		return InstalledPlugin{}, ErrNotFound
-	}
-	p := s.plugins[id]
-	if enabled && p.Tier != TierSafe && entry.GrantedAt <= 0 {
-		s.mu.Unlock()
-		return InstalledPlugin{}, ErrPermissionRequired
-	}
-	entry.Enabled = enabled
-	s.entries[id] = entry
-	p.Enabled = enabled
-	s.plugins[id] = p
-	if err := s.persistLocked(); err != nil {
-		s.mu.Unlock()
-		return InstalledPlugin{}, err
-	}
-	snap := s.listLocked()
-	s.mu.Unlock()
-	if !enabled && s.bridge != nil {
-		s.bridge.ClosePluginMounts(id)
-	}
-	s.emitList(snap)
-	return cloneInstalled(p), nil
-}
-
-func (s *Service) SetSettings(id string, settings map[string]any) (InstalledPlugin, error) {
-	s.mu.Lock()
-	entry, ok := s.entries[id]
-	if !ok {
-		s.mu.Unlock()
-		return InstalledPlugin{}, ErrNotFound
-	}
-	entry.Settings = cloneSettings(settings)
-	s.entries[id] = entry
-	p := s.plugins[id]
-	p.Settings = cloneSettings(settings)
-	s.plugins[id] = p
-	if err := s.persistLocked(); err != nil {
-		s.mu.Unlock()
-		return InstalledPlugin{}, err
-	}
-	snap := s.listLocked()
-	s.mu.Unlock()
-	s.emitList(snap)
-	return cloneInstalled(p), nil
-}
-
-func (s *Service) Uninstall(id string) error {
-	s.mu.Lock()
-	entry, ok := s.entries[id]
-	if !ok {
-		s.mu.Unlock()
-		return ErrNotFound
-	}
-	delete(s.entries, id)
-	if err := s.persistLocked(); err != nil {
-		s.entries[id] = entry
-		s.mu.Unlock()
-		return err
-	}
-	delete(s.plugins, id)
-	if entry.DevPath == "" {
-		_ = os.RemoveAll(s.dirForEntry(entry))
-	}
-	if s.kv != nil {
-		_ = s.kv.ClearPlugin(id)
-	}
-	snap := s.listLocked()
-	s.mu.Unlock()
-	if s.bridge != nil {
-		s.bridge.ClosePluginMounts(id)
-	}
-	s.emitList(snap)
-	return nil
-}
-
-// RootDir returns the plugins service root directory (userData/plugins).
-func (s *Service) RootDir() string { return s.root }
-
-// ResolveRoot 返回已启用插件在磁盘上的根目录，供 plugin:// 资产网关校验与读取。
-func (s *Service) ResolveRoot(id string) string {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	entry, ok := s.entries[id]
-	if !ok || !entry.Enabled {
-		return ""
-	}
-	return s.dirForEntry(entry)
-}
-
-func cloneSettings(in map[string]any) map[string]any {
-	if len(in) == 0 {
-		return nil
-	}
-	out := make(map[string]any, len(in))
-	for k, v := range in {
-		out[k] = v
-	}
-	return out
-}
-
-func cloneInstalled(in InstalledPlugin) InstalledPlugin {
-	out := in
-	out.Settings = cloneSettings(in.Settings)
-	if len(in.GrantedPermissions) > 0 {
-		out.GrantedPermissions = append([]string(nil), in.GrantedPermissions...)
-	}
-	if len(in.ResolvedStyles) > 0 {
-		out.ResolvedStyles = append([]PluginStyleAsset(nil), in.ResolvedStyles...)
-	}
-	if len(in.ResolvedUISlots) > 0 {
-		out.ResolvedUISlots = append([]PluginUISlotAsset(nil), in.ResolvedUISlots...)
-	}
-	if len(in.ResolvedStudios) > 0 {
-		out.ResolvedStudios = make([]PluginStudioAsset, len(in.ResolvedStudios))
-		for i, st := range in.ResolvedStudios {
-			cp := st
-			if st.Title != nil {
-				cp.Title = make(map[string]string, len(st.Title))
-				for k, v := range st.Title {
-					cp.Title[k] = v
-				}
-			}
-			cp.FileExtensions = append([]string(nil), st.FileExtensions...)
-			cp.Capabilities = append([]string(nil), st.Capabilities...)
-			out.ResolvedStudios[i] = cp
-		}
-	}
-	return out
 }

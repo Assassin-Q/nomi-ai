@@ -12,6 +12,7 @@ import (
 
 	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/contract"
 	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/contract/gen"
+	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/core/coding/bgproc"
 )
 
 const (
@@ -28,9 +29,42 @@ type Deps struct {
 	ProjectPrimary     func(projectID string) string
 	FindProjectPrimary func(dir string) string
 	IsDeniedDir        func(dir string) string
+	CheckProjectDir    func(dir string) string
+	TabPids            func(tabID string) []int
+	AllTabPids         func() map[string][]int
+	KillPid            func(pid int, signal string) error
 	HomeDir            func() string
 	Emit               func(event string, data any)
 	StartPTY           func(StartOptions) (PTY, error)
+}
+
+// ListProcessesInput 对应契约 sideTerminal.listProcesses 的入参。
+type ListProcessesInput struct {
+	ProjectID   string `json:"projectId,omitempty"`
+	Cwd         string `json:"cwd,omitempty"`
+	ExplicitCwd bool   `json:"explicitCwd,omitempty"`
+	TabID       string `json:"tabId,omitempty"`
+}
+
+// ListProcessesResult 对应契约 sideTerminal.listProcesses 的返回结果。
+type ListProcessesResult struct {
+	Cwd       string           `json:"cwd,omitempty"`
+	Processes []bgproc.Process `json:"processes"`
+}
+
+// StopProcessInput 对应契约 sideTerminal.stopProcess 的入参。
+type StopProcessInput struct {
+	Pid         int64  `json:"pid"`
+	ProjectID   string `json:"projectId,omitempty"`
+	Cwd         string `json:"cwd,omitempty"`
+	ExplicitCwd bool   `json:"explicitCwd,omitempty"`
+	TabID       string `json:"tabId,omitempty"`
+}
+
+// StopProcessResult 对应契约 sideTerminal.stopProcess 的返回结果。
+type StopProcessResult struct {
+	OK      bool    `json:"ok"`
+	Message *string `json:"message,omitempty"`
 }
 
 // OpenInput 对应契约 sideTerminal.open 的入参。
@@ -470,6 +504,10 @@ func (m *Manager) OpenOwnedContext(ctx context.Context, in OpenInput, owner int)
 		Dir:  dir,
 		Cols: cols,
 		Rows: rows,
+		ExtraEnv: []string{
+			"NOMI_SIDE_TERMINAL_ID=" + in.ID,
+			"NOMI_WORKSPACE_CWD=" + dir,
+		},
 	})
 	if err != nil {
 		clearPending()
@@ -886,5 +924,24 @@ func Register(r *contract.Router, m *Manager) {
 	contract.CallTyped(r, gen.ProcSideTerminalSync, func(_ context.Context, c contract.Caller, in gen.SideTerminalSyncInputT) (gen.SideTerminalSyncOutputT, error) {
 		m.watch(c)
 		return gen.SideTerminalSyncOutput{Closed: contract.NonNilSlice(m.Sync(c.ID, in.Ids))}, nil
+	})
+	contract.CallTyped(r, gen.ProcSideTerminalListProcesses, func(_ context.Context, _ contract.Caller, in gen.SideTerminalListProcessesInputT) (gen.SideTerminalListProcessesOutputT, error) {
+		res := m.ListProcesses(ListProcessesInput{
+			ProjectID:   optStr(in.ProjectId),
+			Cwd:         optStr(in.Cwd),
+			ExplicitCwd: optBool(in.ExplicitCwd),
+			TabID:       optStr(in.TabId),
+		})
+		return contract.Transcode[gen.SideTerminalListProcessesOutputT](res)
+	})
+	contract.CallTyped(r, gen.ProcSideTerminalStopProcess, func(_ context.Context, _ contract.Caller, in gen.SideTerminalStopProcessInputT) (gen.SideTerminalStopProcessOutputT, error) {
+		res := m.StopProcess(StopProcessInput{
+			Pid:         in.Pid,
+			ProjectID:   optStr(in.ProjectId),
+			Cwd:         optStr(in.Cwd),
+			ExplicitCwd: optBool(in.ExplicitCwd),
+			TabID:       optStr(in.TabId),
+		})
+		return contract.Transcode[gen.SideTerminalStopProcessOutputT](res)
 	})
 }

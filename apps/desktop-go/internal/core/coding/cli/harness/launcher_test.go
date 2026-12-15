@@ -187,3 +187,25 @@ func TestStateReportsEnabledCustomLauncherBin(t *testing.T) {
 		t.Fatalf("State().bins[%s] = %v, want %s", targetKind, bins.Get(targetKind), wrapper)
 	}
 }
+
+func TestSeedTabMessagesSetsCarryWhenPrewarmSetCliSessionID(t *testing.T) {
+	o := noLocalOrch(t, filepath.Join(t.TempDir(), "harness"), map[string]bool{})
+	defer o.Dispose()
+
+	tab := o.CreateTab(util.NewObj("backend", "grok", "activate", false))
+	id := str(tab, "id")
+	o.mu.Lock()
+	o.tabLocked(id).Set("cliSessionId", "prewarmed-sid")
+	o.mu.Unlock()
+
+	res := o.SeedTabMessages(id, []any{
+		util.NewObj("id", "m1", "role", "user", "content", "archived hello", "timestamp", float64(1)),
+		util.NewObj("id", "m2", "role", "assistant", "content", "archived reply", "timestamp", float64(2)),
+	})
+	if got := jsToNumber(res.Get("carriedMessages")); got != 2 {
+		t.Fatalf("carriedMessages = %v, want 2", got)
+	}
+	if o.carriedText(id) == nil {
+		t.Fatal("carriedText = nil, want carried context from seeded archive")
+	}
+}

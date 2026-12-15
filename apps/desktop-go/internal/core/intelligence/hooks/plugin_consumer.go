@@ -77,15 +77,15 @@ func (s *Service) NewPluginConsumer(pluginSvc *plugins.Service) plugins.Contribu
 					rule.Value = raw.Value
 					rule.Enabled = true
 				case RuntimeWasm:
-					if p.GrantedAt <= 0 || (plugins.HasDeclaredPermission(p, "hooks:wasm") && !plugins.HasGrantedPermission(p, "hooks:wasm")) {
-						log.Printf("[plugin-sync] skip wasm hook %s without grant", ruleID)
+					if p.GrantedAt <= 0 || !plugins.HasGrantedPermission(p, "hooks:wasm") {
+						log.Printf("[plugin-sync] skip wasm hook %s without hooks:wasm grant", ruleID)
 						continue
 					}
 					rule.WasmEntry = asset.AbsPath
 					rule.Enabled = true
 				case RuntimeHTTP:
-					if p.GrantedAt <= 0 {
-						log.Printf("[plugin-sync] skip http hook %s without grant", ruleID)
+					if p.GrantedAt <= 0 || !hasGrantedNetworkHost(effectivePerms) {
+						log.Printf("[plugin-sync] skip http hook %s without network:hosts grant", ruleID)
 						continue
 					}
 					rule.Endpoint = raw.Endpoint
@@ -109,4 +109,13 @@ func (s *Service) NewPluginConsumer(pluginSvc *plugins.Service) plugins.Contribu
 			return nil
 		},
 	}
+}
+
+func hasGrantedNetworkHost(perms []string) bool {
+	for _, perm := range perms {
+		if pat, ok := strings.CutPrefix(perm, "network:hosts:"); ok && strings.TrimSpace(pat) != "" {
+			return true
+		}
+	}
+	return false
 }

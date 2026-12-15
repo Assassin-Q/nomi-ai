@@ -18,14 +18,16 @@ type PTY interface {
 	Wait() (exitCode int, signal string, err error)
 	Close() error
 	Shell() string
+	PID() int
 }
 
 // StartOptions 描述启动 PTY 进程时的初始目录、尺寸和环境变量。
 type StartOptions struct {
-	Dir  string
-	Cols uint16
-	Rows uint16
-	Env  []string
+	Dir      string
+	Cols     uint16
+	Rows     uint16
+	Env      []string
+	ExtraEnv []string
 }
 
 const (
@@ -55,17 +57,26 @@ func clampSize(cols, rows int) (uint16, uint16) {
 	return uint16(cols), uint16(rows)
 }
 
-func buildEnv(base []string, unixLocale bool) []string {
+func buildEnv(base []string, extra []string, unixLocale bool) []string {
 	src := base
 	if src == nil {
 		src = os.Environ()
 	}
-	out := make([]string, 0, len(src)+4)
+	extraKeys := make(map[string]struct{}, len(extra))
+	for _, kv := range extra {
+		if k, _, ok := strings.Cut(kv, "="); ok && k != "" {
+			extraKeys[strings.ToUpper(k)] = struct{}{}
+		}
+	}
+	out := make([]string, 0, len(src)+len(extra)+4)
 	hasLang := false
 	hasLCAll := false
 	for _, kv := range src {
 		k, _, ok := strings.Cut(kv, "=")
 		if !ok {
+			continue
+		}
+		if _, overridden := extraKeys[strings.ToUpper(k)]; overridden {
 			continue
 		}
 		switch {
@@ -85,6 +96,11 @@ func buildEnv(base []string, unixLocale bool) []string {
 	)
 	if unixLocale && !hasLang && !hasLCAll {
 		out = append(out, "LANG=en_US.UTF-8")
+	}
+	for _, kv := range extra {
+		if k, _, ok := strings.Cut(kv, "="); ok && k != "" {
+			out = append(out, kv)
+		}
 	}
 	return out
 }

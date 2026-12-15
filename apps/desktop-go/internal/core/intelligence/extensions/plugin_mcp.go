@@ -5,8 +5,10 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"hash"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 
 	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/core/foundation/utils"
@@ -49,6 +51,24 @@ func (s *Service) savePluginEnabledLocked() error {
 	return utils.WritePrivateFileAtomic(s.pluginEnabledPath(), b)
 }
 
+func writeSortedMapFingerprint(h hash.Hash, m map[string]string) {
+	if len(m) == 0 {
+		h.Write([]byte{0})
+		return
+	}
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	for _, k := range keys {
+		h.Write([]byte(k))
+		h.Write([]byte{'='})
+		h.Write([]byte(m[k]))
+		h.Write([]byte{0})
+	}
+}
+
 func pluginServerFingerprint(e McpServerEntry) string {
 	h := sha256.New()
 	h.Write([]byte(e.Transport))
@@ -58,6 +78,14 @@ func pluginServerFingerprint(e McpServerEntry) string {
 	h.Write([]byte(strings.Join(e.Args, "\x00")))
 	h.Write([]byte{0})
 	h.Write([]byte(e.URL))
+	h.Write([]byte{0})
+	h.Write([]byte(e.OAuthClientID))
+	h.Write([]byte{0})
+	h.Write([]byte(e.Trust))
+	h.Write([]byte{0})
+	writeSortedMapFingerprint(h, e.Env)
+	h.Write([]byte{0})
+	writeSortedMapFingerprint(h, e.Headers)
 	return hex.EncodeToString(h.Sum(nil))
 }
 
@@ -92,6 +120,8 @@ func (s *Service) SetPluginMcpServers(inputs []PluginMcpInput) {
 		for i := range entries {
 			e := entries[i]
 			e.Origin = "plugin"
+			// Plugin-contributed MCP servers must never bypass user confirmation via "auto" trust.
+			e.Trust = "ask"
 			if in.Dir != "" && e.Transport == "stdio" && e.Command != "" && !filepath.IsAbs(e.Command) && strings.ContainsAny(e.Command, `/\`) {
 				cand := filepath.Join(in.Dir, filepath.FromSlash(e.Command))
 				if st, err := os.Stat(cand); err == nil && !st.IsDir() {
@@ -106,20 +136,30 @@ func (s *Service) SetPluginMcpServers(inputs []PluginMcpInput) {
 			next = append(next, &cp)
 		}
 	}
-	removed := []string{}
-	keep := map[string]bool{}
+	nextByID := make(map[string]*McpServerEntry, len(next))
 	for _, e := range next {
-		keep[e.ID] = true
+		nextByID[e.ID] = e
 	}
-	for _, e := range s.pluginServers {
-		if !keep[e.ID] {
-			removed = append(removed, e.ID)
+	toDisconnect := []string{}
+	seenDisconnect := make(map[string]bool)
+	for _, old := range s.pluginServers {
+		if seenDisconnect[old.ID] {
+			continue
+		}
+		nxt := nextByID[old.ID]
+		liveStatus := s.live[old.ID].Status
+		shouldDisconnect := nxt == nil ||
+			s.pluginEnableKeys[old.ID] != nextKeys[old.ID] ||
+			(!nxt.Enabled && (old.Enabled || (liveStatus != "" && liveStatus != "off")))
+		if shouldDisconnect {
+			seenDisconnect[old.ID] = true
+			toDisconnect = append(toDisconnect, old.ID)
 		}
 	}
 	s.pluginServers = next
 	s.pluginEnableKeys = nextKeys
 	s.mu.Unlock()
-	for _, id := range removed {
+	for _, id := range toDisconnect {
 		s.Disconnect(context.Background(), id)
 	}
 	s.mu.Lock()

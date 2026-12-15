@@ -29,8 +29,8 @@ export interface AiChatState {
   /** 正在流式生成、可以停止的会话 */
   streamingConvos: string[];
   /**
-   * 刚成功跑完一轮、还没进去看过的会话（侧栏行首的绿点；仅限 outcome === 'done'）。
-   * 与 unread 不同：它不分前后台，正看着的会话跑完了也会亮一个，点进会话就消。
+   * 后台跑完一轮、还没进去看过的会话（侧栏未读圆点；仅限 outcome === 'done'）。
+   * 正处于查看中的会话完成不打点，切走后也不显示完成提示。
    */
   doneConvos: string[];
   /**
@@ -66,8 +66,14 @@ export type AiChatAction =
   | { type: 'UPSERT_MESSAGES'; payload: ChatMessage[] }
   | { type: 'SET_STREAMING'; payload: boolean; convoId?: string }
   | { type: 'SET_CONFIG'; payload: ChatConfig }
-  /** convoId：这次忙碌属于哪个会话（切走后别的会话不显示「回复中」）；结束时附带 outcome */
-  | { type: 'SET_LOADING'; payload: boolean; convoId?: string; outcome?: ConvoOutcome }
+  /** convoId：这次忙碌属于哪个会话（切走后别的会话不显示「回复中」）；结束时附带 outcome；viewing=true 表示用户正看着该会话完成 */
+  | {
+      type: 'SET_LOADING';
+      payload: boolean;
+      convoId?: string;
+      outcome?: ConvoOutcome;
+      viewing?: boolean;
+    }
   | { type: 'SET_ERROR'; payload: string | undefined }
   | { type: 'SET_IPC_CLIENT'; payload: IPCClient }
   /** 进过这个会话了：行首的「已完成 / 失败 / 已停止」状态点去摸 */
@@ -265,14 +271,16 @@ export function aiChatReducer(state: AiChatState, action: AiChatAction): AiChatS
       const outcome: ConvoOutcome | undefined = action.convoId
         ? (action.outcome ?? (state.error ? 'error' : 'done'))
         : undefined;
+      const showDone = outcome === 'done' && !action.viewing;
       const doneConvos =
-        outcome === 'done' && action.convoId
+        showDone && action.convoId
           ? markDone(state.doneConvos, action.convoId)
           : action.convoId
             ? (state.doneConvos ?? []).filter((id) => id !== convoKey(action.convoId))
             : state.doneConvos;
-      const nextOutcomes = outcome
-        ? setOutcome(state.convoOutcomes ?? {}, action.convoId, outcome)
+      const recordedOutcome = outcome === 'done' && action.viewing ? undefined : outcome;
+      const nextOutcomes = action.convoId
+        ? setOutcome(state.convoOutcomes, action.convoId, recordedOutcome)
         : state.convoOutcomes;
       // 一轮结束：按条数 + 字节预算收一次展示窗口（流式帧里只做条数快路径）
       const sameView =

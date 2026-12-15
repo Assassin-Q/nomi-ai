@@ -21,6 +21,7 @@ type EngineDeps struct {
 	Hook               HookRunner
 	IsMCPToolReadOnly  func(action string) bool
 	ResolveProjectRoot func(projectID string) string
+	ListProjects       func() []ProjectSummary
 	Emit               func(event string, payload any)
 	Now                func() int64
 	Location           *time.Location
@@ -73,6 +74,24 @@ func (e *Engine) SetActionHelpers(isMCPReadOnly func(action string) bool, resolv
 		e.d.ResolveProjectRoot = resolveProjRoot
 	}
 	e.dMu.Unlock()
+}
+
+// SetProjectLister binds a live host project lister for Bot workflows and dialogues.
+func (e *Engine) SetProjectLister(fn func() []ProjectSummary) {
+	e.dMu.Lock()
+	if fn != nil {
+		e.d.ListProjects = fn
+	}
+	e.dMu.Unlock()
+}
+
+// ListProjects returns the current snapshot of safe host projects.
+func (e *Engine) ListProjects() []ProjectSummary {
+	deps := e.snapshotDeps()
+	if deps.ListProjects == nil {
+		return nil
+	}
+	return deps.ListProjects()
 }
 
 func (e *Engine) snapshotDeps() EngineDeps {
@@ -237,7 +256,7 @@ func (e *Engine) executeRun(ctx context.Context, bot BotSpec, run BotRun, resume
 		for k, v := range stepOutputs {
 			steps[k] = map[string]any{"output": v}
 		}
-		return map[string]any{
+		env := map[string]any{
 			"bot": map[string]any{
 				"id":   bot.ID,
 				"name": bot.Name,
@@ -253,6 +272,22 @@ func (e *Engine) executeRun(ctx context.Context, bot BotSpec, run BotRun, resume
 			},
 			"steps": steps,
 		}
+		if r.TriggerKind == "manual" && !r.TaintedFromExternal {
+			deps := e.snapshotDeps()
+			if deps.ListProjects != nil {
+				scope := resolveManualProjectScope(bot, nil, extractTriggerUserText(r.TriggerPayload), nil, "", NodeExecutorDeps{
+					ResolveProjectRoot: deps.ResolveProjectRoot,
+					ListProjects:       deps.ListProjects,
+				})
+				if len(scope.Projects) > 0 {
+					env["projects"] = scope.Projects
+				}
+				if scope.Active != nil {
+					env["project"] = scope.Active
+				}
+			}
+		}
+		return env
 	}
 
 	var firstErr error
@@ -445,6 +480,7 @@ func (e *Engine) executeRun(ctx context.Context, bot BotSpec, run BotRun, resume
 					Hook:               depsSnap.Hook,
 					IsMCPToolReadOnly:  depsSnap.IsMCPToolReadOnly,
 					ResolveProjectRoot: depsSnap.ResolveProjectRoot,
+					ListProjects:       depsSnap.ListProjects,
 				}, NodeExecContext{
 					Bot:              bot,
 					Run:              &runSnap,

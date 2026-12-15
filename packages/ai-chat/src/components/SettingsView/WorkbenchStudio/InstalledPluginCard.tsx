@@ -2,7 +2,7 @@ import { Badge, Icon, IconButton, Input, Select, SettingRow, Switch, t } from '@
 import { IconRefresh, IconTrash } from '@tabler/icons-react';
 import React from 'react';
 
-import { reloadPlugin, setPluginSettings, type InstalledPlugin } from '../../../services/plugins';
+import { setPluginSettings, type InstalledPlugin } from '../../../services/plugins';
 
 import styles from './WorkbenchStudioSection.module.css';
 
@@ -19,6 +19,7 @@ interface InstalledPluginCardProps {
   name: string;
   tierText: string;
   onToggleEnabled: (p: InstalledPlugin, enabled: boolean) => void;
+  onReload: (id: string) => void;
   onUninstall: (p: InstalledPlugin) => void;
 }
 
@@ -28,6 +29,7 @@ export const InstalledPluginCard: React.FC<InstalledPluginCardProps> = ({
   tierText,
   onToggleEnabled,
   onUninstall,
+  onReload,
 }) => {
   const schema = p.manifest.settingsSchema as
     { properties?: Record<string, ValveProperty> } | undefined;
@@ -48,28 +50,34 @@ export const InstalledPluginCard: React.FC<InstalledPluginCardProps> = ({
             >
               {tierText}
             </Badge>
-            {p.devPath ? (
-              <Badge tone="neutral">{t('ui.chat-settings.plugin-tier-dev')}</Badge>
-            ) : null}
+            {p.requiresMarketplaceInstall && (
+              <Badge tone="warning">{t('ui.chat-settings.plugin-market-required')}</Badge>
+            )}
           </div>
           <div className={styles.cardSub}>
-            {p.id} · v{p.manifest.version}
+            {p.id}
+            {p.manifest.version ? ` · v${p.manifest.version}` : ''}
+            {p.marketplaceSourceId ? ` · ${p.marketplaceSourceId}` : ''}
             {p.manifest.author ? ` · ${p.manifest.author}` : ''}
           </div>
         </div>
         <div className={styles.rowGroup}>
-          <Switch
-            checked={p.enabled}
-            onChange={(en) => onToggleEnabled(p, en)}
-            aria-label={t('ui.chat-settings.plugin-enable')}
-            data-testid={`plugin-enable-switch-${p.id}`}
-          />
-          <IconButton
-            icon={<Icon icon={IconRefresh} size={14} />}
-            label={t('ui.chat-settings.plugin-reload')}
-            size="sm"
-            onClick={() => void reloadPlugin(p.id)}
-          />
+          {!p.requiresMarketplaceInstall && (
+            <>
+              <Switch
+                checked={p.enabled}
+                onChange={(en) => onToggleEnabled(p, en)}
+                aria-label={t('ui.chat-settings.plugin-enable')}
+                data-testid={`plugin-enable-switch-${p.id}`}
+              />
+              <IconButton
+                icon={<Icon icon={IconRefresh} size={14} />}
+                label={t('ui.chat-settings.plugin-reload')}
+                size="sm"
+                onClick={() => onReload(p.id)}
+              />
+            </>
+          )}
           <IconButton
             icon={<Icon icon={IconTrash} size={14} />}
             label={t('ui.foundation.delete')}

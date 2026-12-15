@@ -280,8 +280,8 @@ func (o *Orchestrator) spawnCLI(tab *util.Obj, command string, args []string, cw
 		o.mu.Unlock()
 		throw(msg)
 	}
+	env = env.Clone()
 	if spec != nil {
-		env = env.Clone()
 		dropAgentEnv(spec, env)
 		switch str(tab, "backend") {
 		case "gemini":
@@ -290,6 +290,12 @@ func (o *Orchestrator) spawnCLI(tab *util.Obj, command string, args []string, cw
 			env.Set("DSH_PERMISSION_MODE", "danger-full-access")
 		}
 		o.ensureSandboxMonitor()
+	}
+	if id != "" {
+		env.Set("NOMI_TAB_ID", id)
+	}
+	if cwd != "" {
+		env.Set("NOMI_WORKSPACE_CWD", cwd)
 	}
 	ch := spawnHarness(command, args, cwd, env, id, spec)
 	o.trackProc(id, ch)

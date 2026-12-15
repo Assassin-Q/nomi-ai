@@ -91,8 +91,12 @@ func sanitizeMarketplaceSource(src *MarketplaceSource) bool {
 	if err != nil || u.Hostname() == "" {
 		return false
 	}
+	loopbackHost := isLoopbackHost(u.Hostname())
+	if !loopbackHost {
+		src.AllowLoopback = false
+	}
 	if u.Scheme != "https" {
-		if !(u.Scheme == "http" && src.AllowLoopback && isLoopbackHost(u.Hostname())) {
+		if !(u.Scheme == "http" && src.AllowLoopback && loopbackHost) {
 			return false
 		}
 	}
@@ -454,6 +458,14 @@ func (s *Service) InstallFromMarketplace(
 		return InstalledPlugin{}, ErrInvalidMarketplace
 	}
 
+	unlock := s.lockPluginInstall(normPlugin)
+	defer unlock()
+
+	s.mu.Lock()
+	_, wasInstalled := s.entries[normPlugin]
+	startGen := s.uninstallGen[normPlugin]
+	s.mu.Unlock()
+
 	var targetSrc *MarketplaceSource
 	for _, src := range s.MarketplaceSources() {
 		if src.ID == normSource && src.Enabled {
@@ -545,5 +557,5 @@ func (s *Service) InstallFromMarketplace(
 			ErrInvalidMarketplace, m.ID, m.Version, matched.ID, matched.Version)
 	}
 
-	return s.InstallData(raw)
+	return s.installDataWithGuard(raw, *targetSrc, actual, wasInstalled, startGen)
 }

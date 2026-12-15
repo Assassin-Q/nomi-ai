@@ -21,11 +21,13 @@ export type PluginResolvedStudio = NonNullable<InstalledPlugin['resolvedStudios'
 
 export interface ActivePluginUISlot extends PluginResolvedUISlot {
   pluginId: string;
+  runtimeRevision: string;
   settings?: Record<string, unknown>;
 }
 
 export interface ActivePluginStudio extends PluginResolvedStudio {
   pluginId: string;
+  runtimeRevision: string;
   settings?: Record<string, unknown>;
 }
 
@@ -46,9 +48,10 @@ const listeners = new Set<() => void>();
 function emit(next: InstalledPlugin[]): void {
   const prev = plugins;
   plugins = next;
-  const activeIds = new Set(next.filter((p) => p.enabled && !p.error).map((p) => p.id));
+  const active = new Map(next.filter((p) => p.enabled && !p.error).map((p) => [p.id, p]));
   for (const old of prev) {
-    if (!activeIds.has(old.id)) {
+    const current = active.get(old.id);
+    if (!current || current.runtimeRevision !== old.runtimeRevision) {
       teardownPluginBridges(old.id);
     }
   }
@@ -59,13 +62,31 @@ export function getInstalledPlugins(): InstalledPlugin[] {
   return plugins;
 }
 
+export function withPluginRevision(url: string, runtimeRevision?: string): string {
+  const rev = runtimeRevision?.trim();
+  const trimmed = url.trim();
+  if (!rev || !/^plugin:\/\//i.test(trimmed)) {
+    return url;
+  }
+  const hashIdx = trimmed.indexOf('#');
+  const base = hashIdx >= 0 ? trimmed.slice(0, hashIdx) : trimmed;
+  const hash = hashIdx >= 0 ? trimmed.slice(hashIdx) : '';
+  const sep = base.includes('?') ? '&' : '?';
+  return `${base}${sep}rev=${encodeURIComponent(rev)}${hash}`;
+}
+
 export function getPluginSlots(slotName: string): ActivePluginUISlot[] {
   const out: ActivePluginUISlot[] = [];
   for (const p of plugins) {
     if (!p.enabled || p.error || !p.resolvedUISlots?.length) continue;
     for (const s of p.resolvedUISlots) {
       if (s.slot === slotName) {
-        out.push({ ...s, pluginId: p.id, settings: p.settings });
+        out.push({
+          ...s,
+          pluginId: p.id,
+          runtimeRevision: p.runtimeRevision,
+          settings: p.settings,
+        });
       }
     }
   }
@@ -78,7 +99,12 @@ export function getPluginStudios(studioType?: string): ActivePluginStudio[] {
     if (!p.enabled || p.error || !p.resolvedStudios?.length) continue;
     for (const s of p.resolvedStudios) {
       if (!studioType || s.studioType === studioType) {
-        out.push({ ...s, pluginId: p.id, settings: p.settings });
+        out.push({
+          ...s,
+          pluginId: p.id,
+          runtimeRevision: p.runtimeRevision,
+          settings: p.settings,
+        });
       }
     }
   }
@@ -126,27 +152,6 @@ export function initPlugins(): () => void {
     offChanged();
     offReconnect();
   };
-}
-
-export async function installPluginFile(): Promise<InstalledPlugin | null> {
-  if (!hasTransport()) return null;
-  const p = await api.plugins.installFile();
-  await refreshPlugins();
-  return p;
-}
-
-export async function installPluginData(data: Uint8Array): Promise<InstalledPlugin | null> {
-  if (!hasTransport()) return null;
-  const p = await api.plugins.installData({ data });
-  await refreshPlugins();
-  return p;
-}
-
-export async function mountDevPlugin(): Promise<InstalledPlugin | null> {
-  if (!hasTransport()) return null;
-  const p = await api.plugins.mountDev({});
-  await refreshPlugins();
-  return p;
 }
 
 export async function grantPlugin(

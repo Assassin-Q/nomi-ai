@@ -47,6 +47,7 @@ describe('第二标签栏（标签区）', () => {
     expect(rim).toContain('mask-composite: exclude');
     expect(rim).toContain('pointer-events: none');
     // 默认不转：只有 hover / 选中才 running（持续动画）
+    expect(rim).toContain('cdTabPrismFlow 8s linear infinite');
     expect(rim).toContain('animation-play-state: paused');
     expect(flat).toMatch(/\.tab:hover::before \{[^}]*animation-play-state: running/);
     expect(flat).toMatch(/\.tab\[data-active\]::before \{[^}]*animation-play-state: running/);

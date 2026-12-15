@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"time"
 )
 
 const (
@@ -136,16 +137,16 @@ func resolveSafeRel(root, rawPathname string, mimeFor func(string) string) strin
 // ServePluginAsset 提供 plugin:// 资产，支持 HTTP Range 与安全隔离响应头。
 func ServePluginAsset(w http.ResponseWriter, r *http.Request, rawURL string, resolveRoot func(pluginID string) string) {
 	file := ResolvePluginAssetURL(rawURL, resolveRoot)
-	serveFileWithRange(w, r, file, PluginMimeFor)
+	serveFileWithRange(w, r, file, PluginMimeFor, false)
 }
 
 // ServeWorkbenchAsset 提供 workbench-asset:// 媒体文件，支持 HTTP Range（用于循环视频平滑播放）。
 func ServeWorkbenchAsset(w http.ResponseWriter, r *http.Request, mediaRoot, rawURL string) {
 	file := ResolveWorkbenchAssetURL(mediaRoot, rawURL)
-	serveFileWithRange(w, r, file, WorkbenchMimeFor)
+	serveFileWithRange(w, r, file, WorkbenchMimeFor, true)
 }
 
-func serveFileWithRange(w http.ResponseWriter, r *http.Request, file string, mimeFor func(string) string) {
+func serveFileWithRange(w http.ResponseWriter, r *http.Request, file string, mimeFor func(string) string, allowConditionalCache bool) {
 	var f *os.File
 	var st os.FileInfo
 	var err error
@@ -174,5 +175,9 @@ func serveFileWithRange(w http.ResponseWriter, r *http.Request, file string, mim
 	if ext == ".html" || ext == ".htm" {
 		h.Set("Content-Security-Policy", "default-src 'self' 'unsafe-inline' 'unsafe-eval' blob: data:; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-src 'self';")
 	}
-	http.ServeContent(w, r, filepath.Base(file), st.ModTime(), f)
+	modtime := time.Time{}
+	if allowConditionalCache {
+		modtime = st.ModTime()
+	}
+	http.ServeContent(w, r, filepath.Base(file), modtime, f)
 }

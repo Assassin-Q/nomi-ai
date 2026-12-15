@@ -22,6 +22,11 @@ import { WebLinksAddon } from '@xterm/addon-web-links';
 import { Terminal } from '@xterm/xterm';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
+import {
+  buildFollowLogCommand,
+  buildInspectPidCommand,
+  useWorkspaceBgProcesses,
+} from '../../hooks/useWorkspaceBgProcesses';
 import { harnessClient } from '../../services/harnessClient';
 import { openProjectTerminal } from '../../services/openProjectTerminal';
 import { isMac } from '../../services/shortcuts';
@@ -61,15 +66,18 @@ import {
 } from '../../utils/terminalSplit';
 import { confirmDialog } from '../ConfirmDialog';
 
+import { TerminalBgProcessesBar } from './TerminalBgProcessesBar';
 import {
   formatTerminalErrorReason,
   isSplitDownShortcut,
   isSplitRightShortcut,
+  isWindowsPlatform,
   matchCycleDirection,
   matchNavDirection,
   openTerminalUri,
   readXtermTheme,
 } from './terminalHelpers';
+import { bindTerminalImeInput } from './terminalIme';
 import styles from './TerminalTab.module.css';
 
 interface PaneRuntimeState {
@@ -291,8 +299,9 @@ const TerminalPane: React.FC<TerminalPaneProps> = React.memo(
         }
       }
 
-      // 一段粘贴可能远超契约上限：交给 sideTerminalHost 分块、串行写入（顺序保持，失败可见）
-      const disposeInput = term.onData((data) => {
+      // 一段粘贴可能远超契约上限：交给 sideTerminalHost 分块、串行写入（顺序保持，失败可见）；
+      // 经 IME 绑定拦截 WebKit 切换中英文时的 `input(insertText)` 双重提交与音节空格 U+2006。
+      const disposeInput = bindTerminalImeInput(container, term, (data) => {
         void sideTerminalHost.write(termId, data);
       });
       const unsubscribeInputErrors = subscribeSideTerminalInputErrors(termId, () => {
@@ -668,12 +677,14 @@ export interface TerminalTabProps {
   projectId?: string | null;
   defaultCwd?: string | null;
   cwd?: string;
+  tabId?: string | null;
   layout?: TerminalPaneNode;
   activePaneId?: string;
   hidden?: boolean;
   onMeta: (patch: { cwd?: string; title?: string; shell?: string }) => void;
   onLayoutChange?: (layout: TerminalPaneNode, activePaneId?: string) => void;
   onRequestCloseTab?: () => void;
+  onOpenPort?: (url: string) => void;
   registerControl?: (ctrl: TerminalTabController | null) => void;
 }
 
@@ -683,12 +694,14 @@ const TerminalTab: React.FC<TerminalTabProps> = ({
   projectId,
   defaultCwd,
   cwd,
+  tabId,
   layout,
   activePaneId,
   hidden = false,
   onMeta,
   onLayoutChange,
   onRequestCloseTab,
+  onOpenPort,
   registerControl,
 }) => {
   const hostAvailable = sideTerminalHost.available();
@@ -780,6 +793,16 @@ const TerminalTab: React.FC<TerminalTabProps> = ({
     activePaneMeta?.cwd ?? findPane(effectiveLayout, resolvedActivePaneId)?.cwd ?? defaultCwd ?? '';
   const activeShell = activePaneMeta?.shell ?? 'shell';
   const activeDotState = activePaneMeta?.dotState ?? (hostAvailable ? 'running' : 'error');
+  const activeExplicitCwd = activePaneMeta?.explicitCwd ?? false;
+
+  const [bgOpen, setBgOpen] = useState(true);
+  const { processes: bgProcesses, stopProcess: stopBgProcess } = useWorkspaceBgProcesses({
+    projectId,
+    cwd: activeCwd || defaultCwd,
+    explicitCwd: activeExplicitCwd,
+    tabId,
+    enabled: !hidden && hostAvailable,
+  });
 
   // 聚焦窗格的目录变化时同步顶部工作区标签名字
   useEffect(() => {
@@ -959,9 +982,51 @@ const TerminalTab: React.FC<TerminalTabProps> = ({
   }, [activeCwd]);
 
   const mac = isMac();
+  const isWin = isWindowsPlatform(mac);
   const splitRightShortcut = mac ? '⌘D' : 'Ctrl+Shift+D';
   const splitDownShortcut = mac ? '⇧⌘D' : 'Alt+Shift+D';
   const splitLimitReached = paneIds.length >= MAX_TERMINAL_PANES;
+
+  const handleInspectBgProcess = useCallback(
+    (proc: (typeof bgProcesses)[number]) => {
+      const targetPaneId = activePaneIdRef.current;
+      const termId = sideTerminalIdFor(targetPaneId);
+      const command = proc.logPath
+        ? buildFollowLogCommand(proc.logPath, isWin, activeShell)
+        : buildInspectPidCommand(proc.pid, isWin, activeShell);
+      void sideTerminalHost.write(termId, command);
+      paneHandlesRef.current.get(targetPaneId)?.focus();
+    },
+    [isWin, activeShell],
+  );
+
+  const handleStopBgProcess = useCallback(
+    async (proc: (typeof bgProcesses)[number]) => {
+      setNoticeMsg(null);
+      const res = await stopBgProcess(proc);
+      if (!res.ok && !res.cancelled) {
+        setNoticeMsg(
+          t(
+            'ui.session-workspace.terminal-bg-stop-failed',
+            res.message || t('ui.voice-mascot.unknown-error'),
+          ),
+        );
+      }
+    },
+    [stopBgProcess],
+  );
+
+  const handleOpenBgPort = useCallback(
+    (port: number) => {
+      const url = `http://127.0.0.1:${port}`;
+      if (onOpenPort) {
+        onOpenPort(url);
+        return;
+      }
+      openTerminalUri(url);
+    },
+    [onOpenPort],
+  );
 
   return (
     <div
@@ -985,6 +1050,24 @@ const TerminalTab: React.FC<TerminalTabProps> = ({
             <span className={styles.cwdText} title={activeCwd} data-testid="terminal-cwd">
               {activeCwd}
             </span>
+          ) : null}
+          {bgProcesses.length > 0 ? (
+            <button
+              type="button"
+              className={styles.bgToggle}
+              aria-expanded={bgOpen}
+              aria-label={t(
+                'ui.session-workspace.terminal-bg-processes-toggle',
+                String(bgProcesses.length),
+              )}
+              data-testid="terminal-bg-toggle"
+              onClick={() => setBgOpen((v) => !v)}
+            >
+              <span className={styles.statusDot} data-state="running" aria-hidden="true" />
+              <span>
+                {t('ui.session-workspace.terminal-bg-processes-count', String(bgProcesses.length))}
+              </span>
+            </button>
           ) : null}
         </div>
         <div className={styles.actions}>
@@ -1063,6 +1146,14 @@ const TerminalTab: React.FC<TerminalTabProps> = ({
           </button>
         </div>
       ) : null}
+
+      <TerminalBgProcessesBar
+        processes={bgProcesses}
+        open={bgOpen}
+        onInspect={handleInspectBgProcess}
+        onStop={(proc) => void handleStopBgProcess(proc)}
+        onOpenPort={handleOpenBgPort}
+      />
 
       <div
         ref={stageRef}

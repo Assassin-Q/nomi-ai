@@ -91,6 +91,8 @@ export interface PluginBridgeInitMessage {
 }
 
 export interface PluginBridgeHandshakePayload {
+  /** Last view state saved by this frame before hot reload. */
+  viewState?: Record<string, unknown>;
   slot: string;
   id: string;
   pluginId: string;

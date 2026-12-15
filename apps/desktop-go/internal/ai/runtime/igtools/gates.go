@@ -19,14 +19,16 @@ var (
 	gateRandom     = regexp.MustCompile(`随机|抽签|抽奖|骰子|掷|抛硬币|硬币|选一个|帮我选|random|dice|coin|pick`)
 	gateUndo       = regexp.MustCompile(`撤销|撤回|恢复|还原|改回|回滚|undo|revert|restore`)
 	gatePermission = regexp.MustCompile(`权限|授权|允许|访问|permission|access|allow`)
-	gateFiles      = regexp.MustCompile(`文件|目录|文件夹|桌面|下载|文档|路径|保存|存到|存成|写入|读取|打开|整理|归档|移动|移到|挪|重命名|改名|删除|删掉|新建|创建|废纸篓|回收站|图片|照片|截图|表格|笔记|项目|仓库|~\/|[a-z]:\\|\/users\/|\/home\/|\.(?:md|txt|pdf|docx?|xlsx?|csv|json|png|jpe?g|ts|js|py|go)\b|file|folder|dir|path|desktop|download|document`)
-	gateDelegate   = regexp.MustCompile(`agents|委派|代码|编程|开发|项目|仓库|bug|修复|报错|测试|重构|部署|需求|审查|调研|网站|网页|应用|插件|功能|实现|claude|codex|grok|gemini|dsh|github|commit|review|research|code|repo|deploy|feature|fix`)
+	gateFiles      = regexp.MustCompile(`文件|目录|文件夹|桌面|下载|文档|路径|保存|存到|存成|写入|读取|打开|整理|归档|移动|移到|挪|重命名|改名|删除|删掉|新建|创建|废纸篓|回收站|图片|照片|截图|表格|笔记|项目|仓库|发版|工程|~\/|[a-z]:\\|\/users\/|\/home\/|\.(?:md|txt|pdf|docx?|xlsx?|csv|json|png|jpe?g|ts|js|py|go)\b|file|folder|dir|path|desktop|download|document`)
+	gateDelegate   = regexp.MustCompile(`agents|委派|代码|编程|开发|项目|仓库|工程|发版|bug|修复|报错|测试|重构|部署|需求|审查|调研|网站|网页|应用|插件|功能|实现|claude|codex|grok|gemini|dsh|github|commit|review|research|code|repo|deploy|feature|fix`)
 	// 派出去的事（agent 或后台的 Nomi）：问进度、要停下时也提供查询 / 停止
 	gateFollow = regexp.MustCompile(`后台|派|委派|任务|进度|好了没|好了吗|做完|做好|停下|停止|别做|不用做|取消|background|task|progress|status|stop|cancel`)
 	// 持续任务：以后 / 定期 / 某件事发生时再做（宁可多带：漏掉时用户就建不了任务）
 	gateTask = regexp.MustCompile(`每天|每日|每周|每月|每晚|每早|每隔|每小时|每次|每当|定期|定时|周期|持续|长期|以后|之后|往后|将来|到时|到点|稍后|晚点|回头|过会|待会|一旦|只要|发生|出现|变化|变动|更新|有新|新邮件|跑完|结束后|完成后|盯|监控|监视|关注|跟进|留意|看着|通知我|告诉我|提醒|订阅|自动|任务|ci\b|rss|cron|daily|weekly|monthly|every|whenever|later|monitor|watch|notify|recurring|subscribe|task`)
 	// 改动文件：写、改、新建、删、移动……（只读的查看 / 搜索 / 分析不需要写工具）
-	gateWrite = regexp.MustCompile(`改|写入|写到|写个|写一|写成|重写|补上|加上|新建|创建|建一个|生成|删|移动|移到|挪|重命名|改名|复制|拷贝|保存|存到|存成|整理|归档|清理|修复|修一|实现|重构|替换|提交|edit|write|create|delete|remove|move|rename|copy|save|fix|implement|refactor|replace|commit`)
+	gateWrite = regexp.MustCompile(`改|写入|写到|写个|写一|写成|重写|补上|加上|新建|创建|建一个|生成|删|移动|移到|挪|重命名|改名|复制|拷贝|保存|存到|存成|整理|归档|清理|修复|修一|实现|重构|替换|提交|发版|打包|edit|write|create|delete|remove|move|rename|copy|save|fix|implement|refactor|replace|commit`)
+	// 仅在手动 Bot 对话里开放的工程/发版高频触发词（避免普通闲聊问「这个版本有什么新功能」误带写文件/委派工具）
+	gateBotEng = regexp.MustCompile(`发布|发版|版本|工程|打包|构建|release|package|build`)
 	// 要做一阵子、适合派给后台的 Nomi 的事
 	gateLong = regexp.MustCompile(`后台|慢慢|不急|做好叫我|做完叫我|做好了告诉|ppt|幻灯|演示文稿|报告|长文|文档|调研|研究|批量|一批|一组|多张|几张|系列|background`)
 	// 操作本机应用（Computer Use）：点按钮、填表、在某个应用里做事
@@ -35,18 +37,24 @@ var (
 	gateSwarm    = regexp.MustCompile(`蜂群|蜂巢|小队|多.*agent|并行协作|交叉审查|联合审查|swarm`)
 )
 
+func isManualBotTurn(t tools.Turn) bool {
+	return strings.HasPrefix(t.ConversationID, "bot:") && !strings.HasPrefix(t.ConversationID, "bot:run:")
+}
+
 func said(re *regexp.Regexp) func(tools.Turn) bool {
 	return func(t tools.Turn) bool { return re.MatchString(t.ConvoText) }
 }
 
 // 选了工作区的 Nomi 对话：查看文件的工具总是提供
 func orCwd(re *regexp.Regexp) func(tools.Turn) bool {
-	return func(t tools.Turn) bool { return t.Cwd != "" || re.MatchString(t.ConvoText) }
+	return func(t tools.Turn) bool {
+		return t.Cwd != "" || re.MatchString(t.ConvoText) || (isManualBotTurn(t) && gateBotEng.MatchString(t.ConvoText))
+	}
 }
 
 // writes：改动文件的工具：能用文件工具（选了工作区或说到文件），并且说到了要改动
 func writes(t tools.Turn) bool {
-	return orCwd(gateFiles)(t) && gateWrite.MatchString(t.ConvoText)
+	return orCwd(gateFiles)(t) && (gateWrite.MatchString(t.ConvoText) || (isManualBotTurn(t) && gateBotEng.MatchString(t.ConvoText)))
 }
 
 // DispatchRelevant：派出去（agents / 后台的 Nomi）的工具与「做还是派」的规则：说到编程任务、
@@ -103,7 +111,10 @@ var toolGates = map[string]func(tools.Turn) bool{
 	"undo_last":           said(gateUndo),
 	"desktop_permissions": said(gatePermission),
 	"image_generate":      said(gateImage),
-	"delegate_to_cli":     said(gateDelegate), "delegate_status": follow,
+	"delegate_to_cli": func(t tools.Turn) bool {
+		return gateDelegate.MatchString(t.ConvoText) || (isManualBotTurn(t) && gateBotEng.MatchString(t.ConvoText))
+	},
+	"delegate_status":   follow,
 	"delegate_followup": said(gateDelegate), "delegate_stop": follow,
 	"delegate_to_nomi": DispatchRelevant,
 	"fs_list":          orCwd(gateFiles), "fs_stat": orCwd(gateFiles), "fs_read_text": orCwd(gateFiles),
@@ -115,10 +126,13 @@ var toolGates = map[string]func(tools.Turn) bool{
 	"computer_click": said(gateComputer), "computer_type": said(gateComputer), "computer_set_value": said(gateComputer),
 	"computer_press": said(gateComputer), "computer_scroll": said(gateComputer), "computer_wait": said(gateComputer),
 	"computer_screenshot": said(gateComputer), "computer_click_xy": said(gateComputer),
-	"computer_locate": said(gateComputer),
-	"swarm_propose":   SwarmRelevant,
+	"computer_locate":  said(gateComputer),
+	"swarm_propose":    SwarmRelevant,
 	"swarm_add_worker": said(gateSwarm), "swarm_board_post": said(gateSwarm),
 	"swarm_status": said(gateSwarm), "swarm_merge": said(gateSwarm), "swarm_stop": said(gateSwarm),
+	"nomi_list_projects": func(t tools.Turn) bool {
+		return isManualBotTurn(t) || orCwd(gateFiles)(t) || gateDelegate.MatchString(t.ConvoText)
+	},
 }
 
 // WithGate：给工具挂上 Relevant（applyToolGates；工具自己写了 Relevant 的不覆盖）

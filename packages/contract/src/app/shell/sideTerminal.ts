@@ -85,3 +85,53 @@ export const SideTerminalExit = z.object({
   signal: z.string().max(64).optional(),
   message: z.string().max(500).optional(),
 });
+
+/** sideTerminal.listProcesses：查询当前会话/工作区关联的后台进程 */
+export const SideTerminalListProcessesInput = z.object({
+  projectId: z.string().max(256).optional(),
+  cwd: z.string().max(4096).optional(),
+  explicitCwd: z.boolean().optional(),
+  tabId: z.string().max(256).optional(),
+});
+
+/** 后台进程树中的单个子进程摘要 */
+export const SideTerminalBgProcessChild = z.object({
+  pid: z.number().int().min(1),
+  name: z.string().max(256),
+  cmd: z.string().max(2048),
+});
+
+/** 单个后台进程条目 */
+export const SideTerminalBgProcess = z.object({
+  pid: z.number().int().min(1),
+  ppid: z.number().int().min(0),
+  name: z.string().max(256),
+  cmd: z.string().max(4096),
+  cwd: z.string().max(4096).optional(),
+  rssBytes: z.number().min(0),
+  ports: z.array(z.number().int().min(1).max(65535)).max(16),
+  logPath: z.string().max(4096).optional(),
+  source: z.enum(['session', 'terminal', 'workspace']),
+  children: z.array(SideTerminalBgProcessChild).max(16),
+});
+
+/** sideTerminal.listProcesses 的结果 */
+export const SideTerminalListProcessesResult = z.object({
+  cwd: z.string().max(4096).optional(),
+  processes: z.array(SideTerminalBgProcess).max(64),
+});
+
+/** sideTerminal.stopProcess：停止指定的后台进程树 */
+export const SideTerminalStopProcessInput = z.object({
+  pid: z.number().int().min(2),
+  projectId: z.string().max(256).optional(),
+  cwd: z.string().max(4096).optional(),
+  explicitCwd: z.boolean().optional(),
+  tabId: z.string().max(256).optional(),
+});
+
+/** sideTerminal.stopProcess 的结果 */
+export const SideTerminalStopProcessResult = z.object({
+  ok: z.boolean(),
+  message: z.string().max(500).optional(),
+});

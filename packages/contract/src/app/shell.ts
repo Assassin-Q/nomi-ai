@@ -645,6 +645,20 @@ export const shellProcedures = {
     output: ST.SideTerminalSyncResult,
     surfaces: CHAT,
   },
+  /** 查询当前工作区 / 会话关联的后台进程 */
+  'sideTerminal.listProcesses': {
+    kind: 'query',
+    input: ST.SideTerminalListProcessesInput,
+    output: ST.SideTerminalListProcessesResult,
+    surfaces: CHAT,
+  },
+  /** 停止当前工作区 / 会话关联的后台进程树 */
+  'sideTerminal.stopProcess': {
+    kind: 'mutation',
+    input: ST.SideTerminalStopProcessInput,
+    output: ST.SideTerminalStopProcessResult,
+    surfaces: CHAT,
+  },
   // ---- mobileCp（手机控制面，docs/design/mobile-control-plane.md；设置 → 隐私与权限 → 手机）----
   /** 开关、监听地址、进行中的配对还剩几秒、已配对的手机（不含任何口令） */
   'mobileCp.state': {
@@ -774,27 +788,6 @@ export const shellProcedures = {
 
   // ---- plugins（统一插件内核）----
   'plugins.list': { kind: 'query', input: v, output: z.array(P.InstalledPlugin) },
-  'plugins.installData': {
-    kind: 'mutation',
-    input: P.PluginInstallDataInput,
-    output: P.InstalledPlugin,
-    surfaces: CHAT_AND_SETTINGS,
-    dangerous: true,
-  },
-  'plugins.installFile': {
-    kind: 'mutation',
-    input: v,
-    output: P.InstalledPlugin.nullable(),
-    surfaces: CHAT_AND_SETTINGS,
-    dangerous: true,
-  },
-  'plugins.mountDev': {
-    kind: 'mutation',
-    input: P.PluginMountDevInput,
-    output: P.InstalledPlugin.nullable(),
-    surfaces: CHAT_AND_SETTINGS,
-    dangerous: true,
-  },
   'plugins.grant': {
     kind: 'mutation',
     input: P.PluginGrantInput,

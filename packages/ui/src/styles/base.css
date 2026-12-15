@@ -44,7 +44,7 @@
   z-index: 2;
   opacity: 0;
   transition: opacity var(--cd-duration-smooth) var(--cd-ease-out);
-  animation: cdPrismRingFlow 8s linear 1;
+  animation: cdPrismRingFlow 8s linear infinite;
   animation-play-state: paused;
 }
 .cd-prism-ring:hover:not(:disabled)::before,

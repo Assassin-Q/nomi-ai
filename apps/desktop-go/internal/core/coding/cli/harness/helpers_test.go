@@ -22,4 +22,8 @@ func (nopPorts) PickDirectories(string, bool, string) []string { return nil }
 
 func (nopPorts) AnyFocused() bool { return false }
 
+type focusedPorts struct{ nopPorts }
+
+func (focusedPorts) AnyFocused() bool { return true }
+
 func repoRoot(*testing.T) string { return repotest.RepoRoot() }
