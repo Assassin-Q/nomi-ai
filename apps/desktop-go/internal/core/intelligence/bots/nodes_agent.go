@@ -27,7 +27,7 @@ func execAgent(ctx context.Context, d NodeExecutorDeps, nctx NodeExecContext) (N
 
 	var history []DialogueTurnSummary
 	isManualClean := nctx.Run != nil && nctx.Run.TriggerKind == "manual" && !nctx.Run.TaintedFromExternal
-	if isManualClean && nctx.Node.ID == "n_reply" {
+	if isManualClean && isManualReplyNode(nctx.Bot, nctx.Node) {
 		history = LoadRecentManualHistory(d.Store, nctx.Bot.ID, nctx.Run.ID, 6)
 	}
 
@@ -53,11 +53,6 @@ func execAgent(ctx context.Context, d NodeExecutorDeps, nctx NodeExecContext) (N
 		if projRoot == "" || isBroadOrSensitiveRoot(projRoot) {
 			return NodeExecResult{}, fmt.Errorf("%w: unresolved or unsafe project root for %q", ErrActionDenied, projectID)
 		}
-		if resolvedCwd == "" {
-			resolvedCwd = projRoot
-		} else if !isPathWithinAllowed(resolvedCwd, []string{projRoot}) {
-			return NodeExecResult{}, fmt.Errorf("%w: cwd %q outside project root", ErrActionDenied, resolvedCwd)
-		}
 		allowedPaths = []string{projRoot}
 		if d.ListProjects != nil {
 			for _, p := range d.ListProjects() {
@@ -74,6 +69,11 @@ func execAgent(ctx context.Context, d NodeExecutorDeps, nctx NodeExecContext) (N
 				break
 			}
 		}
+		if resolvedCwd == "" {
+			resolvedCwd = projRoot
+		} else if !isPathWithinAllowed(resolvedCwd, allowedPaths) {
+			return NodeExecResult{}, fmt.Errorf("%w: cwd %q outside project root", ErrActionDenied, resolvedCwd)
+		}
 	} else if len(nctx.Bot.Capabilities.AllowedPaths) > 0 {
 		if resolvedCwd == "" {
 			resolvedCwd = strings.TrimSpace(nctx.Bot.Capabilities.AllowedPaths[0])
@@ -83,18 +83,11 @@ func execAgent(ctx context.Context, d NodeExecutorDeps, nctx NodeExecContext) (N
 		}
 		allowedPaths = slices.Clone(nctx.Bot.Capabilities.AllowedPaths)
 	} else if isManualClean && d.ListProjects != nil {
-		var searchParts []string
-		if userText := extractTriggerUserText(nctx.Run.TriggerPayload); userText != "" {
-			searchParts = append(searchParts, userText)
-		} else if strings.TrimSpace(renderedBrief) != "" {
-			searchParts = append(searchParts, renderedBrief)
+		currentText := extractTriggerUserText(nctx.Run.TriggerPayload)
+		if currentText == "" && strings.TrimSpace(renderedBrief) != "" {
+			currentText = renderedBrief
 		}
-		for _, turn := range history {
-			if strings.TrimSpace(turn.User) != "" {
-				searchParts = append(searchParts, turn.User)
-			}
-		}
-		scope := resolveManualProjectScope(nctx.Bot, cfg, strings.Join(searchParts, "\n"), resolvedCwd, d)
+		scope := resolveManualProjectScope(nctx.Bot, cfg, currentText, history, resolvedCwd, d)
 		if len(scope.AllowedPaths) == 0 {
 			return NodeExecResult{}, fmt.Errorf("%w: agent requires non-empty projectId or allowedPaths", ErrActionDenied)
 		}

@@ -141,6 +141,22 @@ func MatchProjectForText(text string, projects []ProjectSummary) (ProjectSummary
 	return ProjectSummary{}, false
 }
 
+// MatchProjectForTurns resolves a project from the current user turn first, falling back to recent history (newest to oldest).
+func MatchProjectForTurns(currentText string, history []DialogueTurnSummary, projects []ProjectSummary) (ProjectSummary, bool) {
+	if p, ok := MatchProjectForText(currentText, projects); ok {
+		return p, true
+	}
+	for i := len(history) - 1; i >= 0; i-- {
+		if strings.TrimSpace(history[i].User) == "" {
+			continue
+		}
+		if p, ok := MatchProjectForText(history[i].User, projects); ok {
+			return p, true
+		}
+	}
+	return ProjectSummary{}, false
+}
+
 // BuildProjectsPromptContext formats Nomi workspace projects and tool guidance for Bot LLM/Agent prompts.
 func BuildProjectsPromptContext(projects []ProjectSummary, active *ProjectSummary, bound bool) string {
 	if len(projects) == 0 && active == nil {
@@ -165,6 +181,8 @@ func BuildProjectsPromptContext(projects []ProjectSummary, active *ProjectSummar
 		} else {
 			sb.WriteString(fmt.Sprintf("已根据对话自动定位到当前工作区项目：%s (%s)。\n", active.Name, active.Primary))
 		}
+	} else if len(projects) > 1 {
+		sb.WriteString("当前尚未锁定单一默认工作目录（`cwd`）：可按上方项目完整路径调用 `fs_*` 工具检查任一已登记项目；如需运行终端命令（`workspace_run`），需在对话中明确指定或先确认目标项目。\n")
 	}
 	sb.WriteString("可直接基于以上已知项目路径使用工程工具完成任务：\n")
 	sb.WriteString("- 需要时可调用 `nomi_list_projects` 重新查询项目列表；\n")
@@ -283,7 +301,7 @@ type resolvedProjectScope struct {
 	AllowedPaths []string
 }
 
-func resolveManualProjectScope(bot BotSpec, cfg map[string]any, searchText string, explicitCwd string, d NodeExecutorDeps) resolvedProjectScope {
+func resolveManualProjectScope(bot BotSpec, cfg map[string]any, currentText string, history []DialogueTurnSummary, explicitCwd string, d NodeExecutorDeps) resolvedProjectScope {
 	var allProjects []ProjectSummary
 	if d.ListProjects != nil {
 		for _, p := range d.ListProjects() {
@@ -359,7 +377,7 @@ func resolveManualProjectScope(bot BotSpec, cfg map[string]any, searchText strin
 		scope.Cwd = explicitCwd
 		return scope
 	}
-	if matched, ok := MatchProjectForText(searchText, allProjects); ok {
+	if matched, ok := MatchProjectForTurns(currentText, history, allProjects); ok {
 		cp := matched
 		scope.Active = &cp
 		scope.ProjectID = cp.ID
@@ -380,4 +398,16 @@ func projectForPath(candidate string, projects []ProjectSummary) (ProjectSummary
 		}
 	}
 	return ProjectSummary{}, false
+}
+
+func isManualReplyNode(bot BotSpec, node DAGNode) bool {
+	if node.ID == "n_reply" {
+		return true
+	}
+	for _, e := range bot.Playbook.Edges {
+		if e.Source == node.ID {
+			return false
+		}
+	}
+	return true
 }

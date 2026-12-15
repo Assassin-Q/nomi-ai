@@ -109,3 +109,28 @@ func TestToolGatesReadOnlyQuestion(t *testing.T) {
 		t.Error("dispatch rules should not be added")
 	}
 }
+
+func TestToolGatesDoNotLeakBroadReleaseWordsIntoCasualChat(t *testing.T) {
+	for _, text := range []string{"这个版本有什么亮点", "这首歌什么时候发布的", "check the release date"} {
+		turn := tools.Turn{ConversationID: "chat-1", UserText: text, ConvoText: strings.ToLower(text)}
+		for _, name := range []string{"fs_write_text", "fs_trash", "delegate_to_cli"} {
+			if tools.IsRelevant(WithGate(tools.Definition{Name: name}), turn) {
+				t.Errorf("%s should not trigger in casual chat %q", name, text)
+			}
+		}
+		if DispatchRelevant(turn) {
+			t.Errorf("DispatchRelevant should not trigger in casual chat %q", text)
+		}
+	}
+
+	botTurn := tools.Turn{
+		ConversationID: "bot:manual:b1",
+		UserText:       "发布 nomi 2.6.3 版本",
+		ConvoText:      "发布 nomi 2.6.3 版本",
+	}
+	for _, name := range []string{"nomi_list_projects", "fs_read_text", "fs_write_text", "delegate_to_cli"} {
+		if !tools.IsRelevant(WithGate(tools.Definition{Name: name}), botTurn) {
+			t.Errorf("%s should be offered in manual bot release turn", name)
+		}
+	}
+}

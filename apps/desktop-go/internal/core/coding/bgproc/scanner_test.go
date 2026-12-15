@@ -219,3 +219,54 @@ sleep 30
 	}
 	_, _ = cmd.Process.Wait()
 }
+
+func TestScanWithoutWorkspaceDoesNotLeakOtherWorkspaceTerminals(t *testing.T) {
+	otherWs := "/Users/dev/other-project"
+	procs := []agents.RawProc{
+		{Pid: 100, Ppid: 1, RSS: 10 << 20, Name: "nomi", Cmd: "/Applications/Nomi.app/Contents/MacOS/nomi"},
+		{Pid: 102, Ppid: 100, RSS: 30 << 20, Name: "codex", Cmd: "codex app-server"},
+		{Pid: 201, Ppid: 102, RSS: 20 << 20, Name: "node", Cmd: "node worker.js"},
+		{Pid: 300, Ppid: 100, RSS: 5 << 20, Name: "zsh", Cmd: "-zsh"},
+		{Pid: 301, Ppid: 300, RSS: 25 << 20, Name: "node", Cmd: "vite --port 5173"},
+	}
+	readTbl := func(string, time.Duration) *agents.ProcTable {
+		return agents.NewProcTable(procs)
+	}
+	readMeta := func([]int) map[int]procBasicMeta {
+		return map[int]procBasicMeta{
+			201: {envTabID: "tab-1"},
+			300: {cwd: otherWs, envSideTermID: "term-other"},
+			301: {cwd: otherWs, envSideTermID: "term-other"},
+		}
+	}
+	scanIn := ScanInput{
+		Platform:           "darwin",
+		SelfPid:            100,
+		WorkspaceDir:       "",
+		TabID:              "tab-1",
+		TabPids:            []int{102},
+		AllTabPids:         map[string][]int{"tab-1": {102}},
+		SideTerminalShells: map[int]string{300: otherWs},
+		ReadTable:          readTbl,
+		ReadMeta:           readMeta,
+		ReadExtras:         func(int) ([]int, string) { return nil, "" },
+	}
+
+	got, _ := Scan(scanIn)
+	if len(got) != 1 || got[0].Pid != 201 || got[0].Source != SourceSession {
+		t.Fatalf("expected only session child pid=201 without workspace leakage, got %+v", got)
+	}
+
+	killed := false
+	res := Stop(StopInput{
+		ScanInput: scanIn,
+		Pid:       301,
+		KillFn: func(int, string) error {
+			killed = true
+			return nil
+		},
+	})
+	if res.OK || killed {
+		t.Fatalf("expected Stop on other workspace terminal child 301 to be denied, got %+v killed=%v", res, killed)
+	}
+}

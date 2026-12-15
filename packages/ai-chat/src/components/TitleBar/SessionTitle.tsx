@@ -60,6 +60,7 @@ interface CurrentSession {
   place: { label: string; title: string; color?: ProjectColor };
   /** 会话的工作目录（顶栏右键菜单要拿它做路径守卫）；取不到时为空串 */
   cwd: string;
+  projectId?: string;
   hasMessages: boolean;
   running: boolean;
 }
@@ -88,6 +89,7 @@ function useCurrentSession(): CurrentSession | null {
       name: tab.title,
       place: sessionPlace({}, tab),
       cwd: sessionCwd({}, tab),
+      projectId: tab.projectId ?? meta?.projectId,
       hasMessages: (tabs.messages ?? []).length > 0,
       running: tab.status === 'running' || tab.status === 'queued',
     };
@@ -102,6 +104,7 @@ function useCurrentSession(): CurrentSession | null {
     name: meta.name ? t(meta.name) : t('ui.chat-settings.new-chat'),
     place: sessionPlace(meta, undefined),
     cwd: sessionCwd(meta, undefined),
+    projectId: meta.projectId,
     hasMessages: count > 0,
     running: false,
   };
@@ -302,6 +305,7 @@ export const SessionTools: React.FC<{
   useEffect(() => setRailOpen?.(railOpen), [setRailOpen, railOpen]);
   const hasTerminals = !!pane?.pages.some((p) => p.kind === 'terminal');
   const { processes: bgProcesses } = useWorkspaceBgProcesses({
+    projectId: s?.projectId,
     cwd: s?.cwd ?? null,
     tabId: s?.tabId,
     running: s?.running,
@@ -312,6 +316,7 @@ export const SessionTools: React.FC<{
       <TitlebarContent name="session">
         {!hideDetails && (
           <SessionBgProcessesButton
+            projectId={s?.projectId}
             cwd={s?.cwd ?? null}
             tabId={s?.tabId}
             running={s?.running}

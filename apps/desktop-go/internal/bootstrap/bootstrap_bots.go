@@ -54,21 +54,52 @@ func buildBotAgentBackgroundRun(req bots.AgentRequest) *desktop.BackgroundRun {
 	}
 }
 
-func buildBotManualInteractiveRun(ctx context.Context, paths []string, broker *desktop.PermissionBroker) *desktop.BackgroundRun {
+func botAllowedProjectIDs(projectID string, bound bool, projs []bots.ProjectSummary) []string {
+	if bound && projectID != "" {
+		return []string{projectID}
+	}
+	var ids []string
+	if projectID != "" {
+		ids = append(ids, projectID)
+	}
+	for _, p := range projs {
+		if p.ID != "" && !slices.Contains(ids, p.ID) {
+			ids = append(ids, p.ID)
+		}
+	}
+	return ids
+}
+
+func botConversationID(botID, runID, triggerKind string, tainted bool) string {
+	if triggerKind == "manual" && !tainted {
+		return "bot:manual:" + botID
+	}
+	if runID != "" {
+		return "bot:run:" + runID
+	}
+	return "bot:run:" + botID
+}
+
+func buildBotManualInteractiveRun(ctx context.Context, paths []string, projectIDs []string, broker *desktop.PermissionBroker) *desktop.BackgroundRun {
 	pathsCopy := slices.Clone(paths)
 	if pathsCopy == nil {
 		pathsCopy = []string{}
 	}
+	projectIDsCopy := slices.Clone(projectIDs)
 	return &desktop.BackgroundRun{
 		Level: 3,
 		Ask: func(tool, summary, detail string) bool {
 			if broker == nil || broker.UI == nil {
 				return false
 			}
+			danger, ok := desktop.ToolDanger[tool]
+			if !ok || danger == "read" {
+				danger = "write"
+			}
 			preview := detail
 			dec := broker.Authorize(desktop.AuthorizeInput{
 				Tool:       tool,
-				Danger:     "write",
+				Danger:     danger,
 				Summary:    summary,
 				Preview:    &preview,
 				Signal:     ctx,
@@ -77,11 +108,12 @@ func buildBotManualInteractiveRun(ctx context.Context, paths []string, broker *d
 			})
 			return dec == "allowed" || dec == "auto"
 		},
-		Tainted:   false,
-		Trusted:   false,
-		AutoJudge: true,
-		AutoAll:   func() bool { return broker != nil && broker.AutoApprove() },
-		Paths:     pathsCopy,
+		Tainted:    false,
+		Trusted:    false,
+		AutoJudge:  true,
+		AutoAll:    func() bool { return broker != nil && broker.AutoApprove() },
+		Paths:      pathsCopy,
+		ProjectIDs: projectIDsCopy,
 		Live: func() (desktop.LiveGrant, bool) {
 			return desktop.LiveGrant{
 				Level:     3,
@@ -217,7 +249,7 @@ func (a *bootstrapApp) wireBotRunners(chatFacade *facade.Chat, mcpSvc *mcpbridge
 			if req.EnableProjectTools {
 				role := "agent-tools"
 				extra := map[string]any{
-					"conversationId": "bot:" + req.BotID,
+					"conversationId": botConversationID(req.BotID, req.RunID, req.TriggerKind, req.Tainted),
 				}
 				if req.ProjectID != "" {
 					extra["projectId"] = req.ProjectID
@@ -225,7 +257,7 @@ func (a *bootstrapApp) wireBotRunners(chatFacade *facade.Chat, mcpSvc *mcpbridge
 				if req.Cwd != "" {
 					extra["cwd"] = req.Cwd
 				}
-				bgRun := buildBotManualInteractiveRun(ctx, req.AllowedPaths, broker)
+				bgRun := buildBotManualInteractiveRun(ctx, req.AllowedPaths, botAllowedProjectIDs(req.ProjectID, req.ProjectBound, req.Projects), broker)
 				bgCtx := desktop.WithBackground(ctx, bgRun)
 				opts := &facade.ChatStreamOptions{
 					Role:     &role,
@@ -310,13 +342,13 @@ func (a *bootstrapApp) wireBotRunners(chatFacade *facade.Chat, mcpSvc *mcpbridge
 				if len(paths) == 0 && strings.TrimSpace(req.Cwd) != "" {
 					paths = []string{req.Cwd}
 				}
-				bgRun = buildBotManualInteractiveRun(ctx, paths, broker)
+				bgRun = buildBotManualInteractiveRun(ctx, paths, botAllowedProjectIDs(req.ProjectID, req.ProjectBound, req.Projects), broker)
 			} else {
 				bgRun = buildBotAgentBackgroundRun(req)
 			}
 			bgCtx := desktop.WithBackground(ctx, bgRun)
 			extra := map[string]any{
-				"conversationId": "bot:" + req.BotID,
+				"conversationId": botConversationID(req.BotID, req.RunID, req.TriggerKind, req.Tainted),
 			}
 			if req.ProjectID != "" {
 				extra["projectId"] = req.ProjectID

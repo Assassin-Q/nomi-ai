@@ -423,6 +423,33 @@ func (b *PermissionBroker) WorkspaceOf(projectID any) Workspace {
 	return ws
 }
 
+// WorkspaceOfContext：结合当前上下文（如未绑定单一项目的手动 Bot 轮次）合并已登记且过审的项目根目录。
+func (b *PermissionBroker) WorkspaceOfContext(ctx context.Context, projectID any) Workspace {
+	ws := b.WorkspaceOf(projectID)
+	run := BackgroundFrom(ctx)
+	if run == nil {
+		return ws
+	}
+	for _, pid := range run.TaskProjectIDs() {
+		pws := b.WorkspaceOf(pid)
+		if pws.Empty() {
+			continue
+		}
+		if ws.Empty() {
+			ws = pws
+			continue
+		}
+		existing := ws.Roots()
+		for _, dir := range pws.Roots() {
+			if !slices.Contains(existing, dir) {
+				ws.Extra = append(ws.Extra, dir)
+				existing = append(existing, dir)
+			}
+		}
+	}
+	return ws
+}
+
 // GuardIn：p 必须落在项目的某个文件夹里（相对路径按主文件夹解析）
 func (b *PermissionBroker) GuardIn(ws Workspace, p any, need string, allowMissing bool) GuardResult {
 	g := GuardPath(ResolveInWorkspace(p, ws.Primary, b.envBase.Platform), b.env(ws.Scopes()), GuardOpts{Need: need, AllowMissing: allowMissing})

@@ -252,3 +252,249 @@ func TestManualAgentBotAutoDiscoveryRespectsS7Boundaries(t *testing.T) {
 	}
 	t.Fatalf("expected external unbound agent run to fail with ErrActionDenied (%v)", errors.New("timeout"))
 }
+
+func TestManualBotMultiTurnProjectSwitchingAndFollowUp(t *testing.T) {
+	tmp := t.TempDir()
+	longDir := filepath.Join(tmp, "nomi-ai-platform")
+	shortDir := filepath.Join(tmp, "web-app")
+	sameADir := filepath.Join(tmp, "proj-a")
+	sameBDir := filepath.Join(tmp, "proj-b")
+	for _, d := range []string{longDir, shortDir, sameADir, sameBDir} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	var requests []LLMRequest
+	svc, err := NewService(ServiceDeps{
+		ListProjects: func() []ProjectSummary {
+			return []ProjectSummary{
+				{ID: "p_long", Name: "nomi-ai-platform", Primary: longDir},
+				{ID: "p_short", Name: "web-app", Primary: shortDir},
+				{ID: "p_a", Name: "proj-a", Primary: sameADir},
+				{ID: "p_b", Name: "proj-b", Primary: sameBDir},
+			}
+		},
+		LLM: func(_ context.Context, req LLMRequest) (LLMResponse, error) {
+			requests = append(requests, req)
+			return LLMResponse{Output: "ok-" + req.ProjectID}, nil
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = svc.Stop() })
+	if err := svc.Start(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+
+	bot := baseTriggerBot(
+		"bot-switch",
+		[]DAGNode{{ID: "n_reply", Type: NodeLLM, Config: map[string]any{"prompt": "{{ trigger.payload.message }}"}}},
+		[]DAGEdge{{ID: "e1", Source: "t", Target: "n_reply"}},
+	)
+	if _, err := svc.CreateBot(bot); err != nil {
+		t.Fatal(err)
+	}
+
+	waitDone := func(runID string) {
+		t.Helper()
+		deadline := time.Now().Add(2 * time.Second)
+		for time.Now().Before(deadline) {
+			r, gerr := svc.Store.GetRun(runID)
+			if gerr == nil && (r.Status == RunCompleted || r.Status == RunFailed) {
+				return
+			}
+			time.Sleep(15 * time.Millisecond)
+		}
+		t.Fatalf("run %s did not finish", runID)
+	}
+
+	// Turn 1 mentions long name, Turn 2 switches to shorter name, Turn 3 switches same-length A -> B, Turn 4 follows up.
+	msgs := []string{
+		"检查 nomi-ai-platform 状态",
+		"现在切换到 web-app 看看",
+		"帮我看下 proj-a",
+		"再看下 proj-b",
+		"运行测试",
+	}
+	wantIDs := []string{"p_long", "p_short", "p_a", "p_b", "p_b"}
+	for _, msg := range msgs {
+		r, terr := svc.TriggerManual("bot-switch", map[string]any{"message": msg})
+		if terr != nil {
+			t.Fatal(terr)
+		}
+		waitDone(r.ID)
+	}
+	if len(requests) != len(wantIDs) {
+		t.Fatalf("expected %d requests, got %d", len(wantIDs), len(requests))
+	}
+	for i, want := range wantIDs {
+		if requests[i].ProjectID != want {
+			t.Fatalf("turn %d (%q): got projectId=%q, want %q", i+1, msgs[i], requests[i].ProjectID, want)
+		}
+	}
+}
+
+func TestBoundAgentAllowsExtraFolderCwd(t *testing.T) {
+	tmp := t.TempDir()
+	primaryDir := filepath.Join(tmp, "primary-repo")
+	extraDir := filepath.Join(tmp, "extra-docs")
+	outsideDir := filepath.Join(tmp, "unrelated")
+	for _, d := range []string{primaryDir, extraDir, outsideDir} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	var seenReq *AgentRequest
+	svc, err := NewService(ServiceDeps{
+		ResolveProjectRoot: func(id string) string {
+			if id == "p_multi" {
+				return primaryDir
+			}
+			return ""
+		},
+		ListProjects: func() []ProjectSummary {
+			return []ProjectSummary{{ID: "p_multi", Name: "multi", Primary: primaryDir, Folders: []string{extraDir}}}
+		},
+		Agent: func(_ context.Context, req AgentRequest) (AgentResponse, error) {
+			cp := req
+			seenReq = &cp
+			return AgentResponse{Summary: "done"}, nil
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = svc.Stop() })
+	if err := svc.Start(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+
+	botOK := baseTriggerBot(
+		"bot-extra-ok",
+		[]DAGNode{{ID: "n_reply", Type: NodeAgent, Config: map[string]any{"projectId": "p_multi", "cwd": extraDir, "brief": "check docs"}}},
+		[]DAGEdge{{ID: "e1", Source: "t", Target: "n_reply"}},
+	)
+	if _, err := svc.CreateBot(botOK); err != nil {
+		t.Fatal(err)
+	}
+	rOK, err := svc.TriggerManual("bot-extra-ok", map[string]any{"message": "run"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		got, gerr := svc.Store.GetRun(rOK.ID)
+		if gerr == nil && got.Status == RunCompleted {
+			break
+		}
+		if gerr == nil && (got.Status == RunFailed || got.Status == RunDeadLettered) {
+			t.Fatalf("expected extra folder cwd to succeed, got status=%s err=%s", got.Status, got.Error)
+		}
+		time.Sleep(15 * time.Millisecond)
+	}
+	if seenReq == nil || seenReq.Cwd != extraDir {
+		t.Fatalf("expected agent cwd=%q, got %+v", extraDir, seenReq)
+	}
+
+	botBad := baseTriggerBot(
+		"bot-extra-bad",
+		[]DAGNode{{ID: "n_reply", Type: NodeAgent, Config: map[string]any{"projectId": "p_multi", "cwd": outsideDir, "brief": "check outside"}}},
+		[]DAGEdge{{ID: "e1", Source: "t", Target: "n_reply"}},
+	)
+	if _, err := svc.CreateBot(botBad); err != nil {
+		t.Fatal(err)
+	}
+	rBad, err := svc.TriggerManual("bot-extra-bad", map[string]any{"message": "run"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	deadline = time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		got, gerr := svc.Store.GetRun(rBad.ID)
+		if gerr == nil && (got.Status == RunFailed || got.Status == RunDeadLettered) {
+			return
+		}
+		time.Sleep(15 * time.Millisecond)
+	}
+	t.Fatalf("expected outsideDir cwd to fail")
+}
+
+func TestManualBotCustomReplySinkNodeEnablesDiscoveryAndHistory(t *testing.T) {
+	tmp := t.TempDir()
+	nomiDir := filepath.Join(tmp, "nomi-ai")
+	if err := os.MkdirAll(nomiDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	var requests []LLMRequest
+	svc, err := NewService(ServiceDeps{
+		ListProjects: func() []ProjectSummary {
+			return []ProjectSummary{{ID: "p_nomi", Name: "nomi-ai", Primary: nomiDir}}
+		},
+		LLM: func(_ context.Context, req LLMRequest) (LLMResponse, error) {
+			requests = append(requests, req)
+			return LLMResponse{Output: "ok-" + req.NodeID}, nil
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = svc.Stop() })
+	if err := svc.Start(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+
+	bot := baseTriggerBot(
+		"bot-custom-sink",
+		[]DAGNode{
+			{ID: "n_classify", Type: NodeLLM, Config: map[string]any{"prompt": "{{ trigger.payload.message }}"}},
+			{ID: "custom_out", Type: NodeLLM, Config: map[string]any{"prompt": "{{ trigger.payload.message }}"}},
+		},
+		[]DAGEdge{
+			{ID: "e1", Source: "t", Target: "n_classify"},
+			{ID: "e2", Source: "n_classify", Target: "custom_out"},
+		},
+	)
+	if _, err := svc.CreateBot(bot); err != nil {
+		t.Fatal(err)
+	}
+
+	waitDone := func(runID string) {
+		t.Helper()
+		deadline := time.Now().Add(2 * time.Second)
+		for time.Now().Before(deadline) {
+			r, gerr := svc.Store.GetRun(runID)
+			if gerr == nil && (r.Status == RunCompleted || r.Status == RunFailed) {
+				return
+			}
+			time.Sleep(15 * time.Millisecond)
+		}
+		t.Fatalf("run %s did not finish", runID)
+	}
+
+	r1, err := svc.TriggerManual("bot-custom-sink", map[string]any{"message": "检查 nomi-ai"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	waitDone(r1.ID)
+
+	r2, err := svc.TriggerManual("bot-custom-sink", map[string]any{"message": "继续"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	waitDone(r2.ID)
+
+	if len(requests) != 4 {
+		t.Fatalf("expected 4 LLM calls across 2 turns, got %d", len(requests))
+	}
+	// Turn 2: n_classify (intermediate) must not get project tools; custom_out (sink) must get discovery & history.
+	if requests[2].NodeID != "n_classify" || requests[2].EnableProjectTools || len(requests[2].History) != 0 {
+		t.Fatalf("intermediate node must not enable project tools/history, got %+v", requests[2])
+	}
+	if requests[3].NodeID != "custom_out" || !requests[3].EnableProjectTools || requests[3].ProjectID != "p_nomi" || len(requests[3].History) != 1 {
+		t.Fatalf("custom sink node must enable project tools and history, got %+v", requests[3])
+	}
+}

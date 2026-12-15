@@ -7,6 +7,7 @@ import { t } from '@nomi-ai/ui';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { confirmDialog } from '../components/ConfirmDialog';
+import { projectById } from '../services/projects';
 import {
   sideTerminalHost,
   type SideTerminalBgProcess,
@@ -43,8 +44,29 @@ function ensureVisibilityListener(): void {
   });
 }
 
+function normalizeScopeDir(dir?: string | null): string {
+  let s = (dir ?? '').trim();
+  if (!s) return '';
+  if (s.length > 1 && !/^[A-Za-z]:[\\/]$/.test(s)) {
+    s = s.replace(/[\\/]+$/, '');
+  }
+  if (/^[A-Za-z]:/.test(s)) {
+    s = s.toLowerCase();
+  }
+  return s;
+}
+
 function makeKey(input: SideTerminalListProcessesInput): string {
-  return `${input.projectId ?? ''}\0${input.cwd ?? ''}\0${input.explicitCwd ? '1' : '0'}\0${input.tabId ?? ''}`;
+  const tabId = input.tabId ?? '';
+  if (input.explicitCwd) {
+    return `explicit\0${normalizeScopeDir(input.cwd)}\0${tabId}`;
+  }
+  const projectPrimary = input.projectId ? projectById(input.projectId)?.primary : undefined;
+  const canonDir = normalizeScopeDir(projectPrimary || input.cwd);
+  if (canonDir) {
+    return `ws\0${canonDir}\0${tabId}`;
+  }
+  return `proj\0${input.projectId ?? ''}\0${tabId}`;
 }
 
 function notifyBucket(bucket: PollBucket): void {
@@ -198,8 +220,12 @@ export function formatBgProcessMemory(rssBytes: number): string {
 }
 
 /** 构造在内置终端中安全实时跟踪日志文件的命令 */
-export function buildFollowLogCommand(logPath: string, isWin: boolean): string {
+export function buildFollowLogCommand(logPath: string, isWin: boolean, shell?: string): string {
   if (isWin) {
+    if (shell?.trim().toLowerCase() === 'cmd') {
+      const escaped = logPath.replace(/'/g, "''").replace(/"/g, '\\"');
+      return `powershell -NoProfile -Command "Get-Content -Tail 80 -Wait -LiteralPath '${escaped}'"\r`;
+    }
     const escaped = logPath.replace(/'/g, "''");
     return `Get-Content -Tail 80 -Wait -LiteralPath '${escaped}'\r`;
   }
@@ -208,8 +234,11 @@ export function buildFollowLogCommand(logPath: string, isWin: boolean): string {
 }
 
 /** 构造在内置终端中查看指定 PID 详情的只读命令 */
-export function buildInspectPidCommand(pid: number, isWin: boolean): string {
+export function buildInspectPidCommand(pid: number, isWin: boolean, shell?: string): string {
   if (isWin) {
+    if (shell?.trim().toLowerCase() === 'cmd') {
+      return `tasklist /FI "PID eq ${pid}"\r`;
+    }
     return `Get-Process -Id ${pid}\r`;
   }
   return `ps -fp ${pid}\r`;

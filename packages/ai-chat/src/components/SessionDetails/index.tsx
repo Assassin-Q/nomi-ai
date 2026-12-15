@@ -375,6 +375,11 @@ const DetailsPanel: React.FC<
   const conversationId = tabId
     ? store?.list().find((c) => c.tabId === tabId)?.id
     : (ipc?.currentConversationId?.() ?? undefined);
+  const projectId = tabId
+    ? tabs.state?.tabs.find((t) => t.id === tabId)?.projectId
+    : conversationId
+      ? store?.get(conversationId)?.projectId
+      : undefined;
   const { data } = useTasks(true);
   const tasks = useMemo(
     () => sessionTasks(data?.tasks ?? [], conversationId),
@@ -383,6 +388,7 @@ const DetailsPanel: React.FC<
   useTerminalStatusVersion();
   const terminals = collectSessionTerminals(pane?.pages ?? [], getTerminalStatus);
   const { processes: bgProcesses, stopProcess: stopBgProcess } = useWorkspaceBgProcesses({
+    projectId,
     cwd,
     tabId,
   });
@@ -745,8 +751,19 @@ export const SessionDetailsDock: React.FC<Props & { overlay?: boolean }> = ({
   const pane = useSubagentPane();
   const tabs = useHarnessTabs();
   const { isDev } = useChatMode();
+  const ipc = useAiChatSelector(selectIpcClient) as IPCClient | undefined;
+  const store = ipc?.conversationStore?.() as ConversationStore | undefined;
   const tabId = isDev && tabs.isCliTab ? tabs.activeTab?.id : undefined;
+  const conversationId = tabId
+    ? store?.list().find((c) => c.tabId === tabId)?.id
+    : (ipc?.currentConversationId?.() ?? undefined);
+  const projectId = tabId
+    ? tabs.activeTab?.projectId
+    : conversationId
+      ? store?.get(conversationId)?.projectId
+      : undefined;
   const { processes: bgProcesses } = useWorkspaceBgProcesses({
+    projectId,
     cwd: props.cwd,
     tabId,
     enabled: !!v?.visible,

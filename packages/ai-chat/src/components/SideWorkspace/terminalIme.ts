@@ -17,6 +17,7 @@ const MODIFIER_KEYS = new Set(['Shift', 'CapsLock', 'Control', 'Alt', 'Meta']);
 const MODIFIER_KEY_CODES = new Set([16, 17, 18, 20, 91, 93]);
 
 interface PendingCompositionTicket {
+  cycle: number;
   raw: string;
   sawSpace: boolean;
   emitted: boolean;
@@ -95,6 +96,7 @@ export function bindTerminalImeInput(
   let isComposing = false;
   let inCompositionEndWindow = false;
   let sawSpaceKey = false;
+  let compositionCycle = 0;
   let compStartOffset = 0;
   let lastCompData = '';
   let lastInsertTextInComp = '';
@@ -133,6 +135,7 @@ export function bindTerminalImeInput(
   const onCompositionStart = (e: CompositionEvent) => {
     if (!isTargetTextarea(e.target)) return;
     clearWindowTimer();
+    compositionCycle += 1;
     isComposing = true;
     inCompositionEndWindow = false;
     sawSpaceKey = false;
@@ -203,7 +206,15 @@ export function bindTerminalImeInput(
       lastCompData,
       lastInsertTextInComp,
     );
+    if (inCompositionEndWindow && pendingTicket && pendingTicket.cycle === compositionCycle) {
+      if (!pendingTicket.raw && raw) {
+        pendingTicket.raw = raw;
+      }
+      armSettleWindow();
+      return;
+    }
     pendingTicket = {
+      cycle: compositionCycle,
       raw,
       sawSpace: sawSpaceKey,
       emitted: false,

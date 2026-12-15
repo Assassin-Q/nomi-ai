@@ -275,7 +275,7 @@ func (e *Engine) executeRun(ctx context.Context, bot BotSpec, run BotRun, resume
 		if r.TriggerKind == "manual" && !r.TaintedFromExternal {
 			deps := e.snapshotDeps()
 			if deps.ListProjects != nil {
-				scope := resolveManualProjectScope(bot, nil, extractTriggerUserText(r.TriggerPayload), "", NodeExecutorDeps{
+				scope := resolveManualProjectScope(bot, nil, extractTriggerUserText(r.TriggerPayload), nil, "", NodeExecutorDeps{
 					ResolveProjectRoot: deps.ResolveProjectRoot,
 					ListProjects:       deps.ListProjects,
 				})

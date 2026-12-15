@@ -343,20 +343,13 @@ func execLLM(ctx context.Context, d NodeExecutorDeps, nctx NodeExecContext, cfg 
 		req.TriggerKind = nctx.Run.TriggerKind
 	}
 
-	if nctx.Run != nil && nctx.Run.TriggerKind == "manual" && !nctx.Run.TaintedFromExternal && len(schema) == 0 && nctx.Node.ID == "n_reply" {
+	if nctx.Run != nil && nctx.Run.TriggerKind == "manual" && !nctx.Run.TaintedFromExternal && len(schema) == 0 && isManualReplyNode(nctx.Bot, nctx.Node) {
 		req.History = LoadRecentManualHistory(d.Store, nctx.Bot.ID, nctx.Run.ID, 6)
-		var searchParts []string
-		if userText := extractTriggerUserText(nctx.Run.TriggerPayload); userText != "" {
-			searchParts = append(searchParts, userText)
-		} else if strings.TrimSpace(renderedPrompt) != "" {
-			searchParts = append(searchParts, renderedPrompt)
+		currentText := extractTriggerUserText(nctx.Run.TriggerPayload)
+		if currentText == "" && strings.TrimSpace(renderedPrompt) != "" {
+			currentText = renderedPrompt
 		}
-		for _, turn := range req.History {
-			if strings.TrimSpace(turn.User) != "" {
-				searchParts = append(searchParts, turn.User)
-			}
-		}
-		scope := resolveManualProjectScope(nctx.Bot, cfg, strings.Join(searchParts, "\n"), "", d)
+		scope := resolveManualProjectScope(nctx.Bot, cfg, currentText, req.History, "", d)
 		req.ProjectID = scope.ProjectID
 		req.Cwd = scope.Cwd
 		req.AllowedPaths = scope.AllowedPaths

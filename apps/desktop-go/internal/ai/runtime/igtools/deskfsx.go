@@ -245,7 +245,7 @@ func (k *deskKit) commitEditSource(real string, expected [32]byte) (desktop.Tras
 }
 
 func (k *deskKit) edit(ctx context.Context, i *u.Obj, ec tools.ExecContext) (any, string, error) {
-	ws := k.d.Broker.WorkspaceOf(k.project(ec))
+	ws := k.workspace(ctx, ec)
 	g, err := k.guard(ctx, i.Get("path"), "write", false, ws)
 	if err != nil {
 		return nil, "", err
@@ -325,7 +325,7 @@ func (k *deskKit) edit(ctx context.Context, i *u.Obj, ec tools.ExecContext) (any
 }
 
 func (k *deskKit) mkdir(ctx context.Context, i *u.Obj, ec tools.ExecContext) (any, string, error) {
-	ws := k.d.Broker.WorkspaceOf(k.project(ec))
+	ws := k.workspace(ctx, ec)
 	p := str0(i, "path")
 	t, err := k.guardTarget(ctx, p, ws)
 	if err != nil {
@@ -385,7 +385,7 @@ func (k *deskKit) dest(ctx context.Context, t target, p string, ws desktop.Works
 }
 
 func (k *deskKit) move(ctx context.Context, i *u.Obj, ec tools.ExecContext) (any, string, error) {
-	ws := k.d.Broker.WorkspaceOf(k.project(ec))
+	ws := k.workspace(ctx, ec)
 	src, err := k.guard(ctx, i.Get("from"), "write", false, ws)
 	if err != nil {
 		return nil, "", err
@@ -430,7 +430,7 @@ func (k *deskKit) move(ctx context.Context, i *u.Obj, ec tools.ExecContext) (any
 }
 
 func (k *deskKit) copy(ctx context.Context, i *u.Obj, ec tools.ExecContext) (any, string, error) {
-	ws := k.d.Broker.WorkspaceOf(k.project(ec))
+	ws := k.workspace(ctx, ec)
 	src, err := k.guard(ctx, i.Get("from"), "read", false, ws)
 	if err != nil {
 		return nil, "", err

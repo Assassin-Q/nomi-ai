@@ -26,7 +26,9 @@ import {
   formatBgProcessMemory,
   resetWorkspaceBgProcessesForTests,
   summarizeBgProcessCmd,
+  useWorkspaceBgProcesses,
 } from '../src/hooks/useWorkspaceBgProcesses';
+import { __setProjectsForTest } from '../src/services/projects';
 import { resetTerminalStatuses, type SideTerminalBgProcess } from '../src/services/sideTerminal';
 
 import { installFakeApi, resetFakeApi } from './helpers/fakeApi';
@@ -121,7 +123,55 @@ describe('后台进程辅助函数', () => {
     expect(buildFollowLogCommand("C:\\logs\\app'1.log", true)).toBe(
       "Get-Content -Tail 80 -Wait -LiteralPath 'C:\\logs\\app''1.log'\r",
     );
+    expect(buildFollowLogCommand("C:\\logs\\it's.log", true, 'cmd')).toBe(
+      "powershell -NoProfile -Command \"Get-Content -Tail 80 -Wait -LiteralPath 'C:\\logs\\it''s.log'\"\r",
+    );
     expect(buildInspectPidCommand(4321, false)).toBe('ps -fp 4321\r');
+    expect(buildInspectPidCommand(4321, true, 'cmd')).toBe('tasklist /FI "PID eq 4321"\r');
+  });
+
+  it('同一工作区在传 projectId 与带尾部斜杠 cwd 时共用同一轮询桶', async () => {
+    __setProjectsForTest([
+      {
+        id: 'p1',
+        name: 'app',
+        primary: '/Users/dev/app',
+        folders: [],
+        createdAt: 1,
+        updatedAt: 1,
+      },
+    ]);
+    try {
+      const listProcesses = vi.fn(async () => ({
+        cwd: '/Users/dev/app',
+        processes: [],
+      }));
+      installFakeApi({
+        'sideTerminal.listProcesses': listProcesses,
+      });
+
+      const ConsumerA: React.FC = () => {
+        useWorkspaceBgProcesses({ projectId: 'p1', cwd: '/Users/dev/app', tabId: 'tab-1' });
+        return null;
+      };
+      const ConsumerB: React.FC = () => {
+        useWorkspaceBgProcesses({ cwd: '/Users/dev/app/', tabId: 'tab-1' });
+        return null;
+      };
+
+      render(
+        <>
+          <ConsumerA />
+          <ConsumerB />
+        </>,
+      );
+
+      await waitFor(() => {
+        expect(listProcesses).toHaveBeenCalledTimes(1);
+      });
+    } finally {
+      __setProjectsForTest([]);
+    }
   });
 });
 

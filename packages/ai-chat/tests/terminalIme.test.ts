@@ -329,4 +329,26 @@ describe('bindTerminalImeInput', () => {
     expect(sent).toEqual(['pn', 'p', 'p', 'p']);
     disp.dispose();
   });
+
+  it('微任务合成 compositionend 已上屏后，若窗口期内延迟到达原生 compositionend 不再重复发送', async () => {
+    const { container, textarea, term } = createSimulatedXterm();
+    const sent: string[] = [];
+    const disp = bindTerminalImeInput(container, term, (d) => sent.push(d));
+
+    const marked = 'p\u2006n\u2006p\u2006m';
+    textarea.dispatchEvent(makeCompEvent('compositionstart', ''));
+    textarea.value = marked;
+    textarea.dispatchEvent(makeCompEvent('compositionupdate', marked));
+
+    // 先触发 input(insertText)，微任务自动补发一次 compositionend 并在首个宏任务完成上屏
+    textarea.dispatchEvent(makeInputEvent(marked, 'insertText', true));
+    await waitMacrotask(10);
+    expect(sent).toEqual(['pnpm']);
+
+    // 10ms 后（仍在 40ms 结算窗口内）原生 compositionend 延迟到达并再次触发 xterm 吐字
+    textarea.dispatchEvent(makeCompEvent('compositionend', marked));
+    await waitMacrotask(50);
+    expect(sent).toEqual(['pnpm']);
+    disp.dispose();
+  });
 });

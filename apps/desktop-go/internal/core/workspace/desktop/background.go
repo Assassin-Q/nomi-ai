@@ -35,6 +35,8 @@ type BackgroundRun struct {
 	// Paths：任务授权的文件夹：文件工具的路径（realpath 后）还必须落在其中之一（#231）。
 	// nil = 不额外收窄（高级权限的委派执行）；空切片 = 不许碰任何文件
 	Paths []string
+	// ProjectIDs：仅手动 Bot 交互轮次携带的已登记项目 id，供文件工具实时解析工作区（tasks 保持 nil）。
+	ProjectIDs []string
 	// Live：任务「当前」的授权（运行中收窄立即生效，#232）；nil 时用上面的快照。
 	// ok=false：任务已换代 / 撤销 / 不在跑，一律不放行
 	Live func() (g LiveGrant, ok bool)
@@ -131,6 +133,19 @@ func isSandboxedCodeRun(args any) bool {
 
 // CurrentConnections：经连接的工具按任务当前授权收窄
 func (r *BackgroundRun) CurrentConnections() []ConnGrant { return r.conns() }
+
+// TaskProjectIDs：返回该后台运行被授予解析的已登记项目 id 列表；Live 失效时返回 nil。
+func (r *BackgroundRun) TaskProjectIDs() []string {
+	if r == nil {
+		return nil
+	}
+	if r.Live != nil {
+		if _, ok := r.Live(); !ok {
+			return nil
+		}
+	}
+	return slices.Clone(r.ProjectIDs)
+}
 
 // taskPaths：nil = 不收窄
 func (r *BackgroundRun) taskPaths() []string {

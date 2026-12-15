@@ -455,6 +455,10 @@ func (k *deskKit) project(ec tools.ExecContext) any {
 	return ec.ProjectID
 }
 
+func (k *deskKit) workspace(ctx context.Context, ec tools.ExecContext) desktop.Workspace {
+	return k.d.Broker.WorkspaceOfContext(ctx, k.project(ec))
+}
+
 func num0(o *u.Obj, key string) int    { f, _ := o.Get(key).(float64); return int(f) }
 func str0(o *u.Obj, key string) string { s, _ := o.Get(key).(string); return s }
 
@@ -549,7 +553,7 @@ func (k *deskKit) baseTools() []tools.Definition {
 	return []tools.Definition{
 		deskDef("desktop_permissions", "查看你目前被授权访问的文件夹（只读 / 读写）以及隐私设置。访问文件前如果不确定，先调用这个。",
 			func(ctx context.Context, _ any, ec tools.ExecContext) (any, error) {
-				ws := b.WorkspaceOf(k.project(ec))
+				ws := k.workspace(ctx, ec)
 				return k.run("desktop_permissions", u.NewObj(), func() (any, string, error) {
 					o := u.NewObj()
 					if !ws.Empty() {
@@ -599,7 +603,7 @@ func (k *deskKit) baseTools() []tools.Definition {
 					if IsConversationFilesRoot(str0(i, "path")) {
 						return k.listConversationFiles(ctx, i, ec)
 					}
-					g, err := k.guard(ctx, i.Get("path"), "read", false, b.WorkspaceOf(k.project(ec)))
+					g, err := k.guard(ctx, i.Get("path"), "read", false, k.workspace(ctx, ec))
 					if err != nil {
 						return nil, "", err
 					}
@@ -740,7 +744,7 @@ func (k *deskKit) search(ctx context.Context, i *u.Obj, ec tools.ExecContext) (a
 		return k.searchConversationFiles(ctx, i, ec)
 	}
 	b := k.d.Broker
-	ws := b.WorkspaceOf(k.project(ec))
+	ws := k.workspace(ctx, ec)
 	var roots []string
 	switch {
 	case i.Has("root"):
@@ -842,7 +846,7 @@ func (k *deskKit) write(ctx context.Context, i *u.Obj, ec tools.ExecContext) (an
 	if mode == "overwrite" {
 		tool = "fs_trash"
 	}
-	ws := k.d.Broker.WorkspaceOf(k.project(ec))
+	ws := k.workspace(ctx, ec)
 	var t target
 	var err error
 	if mode == "create" {
@@ -947,8 +951,7 @@ func writeExcl(p, text string) error {
 }
 
 func (k *deskKit) trash(ctx context.Context, i *u.Obj, ec tools.ExecContext) (any, string, error) {
-	b := k.d.Broker
-	ws := b.WorkspaceOf(k.project(ec))
+	ws := k.workspace(ctx, ec)
 	g, err := k.guard(ctx, i.Get("path"), "write", false, ws)
 	if err != nil {
 		return nil, "", err

@@ -578,11 +578,14 @@ func isUnderAnyShell(pid float64, table *agents.ProcTable, shells map[int]string
 }
 
 func isUnderWorkspaceShell(pid float64, table *agents.ProcTable, shells map[int]string, aliases []string) bool {
+	if len(aliases) == 0 {
+		return false
+	}
 	for shPid, shCwd := range shells {
 		if !table.IsUnder(pid, float64(shPid)) {
 			continue
 		}
-		if len(aliases) == 0 || pathInAliases(shCwd, aliases) {
+		if pathInAliases(shCwd, aliases) {
 			return true
 		}
 	}

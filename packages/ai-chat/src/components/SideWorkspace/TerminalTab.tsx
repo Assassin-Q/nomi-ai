@@ -992,12 +992,12 @@ const TerminalTab: React.FC<TerminalTabProps> = ({
       const targetPaneId = activePaneIdRef.current;
       const termId = sideTerminalIdFor(targetPaneId);
       const command = proc.logPath
-        ? buildFollowLogCommand(proc.logPath, isWin)
-        : buildInspectPidCommand(proc.pid, isWin);
+        ? buildFollowLogCommand(proc.logPath, isWin, activeShell)
+        : buildInspectPidCommand(proc.pid, isWin, activeShell);
       void sideTerminalHost.write(termId, command);
       paneHandlesRef.current.get(targetPaneId)?.focus();
     },
-    [isWin],
+    [isWin, activeShell],
   );
 
   const handleStopBgProcess = useCallback(

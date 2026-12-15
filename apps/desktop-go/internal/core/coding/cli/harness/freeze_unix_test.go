@@ -121,10 +121,6 @@ func TestFreezeRecoveredAfterCrash(t *testing.T) {
 	}
 }
 
-type focusedPorts struct{ nopPorts }
-
-func (focusedPorts) AnyFocused() bool { return true }
-
 // 内存守护不冻用户正看着的标签（窗口在前台、当前标签）；用户自己暂停的照冻，切走之后内存守护也能冻
 func TestMemoryFreezeSkipsForegroundTab(t *testing.T) {
 	tmp := t.TempDir()
