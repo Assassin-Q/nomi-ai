@@ -774,9 +774,9 @@ func (o *Orchestrator) prepareFinishLocked(tab *util.Obj, ok bool, text string, 
 			tab.Set("unread", jsToNumber(tab.Get("unread"))+1)
 		}
 	}
-	// 完成也在侧栏留一个点：让用户知道「这一轮刚跑完」，进会话就消失。
+	// 完成点只留给后台标签：用户此刻正在看的激活标签跑完直接就是「已看」，切走后不再显示已完成圆点；
 	// 失败不标记（它有自己的红点），新的一轮开始后由下一次 finish 覆盖。
-	if ok {
+	if ok && o.activeTabID != id && id != MainTabID {
 		tab.Set("finished", true)
 	} else {
 		tab.Delete("finished")

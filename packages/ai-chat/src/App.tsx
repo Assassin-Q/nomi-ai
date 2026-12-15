@@ -32,6 +32,7 @@ import { useRail } from './app/useRail';
 import { useSelectionActions } from './app/useSelectionActions';
 import { paneTabInfo, tabOfSessionKey, useSessionPaneLayout } from './app/useSessionPanes';
 import { useSplitWidths } from './app/useSplitWidths';
+import { useVisibleSessionsRead } from './app/useVisibleSessionsRead';
 import { ChatBackgroundLayer } from './components/ChatBackground/ChatBackgroundLayer';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { FileMenuProvider } from './components/FileContextMenu';
@@ -677,6 +678,12 @@ const AiChatContent: React.FC = () => {
   const paneLayout = useSessionPaneLayout({
     singlePaneWithSide: centerOpen && !sideMax,
     tabOf: paneTabOf,
+  });
+  useVisibleSessionsRead({
+    visible: !mainHidden && !panels.settings && !(centerCovered && floatChat.minimized),
+    columns: paneLayout.columns,
+    nomiSessionId,
+    activeCliTabId: activeCliTab?.id,
   });
   const splitTitleBar = titleBar && paneLayout.split && !mainHidden && mainShown;
   const composerContextMessages = tabs.isCliTab ? cliContextMessages : nomiMessages;

@@ -532,13 +532,13 @@ func (o *Orchestrator) RenameTab(id string, title any) *util.Obj {
 	return res
 }
 
-// MarkTabUnread = markTabUnread：侧栏手动「标记为未读 / 已读」。unreadAt 为 nil 时清掉未读标记
-// （= 标为已读）；有值时只在标签不在前台时写上（前台正在看的标签，点它就是看到了）。
-// 自己不要和「刚完成」点混在一起：那一枚由 finished 表示，点开标签时一起清掉。
+// MarkTabUnread = markTabUnread：侧栏手动「标记为未读 / 已读」以及可见面板自动清未读。
+// unreadAt 为 nil 时清掉未读三件套（unread / finished / unreadAt）；有值时只在标签不在前台时写上。
 func (o *Orchestrator) MarkTabUnread(id string, unreadAt *int64) *util.Obj {
 	sbxStatus := o.SandboxStatus()
 	var eff changedEffect
 	var res *util.Obj
+	var noChange bool
 	o.mu.Lock()
 	func() {
 		defer o.mu.Unlock()
@@ -549,12 +549,22 @@ func (o *Orchestrator) MarkTabUnread(id string, unreadAt *int64) *util.Obj {
 				tab.Set("unreadAt", float64(*unreadAt))
 			}
 		} else {
+			pending := jsToNumber(tab.Get("unread")) != 0 || truthy(tab.Get("finished")) || tab.Get("unreadAt") != nil
+			if !pending {
+				res = tab.Clone()
+				noChange = true
+				return
+			}
+			tab.Set("unread", 0.0)
+			tab.Delete("finished")
 			tab.Delete("unreadAt")
 		}
 		eff = o.prepareChangedLocked(sbxStatus)
 		res = tab.Clone()
 	}()
-	o.flushChanged(eff)
+	if !noChange {
+		o.flushChanged(eff)
+	}
 	return res
 }
 

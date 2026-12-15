@@ -303,7 +303,7 @@ func TestTurnOkMergesSingleCriticalSectionChangesIntoOneSnapshot(t *testing.T) {
 	if tabSnap.Has("claudeResumeAt") && tabSnap.Get("claudeResumeAt") != nil {
 		t.Fatalf("claudeResumeAt 应该已删除, got %v", tabSnap.Get("claudeResumeAt"))
 	}
-	if str(tabSnap, "status") != "idle" || tabSnap.Get("finished") != true {
+	if str(tabSnap, "status") != "idle" || truthy(tabSnap.Get("finished")) {
 		t.Fatalf("status/finished 未收敛: status=%v finished=%v", tabSnap.Get("status"), tabSnap.Get("finished"))
 	}
 

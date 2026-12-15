@@ -119,43 +119,69 @@ describe('Nomi 发送结局 outcome (#408)', () => {
     expect(ui.ref.api.state.convoOutcomes?.[id]).toBe('stopped');
   });
 
-  it('正常完成记为 done 且进 doneConvos', async () => {
+  it('处于当前会话正常完成时不进 doneConvos、不写 unreadAt，切到新会话也不留完成点', async () => {
     const kernel = createMemoryConversationKernel();
     await prepareConversationStore({ kernel });
     const ui = mountClient('ok');
     await tick();
     const ipc = ui.ref.api.state.ipcClient as SdkIPCClient;
     const id = ipc.conversationStore().create().id;
+    const otherId = ipc.conversationStore().create().id;
     ipc.conversationStore().switchTo(id);
     await act(async () => {
       await ui.ref.api.actions.loadChatHistory();
     });
 
     await act(async () => {
-      await ui.ref.api.actions.sendStreamMessage('正常问答');
+      await ui.ref.api.actions.sendStreamMessage('当前会话正常问答');
     });
-    expect(ui.ref.api.state.doneConvos).toEqual([id]);
-    expect(ui.ref.api.state.convoOutcomes?.[id]).toBe('done');
+    expect(ui.ref.api.state.doneConvos).toEqual([]);
+    expect(ui.ref.api.state.convoOutcomes?.[id]).toBeUndefined();
+    await tick();
+    expect(ipc.conversationStore().get(id)?.unreadAt).toBeUndefined();
+
+    // 切换到其他会话后，原会话仍然不留完成点与 unreadAt
+    ipc.conversationStore().switchTo(otherId);
+    await act(async () => {
+      await ui.ref.api.actions.loadChatHistory();
+    });
+    expect(ui.ref.api.state.doneConvos).toEqual([]);
+    expect(ipc.conversationStore().get(id)?.unreadAt).toBeUndefined();
   });
 
-  it('跑完一轮留下的完成点写进会话元信息（重启后从元信息补回来）', async () => {
+  it('发送中途切到其他会话（后台完成）时进 doneConvos 并写入 unreadAt', async () => {
     const kernel = createMemoryConversationKernel();
     await prepareConversationStore({ kernel });
-    const ui = mountClient('ok');
+    const ui = mountClient('hang');
     await tick();
     const ipc = ui.ref.api.state.ipcClient as SdkIPCClient;
-    const id = ipc.conversationStore().create().id;
-    ipc.conversationStore().switchTo(id);
+    const bgId = ipc.conversationStore().create().id;
+    const otherId = ipc.conversationStore().create().id;
+    ipc.conversationStore().switchTo(bgId);
     await act(async () => {
       await ui.ref.api.actions.loadChatHistory();
     });
 
+    let sending!: Promise<void>;
     await act(async () => {
-      await ui.ref.api.actions.sendStreamMessage('正常问答');
+      sending = ui.ref.api.actions.sendStreamMessage('切走后后台完成');
+      await new Promise((r) => setTimeout(r, 20));
     });
-    expect(ui.ref.api.state.doneConvos).toEqual([id]);
-    // #503：完成点落盘在 unreadAt 上（重启后侧栏照样显示未读）
+    // 跑了一半切去别的会话
+    ipc.conversationStore().switchTo(otherId);
+    await act(async () => {
+      await ui.ref.api.actions.loadChatHistory();
+    });
+    act(() => {
+      ui.release();
+    });
+    await act(async () => {
+      await sending;
+    });
+    expect(ui.ref.api.state.doneConvos).toEqual([bgId]);
+    expect(ui.ref.api.state.convoOutcomes?.[bgId]).toBe('done');
+    // #503：后台完成点落盘在 unreadAt 上（重启后侧栏照样显示未读）
     await tick();
-    expect(ipc.conversationStore().get(id)?.unreadAt).toBeGreaterThan(0);
+    expect(ipc.conversationStore().get(bgId)?.unreadAt).toBeGreaterThan(0);
   });
 });

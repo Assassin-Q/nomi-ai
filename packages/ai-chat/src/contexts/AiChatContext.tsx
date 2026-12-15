@@ -97,6 +97,8 @@ export interface AiChatActions {
   setUnread: (convoId: string, unread: boolean) => void;
   /** 手动标未读的会话（侧栏算行上的未读用） */
   unreadConvos: () => readonly string[];
+  /** 由外层工作台注册「用户此刻是否正在查看指定 Nomi 会话」（含 CLI 标签、分屏、遮盖与窗口焦点） */
+  registerViewingChecker?: (fn: ((convoId: string) => boolean) | null) => void;
   /** 一轮进行中插入用户消息 / 有工具在跑 / 工具开始的订阅（见 contexts/nomiSteer） */
   steerStream: ReturnType<typeof useNomiSteer>['steerStream'];
   nomiToolRunning: ReturnType<typeof useNomiSteer>['nomiToolRunning'];
@@ -135,7 +137,7 @@ export {
 export { openTurn, type ConversationTurn } from './chatTurn';
 
 export function AiChatContextProvider({ children, client }: AiChatContextProviderProps) {
-  const [state, dispatch] = useReducer(aiChatReducer, client, buildInitialState);
+  const [state, rawDispatch] = useReducer(aiChatReducer, client, buildInitialState);
   /** 首屏绑定的 client 与 IPCClient：client 未变时复用，不重复构造 */
   const [initial] = useState(() => ({ client, ipcClient: state.ipcClient }));
   // actions 保持引用稳定（useCallback）：读最新 state 一律走 ref，避免每次渲染重建 value
@@ -143,6 +145,33 @@ export function AiChatContextProvider({ children, client }: AiChatContextProvide
   useLayoutEffect(() => {
     stateRef.current = state;
   });
+  const viewingCheckerRef = useRef<((convoId: string) => boolean) | null>(null);
+  const registerViewingChecker = useCallback((fn: ((convoId: string) => boolean) | null) => {
+    viewingCheckerRef.current = fn;
+  }, []);
+  const isViewingConvo = useCallback((convoId: string | undefined): boolean => {
+    if (!convoId) return false;
+    if (viewingCheckerRef.current) return viewingCheckerRef.current(convoId);
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return false;
+    const cur =
+      stateRef.current.ipcClient.currentConversationId?.() ?? stateRef.current.viewConvoId;
+    return cur === convoId;
+  }, []);
+  const dispatch = useCallback<React.Dispatch<AiChatAction>>(
+    (action) => {
+      if (
+        action.type === 'SET_LOADING' &&
+        !action.payload &&
+        action.convoId &&
+        action.viewing === undefined
+      ) {
+        rawDispatch({ ...action, viewing: isViewingConvo(action.convoId) });
+        return;
+      }
+      rawDispatch(action);
+    },
+    [isViewingConvo],
+  );
   /** 各会话进行中的流（不同会话可以同时回复）：停止只停当前会话的那一轮 */
   const activeStream = useRef(new Map<string, ActiveStream>());
   // 一轮进行中插入用户消息（只投给当前显示的会话）
@@ -300,32 +329,35 @@ export function AiChatContextProvider({ children, client }: AiChatContextProvide
       if (target.kb) await askKnowledge(sendBody, { history: kept });
       else await sendStreamMessage(sendBody, restoredImages, { history: kept });
     },
-    [sendStreamMessage, askKnowledge, resendManagedMessage],
+    [sendStreamMessage, askKnowledge, resendManagedMessage, dispatch],
   );
 
-  const compactConversation = useCallback(async (instructions?: string) => {
-    const s = stateRef.current;
-    if (busyIn(s, s.ipcClient.currentConversationId?.())) return { status: 'busy' as const };
-    const turn = openTurn(s.ipcClient);
-    dispatch({ type: 'SET_LOADING', payload: true, convoId: turn.convoId });
-    let outcome: ConvoOutcome = 'done';
-    try {
-      const full =
-        (await s.ipcClient.getChatHistoryForSend?.(turn.convoId).catch(() => s.messages)) ??
-        s.messages;
-      const r = await compactHistory(s.ipcClient, full, '', turn, true, dispatch, instructions);
-      if (r.error) {
+  const compactConversation = useCallback(
+    async (instructions?: string) => {
+      const s = stateRef.current;
+      if (busyIn(s, s.ipcClient.currentConversationId?.())) return { status: 'busy' as const };
+      const turn = openTurn(s.ipcClient);
+      dispatch({ type: 'SET_LOADING', payload: true, convoId: turn.convoId });
+      let outcome: ConvoOutcome = 'done';
+      try {
+        const full =
+          (await s.ipcClient.getChatHistoryForSend?.(turn.convoId).catch(() => s.messages)) ??
+          s.messages;
+        const r = await compactHistory(s.ipcClient, full, '', turn, true, dispatch, instructions);
+        if (r.error) {
+          outcome = 'error';
+          return { status: 'failed' as const, error: r.error };
+        }
+        return { status: r.next ? ('done' as const) : ('nothing' as const) };
+      } catch (err) {
         outcome = 'error';
-        return { status: 'failed' as const, error: r.error };
+        throw err;
+      } finally {
+        dispatch({ type: 'SET_LOADING', payload: false, convoId: turn.convoId, outcome });
       }
-      return { status: r.next ? ('done' as const) : ('nothing' as const) };
-    } catch (err) {
-      outcome = 'error';
-      throw err;
-    } finally {
-      dispatch({ type: 'SET_LOADING', payload: false, convoId: turn.convoId, outcome });
-    }
-  }, []);
+    },
+    [dispatch],
+  );
 
   const stopGeneration = useCallback(() => {
     // 只停当前展示的会话的那一轮（别的会话还在回复不受影响）
@@ -374,14 +406,20 @@ export function AiChatContextProvider({ children, client }: AiChatContextProvide
   }, [state.doneConvos, state.ipcClient]);
 
   /** 点开会话就算看过了：把行首那个「已完成」点去掉（已经在看的会话不会重新加载历史，得单独清） */
-  const clearDone = useCallback((convoId: string) => {
-    dispatch({ type: 'CLEAR_DONE', convoId });
-  }, []);
+  const clearDone = useCallback(
+    (convoId: string) => {
+      dispatch({ type: 'CLEAR_DONE', convoId });
+    },
+    [dispatch],
+  );
 
   /** 手动「标记为未读 / 已读」：内存里的未读状态（落盘在侧栏做） */
-  const setUnread = useCallback((convoId: string, unread: boolean) => {
-    dispatch({ type: 'SET_UNREAD', convoId, unread });
-  }, []);
+  const setUnread = useCallback(
+    (convoId: string, unread: boolean) => {
+      dispatch({ type: 'SET_UNREAD', convoId, unread });
+    },
+    [dispatch],
+  );
 
   /** 当前手动标未读的会话：给侧栏算「这一行算不算未读」 */
   const unreadConvos = useCallback(() => stateRef.current.unreadConvos ?? [], []);
@@ -390,15 +428,18 @@ export function AiChatContextProvider({ children, client }: AiChatContextProvide
    * 从会话元信息补回未读（启动 / 内核索引变了）：元信息里的 unreadAt 是落盘的未读，
    * 重启后侧栏照样显示；已经标着的会话不再重复补，状态引用不变。
    */
-  const hydrateUnread = useCallback((client = stateRef.current.ipcClient) => {
-    const store = client.conversationStore?.() as Partial<ConversationStore> | undefined;
-    if (typeof store?.list !== 'function') return;
-    const entries = store
-      .list()
-      .filter((c) => Boolean(c.unreadAt))
-      .map((c) => ({ id: c.id, kind: 'done' as const }));
-    if (entries.length) dispatch({ type: 'HYDRATE_UNREAD', entries });
-  }, []);
+  const hydrateUnread = useCallback(
+    (client = stateRef.current.ipcClient) => {
+      const store = client.conversationStore?.() as Partial<ConversationStore> | undefined;
+      if (typeof store?.list !== 'function') return;
+      const entries = store
+        .list()
+        .filter((c) => Boolean(c.unreadAt))
+        .map((c) => ({ id: c.id, kind: 'done' as const }));
+      if (entries.length) dispatch({ type: 'HYDRATE_UNREAD', entries });
+    },
+    [dispatch],
+  );
 
   // 加载对话历史
   const loadChatHistory = useCallback(async () => {
@@ -470,7 +511,7 @@ export function AiChatContextProvider({ children, client }: AiChatContextProvide
       if (my !== historySeq.current) return;
       dispatch({ type: 'SET_ERROR', payload: errorMessage(error) });
     }
-  }, []);
+  }, [dispatch]);
 
   const hasEarlierChatHistory = useCallback(
     () =>
@@ -504,7 +545,7 @@ export function AiChatContextProvider({ children, client }: AiChatContextProvide
       if (my !== historySeq.current) return;
       dispatch({ type: 'SET_ERROR', payload: errorMessage(error) });
     }
-  }, []);
+  }, [dispatch]);
 
   // 清空对话历史
   const clearChatHistory = useCallback(async () => {
@@ -519,7 +560,7 @@ export function AiChatContextProvider({ children, client }: AiChatContextProvide
     } catch (error) {
       dispatch({ type: 'SET_ERROR', payload: errorMessage(error) });
     }
-  }, []);
+  }, [dispatch]);
 
   // 新建会话（旧会话保留在本地存储中；进行中的流继续写回旧会话）
   const newConversation = useCallback(
@@ -565,7 +606,7 @@ export function AiChatContextProvider({ children, client }: AiChatContextProvide
         dispatch({ type: 'SET_ERROR', payload: errorMessage(error) });
       }
     },
-    [ingestCurrent],
+    [ingestCurrent, dispatch],
   );
 
   // 加载配置
@@ -576,17 +617,20 @@ export function AiChatContextProvider({ children, client }: AiChatContextProvide
     } catch (error) {
       dispatch({ type: 'SET_ERROR', payload: errorMessage(error) });
     }
-  }, []);
+  }, [dispatch]);
 
   // 更新配置
-  const updateConfig = useCallback(async (config: Partial<ChatConfig>) => {
-    try {
-      await stateRef.current.ipcClient.updateConfig(config);
-      dispatch({ type: 'SET_CONFIG', payload: { ...stateRef.current.config, ...config } });
-    } catch (error) {
-      dispatch({ type: 'SET_ERROR', payload: errorMessage(error) });
-    }
-  }, []);
+  const updateConfig = useCallback(
+    async (config: Partial<ChatConfig>) => {
+      try {
+        await stateRef.current.ipcClient.updateConfig(config);
+        dispatch({ type: 'SET_CONFIG', payload: { ...stateRef.current.config, ...config } });
+      } catch (error) {
+        dispatch({ type: 'SET_ERROR', payload: errorMessage(error) });
+      }
+    },
+    [dispatch],
+  );
 
   // 初始化数据（ipcClient 变化时重新加载，保证 SDK client 就绪后拉到最新数据）
   const observeExternalRuntime = useExternalManagedSync({
@@ -629,6 +673,7 @@ export function AiChatContextProvider({ children, client }: AiChatContextProvide
       clearDone,
       setUnread,
       unreadConvos,
+      registerViewingChecker,
       steerStream,
       nomiToolRunning,
       onNomiToolStart,
@@ -654,6 +699,7 @@ export function AiChatContextProvider({ children, client }: AiChatContextProvide
       clearDone,
       setUnread,
       unreadConvos,
+      registerViewingChecker,
       steerStream,
       nomiToolRunning,
       onNomiToolStart,
@@ -676,7 +722,7 @@ export function AiChatContextProvider({ children, client }: AiChatContextProvide
   }, [store, state]);
   const storeValue = useMemo<AiChatStoreContextValue>(
     () => ({ store, dispatch, actions }),
-    [store, actions],
+    [store, dispatch, actions],
   );
 
   return (
