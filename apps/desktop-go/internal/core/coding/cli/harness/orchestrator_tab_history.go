@@ -422,12 +422,13 @@ func (o *Orchestrator) SeedTabMessages(id string, messages []any) *util.Obj {
 	func() {
 		defer o.mu.Unlock()
 		tab = o.requireTabLocked(id)
+		prevEmpty := len(o.messages[id]) == 0
 		o.messages[id] = seeded
 		o.persistMessagesLocked(id)
 		if len(seeded) > 0 {
 			tab.Set("updatedAt", seeded[len(seeded)-1].Get("timestamp"))
 		}
-		if !truthy(tab.Get("cliSessionId")) {
+		if !truthy(tab.Get("cliSessionId")) || prevEmpty {
 			if len(seeded) > 0 {
 				o.setCarriedLocked(tab, seeded, "")
 			} else {
