@@ -72,6 +72,9 @@ func (s *Service) SetEnabled(id string, enabled bool) (InstalledPlugin, error) {
 		p.RuntimeRevision = uuid.NewString()
 	}
 	entry.Enabled = enabled
+	if entry.Builtin {
+		entry.BuiltinDisabled = !enabled
+	}
 	s.entries[id] = entry
 	p.Enabled = enabled
 	s.plugins[id] = p
@@ -121,6 +124,10 @@ func (s *Service) Uninstall(id string) error {
 		s.mu.Unlock()
 		return ErrNotFound
 	}
+	if entry.Builtin {
+		s.mu.Unlock()
+		return fmt.Errorf("%w: builtin plugin cannot be uninstalled", ErrInvalid)
+	}
 	delete(s.entries, id)
 	if err := s.persistLocked(); err != nil {
 		s.entries[id] = entry
@@ -153,7 +160,7 @@ func (s *Service) ResolveRoot(id string) string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	entry, ok := s.entries[id]
-	if !ok || !entry.Enabled || s.plugins[id].Error != "" || s.IsSafeMode() {
+	if !ok || !entry.Enabled || s.plugins[id].Error != "" || s.plugins[id].RequiresMarketplaceInstall || s.IsSafeMode() {
 		return ""
 	}
 	return s.dirForEntry(entry)

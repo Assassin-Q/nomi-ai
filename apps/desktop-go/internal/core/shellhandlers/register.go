@@ -3,6 +3,7 @@ package shellhandlers
 
 import (
 	"context"
+	"io/fs"
 	"log"
 	"path/filepath"
 	"sync"
@@ -38,6 +39,9 @@ type Deps struct {
 	ThemeDialogs ThemeDialogs
 	// DeferPluginSync：由宿主 bootstrap 统一追加领域 consumer 后单次触发 SyncConsumers（A1）。
 	DeferPluginSync bool
+	// BuiltinPluginDirs / BuiltinPluginFS：官方内置插件目录或嵌入式文件系统。
+	BuiltinPluginDirs []string
+	BuiltinPluginFS   []fs.FS
 }
 
 type Bundle struct {
@@ -184,6 +188,16 @@ func Install(d Deps) *Bundle {
 	b.Plugins = plugins.NewMarketplaceOnly(filepath.Join(d.UserData, "plugins"), func(list []plugins.InstalledPlugin) {
 		r.Emit("plugins.changed", list)
 	})
+	for _, bfs := range d.BuiltinPluginFS {
+		if _, err := b.Plugins.RegisterBuiltinFS(bfs); err != nil {
+			log.Printf("[plugins] skip builtin fs: %v", err)
+		}
+	}
+	for _, dir := range d.BuiltinPluginDirs {
+		if _, err := b.Plugins.RegisterBuiltinDir(dir); err != nil {
+			log.Printf("[plugins] skip builtin dir %s: %v", dir, err)
+		}
+	}
 	b.Plugins.SetSafeMode(b.Workbench.Get().SafeMode)
 	b.Studio = studio.New(studio.Options{
 		UserData: d.UserData,

@@ -74,6 +74,9 @@ type registryEntry struct {
 	InstalledAt         int64          `json:"installedAt"`
 	GrantedPermissions  []string       `json:"grantedPermissions,omitempty"`
 	GrantedAt           int64          `json:"grantedAt,omitempty"`
+	BuiltinDisabled     bool           `json:"builtinDisabled,omitempty"`
+	Builtin             bool           `json:"-"`
+	BuiltinDir          string         `json:"-"`
 }
 
 type registryDisk struct {
@@ -324,6 +327,9 @@ func computeDirTreeSHA256(dir string) (string, error) {
 }
 
 func (s *Service) dirForEntry(entry registryEntry) string {
+	if entry.Builtin && entry.BuiltinDir != "" {
+		return entry.BuiltinDir
+	}
 	if entry.DevPath != "" {
 		return entry.DevPath
 	}
@@ -463,7 +469,8 @@ func (s *Service) loadOne(entry registryEntry) InstalledPlugin {
 		GrantedAt:           entry.GrantedAt,
 		Tier:                TierSafe,
 	}
-	if s.marketplaceOnly && !entry.fromMarketplace() {
+	if s.marketplaceOnly && !entry.fromMarketplace() && !(entry.Builtin && entry.BuiltinDir != "") {
+		p.Enabled = false
 		p.RequiresMarketplaceInstall = true
 		p.Manifest = Manifest{SchemaVersion: CurrentSchemaVersion, ID: entry.ID,
 			Name: map[string]string{"en": entry.ID}, Version: ""}
@@ -509,11 +516,7 @@ func (s *Service) loadOne(entry registryEntry) InstalledPlugin {
 	return p
 }
 
-func readManifestDir(dir string) (Manifest, error) {
-	raw, err := os.ReadFile(filepath.Join(dir, manifestFileName))
-	if err != nil {
-		return Manifest{}, fmt.Errorf("read %s: %w", manifestFileName, err)
-	}
+func parseManifestBytes(raw []byte) (Manifest, error) {
 	var m Manifest
 	if err := json.Unmarshal(raw, &m); err != nil {
 		return Manifest{}, fmt.Errorf("parse %s: %w", manifestFileName, err)
@@ -522,6 +525,14 @@ func readManifestDir(dir string) (Manifest, error) {
 		return Manifest{}, err
 	}
 	return m, nil
+}
+
+func readManifestDir(dir string) (Manifest, error) {
+	raw, err := os.ReadFile(filepath.Join(dir, manifestFileName))
+	if err != nil {
+		return Manifest{}, fmt.Errorf("read %s: %w", manifestFileName, err)
+	}
+	return parseManifestBytes(raw)
 }
 
 var (
@@ -763,7 +774,7 @@ func (s *Service) installDataWithGuard(
 	s.plugins[manifest.ID] = installed
 	s.bridge.ClosePluginMounts(manifest.ID)
 	oldDir := ""
-	if existed && prev.DevPath == "" {
+	if existed && prev.DevPath == "" && !prev.Builtin {
 		prevDir := s.dirForEntry(prev)
 		if prevDir != targetDir {
 			oldDir = prevDir
