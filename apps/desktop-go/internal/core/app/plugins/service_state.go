@@ -74,6 +74,7 @@ func (s *Service) SetEnabled(id string, enabled bool) (InstalledPlugin, error) {
 	entry.Enabled = enabled
 	if entry.Builtin {
 		entry.BuiltinDisabled = !enabled
+		entry.BuiltinChoice = &enabled
 	}
 	s.entries[id] = entry
 	p.Enabled = enabled

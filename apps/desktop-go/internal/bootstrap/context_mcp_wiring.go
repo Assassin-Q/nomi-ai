@@ -224,7 +224,7 @@ func wireContextMcp(userData string, d *desktop.Service, mem *memory.Service, kb
 		defs = markExternalReads(defs, d.Broker.MarkRead)
 	}
 	if len(studioSvc) > 0 && studioSvc[0] != nil {
-		defs = append(defs, studio.ToolDefinitions(studioSvc[0])...)
+		defs = append(defs, studio.EditorToolDefinitions(studioSvc[0])...)
 	}
 
 	srv := mcpserve.New(mcpserve.Options{

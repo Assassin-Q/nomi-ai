@@ -63,6 +63,7 @@ export function useAssetLibraryHost(
   collapsed: boolean,
   control?: MainPageHostControl,
   onOpenStudioDoc?: (doc: StudioDocIndexEntry) => void,
+  enabled = true,
 ) {
   const [localOpen, setLocalOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
@@ -73,7 +74,7 @@ export function useAssetLibraryHost(
     if (open) setMounted(true);
   }, [open]);
   // 入口上的数量：常驻订阅（生成 / 删除后跟着变）
-  const { items } = useAssets(hasTransport());
+  const { items } = useAssets(enabled && hasTransport());
   const studioSummary = useStudioSummary();
   const onOpenCtrl = control?.onOpen;
   const onCloseCtrl = control?.onClose;
@@ -116,7 +117,7 @@ export function useAssetLibraryHost(
     }
     last.current = { first, tabId };
   }, [control, first, tabId]);
-  const available = hasTransport();
+  const available = enabled && hasTransport();
   const count =
     items || studioSummary.totalDocs > 0
       ? (items?.length ?? 0) + studioSummary.totalDocs

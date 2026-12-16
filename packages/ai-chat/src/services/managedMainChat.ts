@@ -8,10 +8,12 @@ import { DISPLAY_MAX_BYTES, DISPLAY_PAGE_LIMIT } from './conversationStore/types
 import { toWireModelOverride, type CustomAgentModelOverride } from './customAgents';
 import { stripInlineTextForPathAttachments } from './fileAttachments';
 import type { HarnessTraceEvent } from './harnessClient';
+import type { ArtifactRef } from './studio';
 
 type Port = Pick<AppClient, 'conversations' | 'on'>;
 export type ManagedRuntimeState = Awaited<ReturnType<Port['conversations']['runtimeState']>>;
 export type ManagedSendOptions = {
+  artifactRefs?: ArtifactRef[];
   images?: string[];
   messageId?: string;
   turnId?: string;
@@ -583,6 +585,8 @@ export async function sendManagedConversation(
   }, ADMISSION_TIMEOUT_MS);
   try {
     const isCliBackend = Boolean(initial.backend && initial.backend !== 'api');
+    if (isCliBackend && options?.artifactRefs?.length)
+      throw new Error(t('ui.media.artifact-api-only'));
     const wireText =
       !options?.retry && isCliBackend ? stripInlineTextForPathAttachments(text) : text;
     const wireModelOverride = toWireModelOverride(options?.modelOverride);
@@ -592,6 +596,7 @@ export async function sendManagedConversation(
         messageId,
         turnId,
         text: wireText,
+        ...(options?.artifactRefs?.length ? { artifactRefs: options.artifactRefs } : {}),
         expectedGeneration: initial.generation,
         ...(options?.systemExtra?.trim() ? { systemExtra: options.systemExtra } : {}),
         ...(options?.customAgentId?.trim() ? { customAgentId: options.customAgentId } : {}),

@@ -5,8 +5,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { AssetLibraryPage } from '../src/components/AssetLibrary/AssetLibraryPage';
 import { ArtifactsTab } from '../src/components/SideWorkspace/ArtifactsTab';
+import { ArtifactLibraryProvider, LIBRARY_ID } from '../src/contexts/ArtifactLibrary';
 import { SelectionActionsContext } from '../src/contexts/SelectionActionsContext';
 import { normalizeArtifactSessionId, studioTypeToArtifactKind } from '../src/services/artifacts';
+import { refreshPlugins } from '../src/services/plugins';
 import { initStudio, resetStudioStoreForTests } from '../src/services/studio';
 import {
   ARTIFACTS_SIDE_TAB,
@@ -58,11 +60,36 @@ describe('artifacts helpers & sideTabs state', () => {
 });
 
 describe('ArtifactsTab session-bound panel', () => {
+  const host = {
+    active: true,
+    sessionId: 's1',
+    market: false,
+    openMarket: vi.fn(),
+    openLibrary: vi.fn(),
+    leave: vi.fn(),
+    toast: vi.fn(),
+  };
+  it('does not enumerate documents or images with the library disabled', async () => {
+    const fake = installFakeApi({ 'plugins.list': () => [] });
+    await refreshPlugins();
+    render(
+      <ArtifactLibraryProvider {...host}>
+        <ArtifactsTab sessionId="nomi:s1" />
+      </ArtifactLibraryProvider>,
+    );
+    await act(() => fake.settle());
+    expect(fake.inputs('studio.listDocs')).toHaveLength(0);
+    expect(fake.inputs('chatAssets.list')).toHaveLength(0);
+    expect(screen.queryByTestId('artifacts-grid')).toBeNull();
+  });
   it('lists studio artifacts and images bound to session, inspects revisions and attaches to chat', async () => {
     const addToChat = vi.fn();
     let currentHeading = '{"heading":"Q4 业务回顾"}';
     const fake = installFakeApi({
       'studio.summary': () => ({ byProject: {}, bySession: {}, totalDocs: 1 }),
+      'plugins.list': () => [
+        { id: LIBRARY_ID, builtin: true, enabled: true, manifest: { name: { en: 'Library' } } },
+      ],
       'studio.listDocs': (filter?: { sessionId?: string }) => {
         if (filter?.sessionId === 's1') {
           return [
@@ -175,9 +202,12 @@ describe('ArtifactsTab session-bound panel', () => {
     });
 
     const stopStudio = initStudio();
+    await refreshPlugins();
     render(
       <SelectionActionsContext.Provider value={{ addToChat, askInSideChat: vi.fn() }}>
-        <ArtifactsTab sessionId="nomi:s1" />
+        <ArtifactLibraryProvider {...host}>
+          <ArtifactsTab sessionId="nomi:s1" />
+        </ArtifactLibraryProvider>
       </SelectionActionsContext.Provider>,
     );
     await act(() => fake.settle());
@@ -227,16 +257,10 @@ describe('ArtifactsTab session-bound panel', () => {
       }),
     );
 
-    // 返回列表并新建文档产物（应使用归一化后的 sessionId）
+    // 已有产物仍可以查看，未启用编辑器时不提供空白文件。
     fireEvent.click(screen.getByTestId('artifacts-back-list'));
-    (window as unknown as { prompt: unknown }).prompt = vi.fn(() => '架构设计文档');
-    fireEvent.click(screen.getByTestId('artifacts-new-button'));
-    fireEvent.click(screen.getByTestId('artifacts-new-rich-doc'));
-    await waitFor(() =>
-      expect(fake.inputs('studio.createDoc')).toEqual([
-        { studioType: 'rich-doc', title: '架构设计文档', sessionId: 's1' },
-      ]),
-    );
+    expect(screen.queryByTestId('artifacts-new-button')).toBeNull();
+    expect(fake.inputs('studio.createDoc')).toHaveLength(0);
     stopStudio();
   });
 });

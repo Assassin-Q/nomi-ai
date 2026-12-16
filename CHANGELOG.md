@@ -5,6 +5,14 @@ All notable changes to Nomi. Generated from [changesets](.changeset/) by
 
 ## Unreleased
 
+### Features
+
+- 插件市场新增可选的产物库。普通会话可保存回答、引用指定版本、继续修改原件，并从历史消息回看交付内容。 (`@nomi-ai/contract` minor, `@nomi-ai/i18n` patch)
+
+### Fixes
+
+- 修复插件 SDK 构建时客户端类型声明丢失、导致空间画板无法编译的问题。 (`@nomi-ai/plugin-sdk` patch)
+
 ### Maintenance
 
 - **release:** empty changeset after archiving 2.6.3

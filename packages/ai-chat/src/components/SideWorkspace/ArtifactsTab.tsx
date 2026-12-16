@@ -12,7 +12,6 @@ import {
   IconSearch,
   IconStack2,
   IconTable,
-  IconTrash,
   IconWorld,
 } from '@tabler/icons-react';
 import React, {
@@ -24,12 +23,12 @@ import React, {
   useSyncExternalStore,
 } from 'react';
 
+import { useLibrary } from '../../contexts/ArtifactLibrary';
 import { useSelectionActions } from '../../contexts/SelectionActionsContext';
 import { hostAssetUrl } from '../../services/api';
 import {
   ARTIFACT_KINDS,
   artifactKindLabelKey,
-  BUILTIN_STUDIO_TYPES,
   normalizeArtifactSessionId,
   studioTypeToArtifactKind,
   useSessionArtifacts,
@@ -40,7 +39,6 @@ import { getInstalledPlugins, getPluginStudios, subscribePlugins } from '../../s
 import {
   acceptStudioRevision,
   createStudioDoc,
-  deleteStudioDoc,
   findPluginForStudioType,
   getStudioDoc,
   listStudioRevisions,
@@ -53,6 +51,7 @@ import {
 } from '../../services/studio';
 import { getWorkbenchState, subscribeWorkbench } from '../../services/workbench';
 import type { PluginStudioTarget } from '../../utils/sideTabs';
+import { DocumentPreview } from '../AssetLibrary/DocumentPreview';
 import { ImageViewer, type AssetItem } from '../AssetLibrary/ImageViewer';
 import { confirmDialog, promptDialog } from '../ConfirmDialog';
 
@@ -82,6 +81,8 @@ export const ArtifactsTab: React.FC<{
   sessionId?: string | null;
   projectId?: string | null;
   initialDocId?: string;
+  version?: number;
+  fromVersion?: number;
   initialKindFilter?: string;
   onOpenPluginStudio?: (target: PluginStudioTarget) => void;
   onComposeText?: (text: string) => void;
@@ -90,10 +91,13 @@ export const ArtifactsTab: React.FC<{
   sessionId,
   projectId,
   initialDocId,
+  version,
+  fromVersion,
   initialKindFilter,
   onOpenPluginStudio,
   onComposeText,
 }) => {
+  const library = useLibrary();
   const locale = useLocale();
   const selectionActions = useSelectionActions();
   const wb = useSyncExternalStore(subscribeWorkbench, getWorkbenchState);
@@ -144,7 +148,7 @@ export const ArtifactsTab: React.FC<{
     sessionId,
     projectId,
     scopeMode: effectiveScope,
-    active: !hidden,
+    active: !hidden && !!library?.enabled,
   });
 
   const studioPlugins = useMemo(() => {
@@ -250,24 +254,6 @@ export const ArtifactsTab: React.FC<{
     [selectionActions],
   );
 
-  const handleDeleteDoc = useCallback(
-    async (doc: StudioDocIndexEntry) => {
-      const ok = await confirmDialog({
-        title: t('ui.session-workspace.artifacts-delete-title'),
-        message: t('ui.session-workspace.artifacts-delete-confirm', doc.title),
-        danger: true,
-      });
-      if (!ok) return;
-      await deleteStudioDoc(doc.id);
-      if (selectedDocId === doc.id) {
-        setSelectedDocId(null);
-        setDocView(null);
-      }
-      reload();
-    },
-    [selectedDocId, reload],
-  );
-
   const handleAcceptAll = useCallback(async () => {
     if (!selectedDocId) return;
     await acceptStudioRevision(selectedDocId);
@@ -290,7 +276,35 @@ export const ArtifactsTab: React.FC<{
     [selectedDocId, loadSelectedDoc, reload],
   );
 
-  if (selectedDocId && docView) {
+  if (
+    selectedDocId &&
+    docView?.document.id === selectedDocId &&
+    docView.document.studioType === 'markdown'
+  ) {
+    return (
+      <section className={styles.root} hidden={hidden}>
+        <DocumentPreview
+          key={selectedDocId}
+          docId={selectedDocId}
+          version={selectedDocId === initialDocId ? version : undefined}
+          fromVersion={selectedDocId === initialDocId ? fromVersion : undefined}
+          onBack={() => {
+            setSelectedDocId(null);
+            setDocView(null);
+          }}
+        />
+      </section>
+    );
+  }
+  if (library && !library.enabled)
+    return (
+      <section hidden={hidden} className={styles.root}>
+        {selectedDocId && !docView ? null : (
+          <Button onClick={library.openMarket}>{t('ui.media.artifact-enable')}</Button>
+        )}
+      </section>
+    );
+  if (selectedDocId && docView && docView.document.id === selectedDocId) {
     const doc = docView.document;
     const itemList = Object.values(doc.items ?? {}).sort(
       (a, b) => (a.layout?.order ?? 0) - (b.layout?.order ?? 0),
@@ -319,7 +333,7 @@ export const ArtifactsTab: React.FC<{
             {t('ui.session-workspace.artifacts-back')}
           </Button>
           <h3 className={styles.inspectorTitle}>{doc.title}</h3>
-          <Badge tone="neutral">v{doc.headRevision}</Badge>
+          <Badge tone="neutral">v{doc.contentVersion ?? doc.headRevision}</Badge>
           <Badge tone="neutral">
             {t(artifactKindLabelKey(studioTypeToArtifactKind(doc.studioType)))}
           </Badge>
@@ -480,6 +494,14 @@ export const ArtifactsTab: React.FC<{
               {t('ui.session-workspace.artifacts-scope-project')}
             </button>
           )}
+          <button
+            type="button"
+            className={styles.scopeBtn}
+            aria-pressed={effectiveScope === 'all'}
+            onClick={() => setScopeMode('all')}
+          >
+            {t('ui.providers-schedule.all')}
+          </button>
         </div>
 
         <label className={styles.searchWrap}>
@@ -497,56 +519,43 @@ export const ArtifactsTab: React.FC<{
 
         <span className={styles.spacer} />
 
-        <div className={styles.createWrap}>
-          <Button
-            size="sm"
-            variant="primary"
-            onClick={() => setCreateMenuOpen((v) => !v)}
-            data-testid="artifacts-new-button"
-          >
-            <Icon icon={IconPlus} size={14} />
-            {t('ui.session-workspace.artifacts-new')}
-          </Button>
-          {createMenuOpen && (
-            <div className={styles.createMenu} role="menu" data-testid="artifacts-new-menu">
-              {studioPlugins.map((plugin) => {
-                const label =
-                  pickLocalizedTitle(plugin.title, locale) ||
-                  t('ui.session-workspace.studio-untitled');
-                const IconComp = kindIcon(studioTypeToArtifactKind(plugin.studioType));
-                return (
-                  <button
-                    key={`${plugin.pluginId}:${plugin.id}`}
-                    type="button"
-                    role="menuitem"
-                    className={styles.createOption}
-                    onClick={() =>
-                      void handleCreateArtifact(plugin.studioType, label, plugin.pluginId)
-                    }
-                  >
-                    <Icon icon={IconComp} size={14} />
-                    <span>{label}</span>
-                  </button>
-                );
-              })}
-              {BUILTIN_STUDIO_TYPES.filter(
-                (b) => !studioPlugins.some((p) => p.studioType === b.studioType),
-              ).map((b) => (
-                <button
-                  key={b.studioType}
-                  type="button"
-                  role="menuitem"
-                  className={styles.createOption}
-                  data-testid={`artifacts-new-${b.studioType}`}
-                  onClick={() => void handleCreateArtifact(b.studioType, t(b.labelKey))}
-                >
-                  <Icon icon={kindIcon(b.kind)} size={14} />
-                  <span>{t(b.labelKey)}</span>
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
+        {studioPlugins.length > 0 && (
+          <div className={styles.createWrap}>
+            <Button
+              size="sm"
+              variant="primary"
+              onClick={() => setCreateMenuOpen((v) => !v)}
+              data-testid="artifacts-new-button"
+            >
+              <Icon icon={IconPlus} size={14} />
+              {t('ui.session-workspace.artifacts-new')}
+            </Button>
+            {createMenuOpen && (
+              <div className={styles.createMenu} role="menu" data-testid="artifacts-new-menu">
+                {studioPlugins.map((plugin) => {
+                  const label =
+                    pickLocalizedTitle(plugin.title, locale) ||
+                    t('ui.session-workspace.studio-untitled');
+                  const IconComp = kindIcon(studioTypeToArtifactKind(plugin.studioType));
+                  return (
+                    <button
+                      key={`${plugin.pluginId}:${plugin.id}`}
+                      type="button"
+                      role="menuitem"
+                      className={styles.createOption}
+                      onClick={() =>
+                        void handleCreateArtifact(plugin.studioType, label, plugin.pluginId)
+                      }
+                    >
+                      <Icon icon={IconComp} size={14} />
+                      <span>{label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
       </header>
 
       <div
@@ -627,7 +636,10 @@ export const ArtifactsTab: React.FC<{
                 );
               }
               const doc = entry.doc;
-              const hasPlugin = !wb.safeMode && !!findPluginForStudioType(doc.studioType);
+              const hasPlugin =
+                doc.studioType !== 'markdown' &&
+                !wb.safeMode &&
+                !!findPluginForStudioType(doc.studioType);
               return (
                 <article
                   key={entry.id}
@@ -642,7 +654,7 @@ export const ArtifactsTab: React.FC<{
                       <span className={styles.cardTitle}>{doc.title}</span>
                       <div className={styles.cardMeta}>
                         <span>{t(artifactKindLabelKey(entry.kind))}</span>
-                        <span>v{doc.headRevision}</span>
+                        <span>v{doc.contentVersion ?? doc.headRevision}</span>
                         <span>
                           {t('ui.session-workspace.artifacts-items-count', doc.itemCount)}
                         </span>
@@ -682,26 +694,27 @@ export const ArtifactsTab: React.FC<{
                     >
                       {t('ui.session-workspace.artifacts-inspect')}
                     </Button>
-                    {selectionActions && (
+                    {doc.studioType === 'markdown' && library ? (
                       <Button
                         size="sm"
                         variant="ghost"
-                        aria-label={t('ui.session-workspace.artifacts-attach')}
-                        onClick={() => handleAttachDoc(doc)}
-                        data-testid={`artifact-attach-${doc.id}`}
+                        onClick={() => library.attach(doc, 'reference')}
                       >
-                        <Icon icon={IconMessagePlus} size={13} />
+                        {t('ui.media.artifact-reference')}
                       </Button>
+                    ) : (
+                      selectionActions && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          aria-label={t('ui.session-workspace.artifacts-attach')}
+                          onClick={() => handleAttachDoc(doc)}
+                          data-testid={`artifact-attach-${doc.id}`}
+                        >
+                          <Icon icon={IconMessagePlus} size={13} />
+                        </Button>
+                      )
                     )}
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      aria-label={t('ui.session-workspace.artifacts-delete-title')}
-                      onClick={() => void handleDeleteDoc(doc)}
-                      data-testid={`artifact-delete-${doc.id}`}
-                    >
-                      <Icon icon={IconTrash} size={13} />
-                    </Button>
                   </div>
                 </article>
               );

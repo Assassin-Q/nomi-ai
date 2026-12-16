@@ -171,6 +171,8 @@ type ModelOverride struct {
 }
 
 type RuntimeRequest struct {
+	MessageID    string
+	ArtifactRefs string
 	// WirePayload is an ephemeral adapter projection, never part of the sealed ledger plan.
 	WirePayload     *string
 	Token           AttemptToken
@@ -427,7 +429,8 @@ type Request struct {
 	TurnID    string `json:"turnId"`
 	Text      string `json:"text"`
 	// SystemExtra is optional system prompt material for the managed API runtime only.
-	SystemExtra string `json:"systemExtra,omitempty"`
+	SystemExtra  string `json:"systemExtra,omitempty"`
+	ArtifactRefs string `json:"artifactRefs,omitempty"`
 	// ModelOverride is optional per-turn routing for the managed API runtime only.
 	ModelOverride ModelOverride `json:"modelOverride,omitempty"`
 	Attachments   []string      `json:"attachments,omitempty"` // explicitly refused when backend lacks attachment support

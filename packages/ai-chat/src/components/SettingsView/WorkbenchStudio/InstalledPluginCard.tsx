@@ -78,12 +78,14 @@ export const InstalledPluginCard: React.FC<InstalledPluginCardProps> = ({
               />
             </>
           )}
-          <IconButton
-            icon={<Icon icon={IconTrash} size={14} />}
-            label={t('ui.foundation.delete')}
-            size="sm"
-            onClick={() => onUninstall(p)}
-          />
+          {!p.builtin && (
+            <IconButton
+              icon={<Icon icon={IconTrash} size={14} />}
+              label={t('ui.foundation.delete')}
+              size="sm"
+              onClick={() => onUninstall(p)}
+            />
+          )}
         </div>
       </div>
 

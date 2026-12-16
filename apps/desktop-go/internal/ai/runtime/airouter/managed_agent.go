@@ -171,6 +171,12 @@ func (m *managedAgent) Start(ctx context.Context, r cr.RuntimeRequest, accept fu
 		}
 
 		extra := map[string]any{"conversationId": m.convID}
+		if r.MessageID != "" {
+			extra["userMessageId"] = r.MessageID
+		}
+		if r.ArtifactRefs != "" {
+			extra["artifactRefs"] = r.ArtifactRefs
+		}
 		if m.projID != "" {
 			extra["projectId"] = m.projID
 		}

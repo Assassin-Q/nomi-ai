@@ -29,7 +29,13 @@ export type WorkspacePage =
   | { kind: 'new-tab'; id: string }
   | { kind: 'changes' }
   | { kind: 'open-file' }
-  | { kind: 'artifacts'; docId?: string; kindFilter?: string }
+  | {
+      kind: 'artifacts';
+      docId?: string;
+      kindFilter?: string;
+      version?: number;
+      fromVersion?: number;
+    }
   | { kind: 'side-chat'; id: string }
   | { kind: 'browser'; id: string; url: string; title?: string }
   | { kind: 'trace'; id: string; title?: string; dedupeKey?: string }
@@ -232,7 +238,13 @@ export function openFileBrowser(state: SideTabsState, opts?: { replace?: string 
 
 export function openArtifactsTab(
   state: SideTabsState,
-  opts?: { docId?: string; kindFilter?: string; replace?: string },
+  opts?: {
+    docId?: string;
+    kindFilter?: string;
+    replace?: string;
+    version?: number;
+    fromVersion?: number;
+  },
 ): SideTabsState {
   return openPage(
     state,
@@ -240,6 +252,7 @@ export function openArtifactsTab(
       kind: 'artifacts',
       ...(opts?.docId ? { docId: opts.docId } : {}),
       ...(opts?.kindFilter ? { kindFilter: opts.kindFilter } : {}),
+      ...(opts?.version ? { version: opts.version, fromVersion: opts.fromVersion } : {}),
     },
     opts,
   );

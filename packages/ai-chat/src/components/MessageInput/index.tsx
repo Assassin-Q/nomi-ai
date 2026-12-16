@@ -17,6 +17,7 @@ import {
   useAiChatActions,
   useAiChatSelector,
 } from '../../contexts/aiChatStore';
+import { useLibrary } from '../../contexts/ArtifactLibrary';
 import { useManagedRuntime } from '../../contexts/ManagedRuntimeContext';
 import { useComposerDraftBinding } from '../../hooks/useComposerDraftBinding';
 import { useNextDelegate } from '../../hooks/useNextDelegate';
@@ -65,6 +66,7 @@ import {
   editJoinableRolePrompt,
   toggleJoinableWithRolePrompt,
 } from '../../utils/joinableRolePrompt';
+import { ArtifactComposer } from '../AssetLibrary/ArtifactComposer';
 import { PermissionTip } from '../EndpointControls';
 import { ErrorHint } from '../ErrorHint';
 import { ComposerChangesPill } from '../SessionWorkspace/ComposerChangesPill';
@@ -106,6 +108,7 @@ export const COMPOSER_MAX_HEIGHT_PX = 240;
 
 const MessageInputImpl: React.FC<MessageInputProps> = ({
   onBeforeSend,
+  artifactChat,
   onSend,
   busyOverride,
   imageCapability,
@@ -145,6 +148,9 @@ const MessageInputImpl: React.FC<MessageInputProps> = ({
   const [localDraftStore] = useState(createComposerDraftStore);
   const activeDraftStore = draftStore ?? localDraftStore;
   const activeDraftKey = draftKey ?? SHARED_UNSENT;
+  const library = useLibrary();
+  const [picker, setPicker] = useState<string>();
+  const pickerKey = JSON.stringify([activeDraftKey, library?.sessionId, library?.projectId]);
   // 锁住的草稿（放回等确认期间）：这个输入栏读写它自己的那份，不改已经交出去的那份
   const {
     text: rawDraft,
@@ -361,6 +367,12 @@ const MessageInputImpl: React.FC<MessageInputProps> = ({
   const handleSend = createSendHandler(
     {
       actions,
+      library: artifactChat ? library : null,
+      currentSession: () => chatStore.get()?.ipcClient?.ensureConversationId?.(),
+      canRestore: () => {
+        const draft = activeDraftStore.read(activeDraftKey);
+        return !draft.text && !draft.images.length && !draft.files.length;
+      },
       conversationId: () => viewConvoId ?? chatStore.get()?.ipcClient?.ensureConversationId?.(),
       onBeforeSend,
       onSend,
@@ -528,6 +540,7 @@ const MessageInputImpl: React.FC<MessageInputProps> = ({
   const allCommands = buildAllCommands(
     {
       onAttach: () => fileInputRef.current?.click(),
+      onArtifacts: artifactChat && library?.enabled ? () => setPicker(pickerKey) : undefined,
       onProvidersClick,
       onDesktopClick,
       onHubClick,
@@ -888,6 +901,14 @@ const MessageInputImpl: React.FC<MessageInputProps> = ({
             onView={setViewing}
             onRemoveImage={(id) => setImages((c) => c.filter((x) => x.id !== id))}
             onRemoveFile={(id) => setFiles((c) => c.filter((x) => x.id !== id))}
+          />
+        )}
+        {artifactChat && library && (
+          <ArtifactComposer
+            key={pickerKey}
+            open={picker === pickerKey}
+            close={() => setPicker(undefined)}
+            recent={!rawDraft && !contextMessages?.length && !images.length && !files.length}
           />
         )}
         <ComposerReferenceLinks

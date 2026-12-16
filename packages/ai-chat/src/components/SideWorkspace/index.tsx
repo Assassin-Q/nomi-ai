@@ -12,6 +12,7 @@ import { t } from '@nomi-ai/ui';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import type { SplitWidth } from '../../app/useSplitWidths';
+import { useLibrary } from '../../contexts/ArtifactLibrary';
 import { useHarnessTabs } from '../../contexts/HarnessTabsContext';
 import { useResourceContext } from '../../contexts/ResourceContext';
 import { useSubagentPane } from '../../contexts/SubagentPaneContext';
@@ -510,6 +511,7 @@ export const SideWorkspace: React.FC<{
 }) => {
   const resource = useResourceContext();
   const { fillComposer } = useChangesUi();
+  const library = useLibrary();
   const harness = useHarnessTabs();
   const { isDev } = useChatMode();
   const activeCliTabId = isDev && harness.isCliTab ? (harness.activeTab?.id ?? null) : null;
@@ -593,7 +595,9 @@ export const SideWorkspace: React.FC<{
                   hasSessionTrace={messages.length > 0}
                   onOpenChanges={() => model.openChanges?.({ replace: key })}
                   onOpenFiles={() => model.openFileBrowser?.({ replace: key })}
-                  onOpenArtifacts={() => model.openArtifacts?.({ replace: key })}
+                  onOpenArtifacts={
+                    library?.enabled ? () => model.openArtifacts?.({ replace: key }) : undefined
+                  }
                   onOpenSideChat={() => void model.openSideChat?.({ fresh: true, replace: key })}
                   onOpenTrace={() =>
                     void model.openTrace?.(
@@ -675,10 +679,13 @@ export const SideWorkspace: React.FC<{
                   fallback={<div className={styles.terminalLoading} hidden={hidden} />}
                 >
                   <LazyArtifactsTab
+                    key={JSON.stringify([page.docId, page.version, page.fromVersion])}
                     hidden={hidden}
-                    sessionId={model.scope || null}
+                    sessionId={library?.sessionId || model.scope || null}
                     projectId={projectId}
                     initialDocId={page.docId}
+                    version={page.version}
+                    fromVersion={page.fromVersion}
                     initialKindFilter={page.kindFilter}
                     onOpenPluginStudio={(target) => model.openPluginStudio?.(target)}
                     onComposeText={fillComposer}

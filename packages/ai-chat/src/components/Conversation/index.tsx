@@ -23,6 +23,7 @@ import React, {
   type CSSProperties,
 } from 'react';
 
+import { useDeliveryDocs, useLibrary } from '../../contexts/ArtifactLibrary';
 import {
   getConversationFontSize,
   subscribeConversationFontSize,
@@ -38,6 +39,7 @@ import { timeLabels } from '../../utils/convTime';
 import { activeFocusSliceStart, resolveStageFocusTitle } from '../../utils/focusSummary';
 import { activeStageStartedAt, countActiveLiveSteps } from '../../utils/minimalTurn';
 import { buildTimeline, reduceTraceCached } from '../../utils/toolTrace';
+import { DocumentDeliveries } from '../AssetLibrary/DocumentDeliveries';
 import { SystemCardView } from '../SystemCards';
 
 import { AgentsByCallContext, agentsByCall } from './agentContext';
@@ -345,6 +347,7 @@ export interface ConversationViewProps {
 }
 
 const ConversationInner: React.FC<ConversationViewProps> = ({
+  scopeId,
   messages,
   live,
   phase,
@@ -369,6 +372,9 @@ const ConversationInner: React.FC<ConversationViewProps> = ({
   onFetchEarlier,
 }) => {
   const fontSize = useSyncExternalStore(subscribeConversationFontSize, getConversationFontSize);
+  const library = useLibrary();
+  const artifactSession = library && scopeId?.startsWith('nomi:') ? scopeId.slice(5) : undefined;
+  const documents = useDeliveryDocs(artifactSession);
   const transcriptView = useTranscriptViewMode();
   const scrollRef = useRef<HTMLDivElement>(null);
   const agentMap = useMemo(() => agentsByCall(live?.agents), [live?.agents]);
@@ -1033,6 +1039,9 @@ const ConversationInner: React.FC<ConversationViewProps> = ({
                         />
                       ) : (
                         <AssistantMessage
+                          artifactSession={
+                            artifactSession === library?.sessionId ? artifactSession : undefined
+                          }
                           message={m}
                           userPrompt={turn.messages.find((x) => x.role === 'user')?.text}
                           timeLabel={labels.get(m.id)}
@@ -1046,6 +1055,13 @@ const ConversationInner: React.FC<ConversationViewProps> = ({
                     </React.Fragment>
                   ))}
                   {i === turns.length - 1 && liveNode}
+                  {artifactSession && documents.length > 0 && (
+                    <DocumentDeliveries
+                      sessionId={artifactSession}
+                      docs={documents}
+                      messages={turn.messages}
+                    />
+                  )}
                 </section>
               );
             })}

@@ -704,7 +704,16 @@ func InstallConversationRuntimeFull(router *contract.Router, s *convstore.Store,
 				}
 			}
 		}
+		var refs string
+		if len(in.ArtifactRefs) > 0 {
+			raw, err := json.Marshal(in.ArtifactRefs)
+			if err != nil {
+				return gen.ConversationsRuntimeSendOutputT{}, badInput(err)
+			}
+			refs = string(raw)
+		}
 		token, err := sendWithStaleHeal(ctx, registry, in.Id, cr.Request{
+			ArtifactRefs:  refs,
 			MessageID:     in.MessageId,
 			TurnID:        in.TurnId,
 			Text:          in.Text,

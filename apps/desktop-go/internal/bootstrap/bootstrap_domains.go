@@ -398,6 +398,11 @@ func (a *bootstrapApp) initDomains() {
 				if extra, ok := options["extra"].(map[string]any); ok {
 					conv, _ = extra["conversationId"].(string)
 				}
+				if !side && (method == "agentStream" || method == "stream") && options["role"] == "chat" {
+					if err := a.bundle.Studio.PrepareArtifacts(options, method == "agentStream"); err != nil {
+						return err
+					}
+				}
 				if !side && method == "agentStream" && options["role"] == "chat" {
 					applySwarmCoordinatorHint(options, conv)
 					if a.b8.Tasks != nil && tools.Sticky(conv, "dispatch-hint", igtools.DispatchRelevantFor(options["messages"])) {

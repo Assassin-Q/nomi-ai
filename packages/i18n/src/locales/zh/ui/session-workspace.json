@@ -547,13 +547,11 @@
   "ui.session-workspace.artifacts-revisions": "版本历史",
   "ui.session-workspace.artifacts-restore": "恢复此版本",
   "ui.session-workspace.artifacts-restore-confirm": "确定将产物恢复到 v{0} 吗？",
-  "ui.session-workspace.artifacts-accept-changes": "接受改动",
+  "ui.session-workspace.artifacts-accept-changes": "确认改动",
   "ui.session-workspace.artifacts-changed": "有改动",
   "ui.session-workspace.artifacts-changed-count": "{0} 项有改动",
   "ui.session-workspace.artifacts-comments": "批注",
   "ui.session-workspace.artifacts-comments-count": "{0} 条批注",
   "ui.session-workspace.artifacts-items-count": "{0} 项内容",
-  "ui.session-workspace.artifacts-attach": "引用到对话",
-  "ui.session-workspace.artifacts-delete-title": "删除产物？",
-  "ui.session-workspace.artifacts-delete-confirm": "确定删除产物「{0}」吗？此操作无法撤销。"
+  "ui.session-workspace.artifacts-attach": "引用到对话"
 }

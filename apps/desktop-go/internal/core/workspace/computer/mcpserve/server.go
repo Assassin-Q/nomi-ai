@@ -404,6 +404,9 @@ func (s *Server) handle(sess *session, req rpcReq) (any, *rpcErr) {
 	case "tools/list":
 		list := []any{}
 		for _, d := range s.visible(sess) {
+			if strings.HasPrefix(d.Name, "studio_") && !tools.IsAvailable(d) {
+				continue
+			}
 			var schema any = map[string]any{"type": "object"}
 			if d.Input != nil {
 				schema = json.RawMessage(u.Stringify(d.Input))

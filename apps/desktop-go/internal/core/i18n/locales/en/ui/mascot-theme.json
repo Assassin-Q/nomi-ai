@@ -245,7 +245,7 @@
   "ui.mascot-theme.island-debug-running-title": "Generating images…",
   "ui.mascot-theme.island-debug-running-body": "About 10 seconds",
   "ui.mascot-theme.island-debug-done-title": "Task done",
-  "ui.mascot-theme.island-debug-done-body": "4 images generated and saved to the asset library",
+  "ui.mascot-theme.island-debug-done-body": "4 images generated and saved to the artifact library",
   "ui.mascot-theme.island-debug-failed-title": "The task ran into a problem",
   "ui.mascot-theme.island-debug-failed-body": "The model call failed; retrying…",
   "ui.mascot-theme.island-debug-attention-title": "Claude Code (fix login)",

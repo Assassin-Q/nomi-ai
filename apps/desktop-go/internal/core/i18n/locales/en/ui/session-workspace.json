@@ -547,13 +547,11 @@
   "ui.session-workspace.artifacts-revisions": "Revisions",
   "ui.session-workspace.artifacts-restore": "Restore",
   "ui.session-workspace.artifacts-restore-confirm": "Restore artifact to v{0}?",
-  "ui.session-workspace.artifacts-accept-changes": "Accept changes",
+  "ui.session-workspace.artifacts-accept-changes": "Mark as reviewed",
   "ui.session-workspace.artifacts-changed": "Changed",
   "ui.session-workspace.artifacts-changed-count": "{0} changed",
   "ui.session-workspace.artifacts-comments": "Comments",
   "ui.session-workspace.artifacts-comments-count": "{0} comments",
   "ui.session-workspace.artifacts-items-count": "{0} items",
-  "ui.session-workspace.artifacts-attach": "Attach to chat",
-  "ui.session-workspace.artifacts-delete-title": "Delete artifact?",
-  "ui.session-workspace.artifacts-delete-confirm": "Delete artifact \"{0}\"? This cannot be undone."
+  "ui.session-workspace.artifacts-attach": "Attach to chat"
 }

@@ -12,8 +12,10 @@ import { usePluginPagesHost } from '../components/PluginPages';
 import type { SubagentPaneActions } from '../components/SubagentPane';
 import { useTasksHost } from '../components/Tasks';
 import { selectFirstMessageId, useAiChatSelector } from '../contexts/aiChatStore';
+import { useLibraryPlugin } from '../contexts/ArtifactLibrary';
 import { useHarnessTabs } from '../contexts/HarnessTabsContext';
-import type { StudioDocIndexEntry } from '../services/studio';
+import { useSubagentPane } from '../contexts/SubagentPaneContext';
+import { findPluginForStudioType, type StudioDocIndexEntry } from '../services/studio';
 
 export type MainPage = 'tasks' | 'assets' | 'fleet' | 'bots' | `plugin:${string}`;
 
@@ -22,9 +24,29 @@ export function useMainPages(
   onNavigate?: () => void,
   inactive = false,
   paneActions?: SubagentPaneActions,
-  onOpenStudioDoc?: (doc: StudioDocIndexEntry) => void,
 ) {
   const [activePage, setActivePage] = useState<MainPage | null>(null);
+  const { enabled, plugin, safeMode } = useLibraryPlugin();
+  const pane = useSubagentPane();
+  const onOpenStudioDoc = useCallback(
+    (doc: StudioDocIndexEntry) => {
+      const editor = !safeMode && findPluginForStudioType(doc.studioType);
+      if (editor && pane?.openPluginStudio) {
+        pane.openPluginStudio({
+          pluginId: editor.pluginId,
+          studioType: doc.studioType,
+          docId: doc.id,
+          title: doc.title,
+        });
+      } else pane?.openArtifacts({ docId: doc.id });
+    },
+    [safeMode, pane],
+  );
+  if (!enabled && activePage === 'assets') setActivePage(null);
+  const openLibrary = useCallback(() => {
+    onNavigate?.();
+    setActivePage('assets');
+  }, [onNavigate]);
 
   // 切到别的会话 / 标签时回到对话（统一收敛于单一状态机）
   const first = useAiChatSelector(selectFirstMessageId);
@@ -44,10 +66,10 @@ export function useMainPages(
     () => ({
       open: activePage === 'assets',
       navActive: navActive && activePage === 'assets',
-      onOpen: () => setActivePage('assets'),
+      onOpen: openLibrary,
       onClose: leave,
     }),
-    [activePage, navActive, leave],
+    [activePage, navActive, leave, openLibrary],
   );
   const tasksControl = useMemo(
     () => ({
@@ -88,7 +110,7 @@ export function useMainPages(
     [pluginOpenKey, navActive, leave],
   );
 
-  const assets = useAssetLibraryHost(true, assetsControl, onOpenStudioDoc);
+  const assets = useAssetLibraryHost(true, assetsControl, onOpenStudioDoc, enabled);
   // 任务页：旧的提醒 / 定时点开进日程面板
   const tasks = useTasksHost(true, onOpenSchedule, paneActions, tasksControl);
   // Agent 看板：导航栏一项 + 标题栏负载指示（docs/development/agent-board.md）
@@ -151,6 +173,8 @@ export function useMainPages(
       botsList: bots.sidebarBots,
       activeBotId: bots.activeBotId,
       onOpenTasks: tasksSummary.show,
+      onOpenLibrary: enabled ? assetsControl.onOpen : undefined,
+      libraryPinned: plugin?.settings?.pinned !== false,
       onOpenFleet: openFleet,
       onOpenBots: openBots,
       onOpenBotChat: bots.openCreateBot ? bots.openBotChat : undefined,
@@ -158,6 +182,9 @@ export function useMainPages(
     }),
     [
       openPage,
+      assetsControl,
+      enabled,
+      plugin,
       tasksSummary.needsYou,
       tasksSummary.running,
       tasksSummary.show,
@@ -182,5 +209,6 @@ export function useMainPages(
     fleetIndicator: fleet.indicator,
     openTask: tasks.openTask,
     openAsset: assets.openAsset,
+    openLibrary,
   };
 }

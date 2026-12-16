@@ -13,6 +13,7 @@ import {
   useAiChatActions,
   useAiChatSelector,
 } from '../../contexts/aiChatStore';
+import { useLibraryPlugin } from '../../contexts/ArtifactLibrary';
 import { useHarnessTabs } from '../../contexts/HarnessTabsContext';
 import { useSessionPanes } from '../../contexts/SessionPanesContext';
 import { useSubagentPane } from '../../contexts/SubagentPaneContext';
@@ -296,7 +297,8 @@ const SessionArtifactsToggle: React.FC<{
 }> = ({ sessionId, bubbleClassName }) => {
   const pane = useSubagentPane();
   const studioSummary = useStudioSummary();
-  const { items: images } = useAssets(hasTransport() && !!sessionId);
+  const { enabled } = useLibraryPlugin();
+  const { items: images } = useAssets(enabled && hasTransport() && !!sessionId);
   const count = useMemo(() => {
     const norm = normalizeArtifactSessionId(sessionId);
     if (!norm) return 0;
@@ -310,7 +312,7 @@ const SessionArtifactsToggle: React.FC<{
     return studioCount + imgCount;
   }, [sessionId, studioSummary.bySession, images]);
 
-  if (!pane?.openArtifacts || !hasTransport()) return null;
+  if (!enabled || !count || !pane?.openArtifacts || !hasTransport()) return null;
   const label = t('ui.session-workspace.artifacts-tab');
   return (
     <Tooltip placement="bottom" content={label} bubbleClassName={bubbleClassName}>

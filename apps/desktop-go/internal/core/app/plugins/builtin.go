@@ -1,6 +1,7 @@
 package plugins
 
 import (
+	"embed"
 	"fmt"
 	"io/fs"
 	"os"
@@ -9,10 +10,37 @@ import (
 	"time"
 )
 
+const LibraryID = "nomi.artifact-library"
+
+//go:embed library/manifest.json
+var library embed.FS
+
+func (s *Service) RegisterLibrary() error {
+	fsys, err := fs.Sub(library, "library")
+	if err != nil {
+		return err
+	}
+	_, err = s.registerBuiltinFS(fsys, true)
+	return err
+}
+
+func (s *Service) LibraryState() (enabled, automatic bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	p := s.plugins[LibraryID]
+	manual, _ := p.Settings["manualOnly"].(bool)
+	enabled = p.Builtin && p.Enabled && p.Error == "" && !s.IsSafeMode()
+	return enabled, enabled && !manual
+}
+
 // RegisterBuiltinDir mounts an official bundled plugin directory owned by the host binary/package.
 // Unlike user-supplied DevPath entries, bundled plugins are trusted first-party code and remain
 // valid under marketplaceOnly mode while still preserving user enable/settings preferences.
 func (s *Service) RegisterBuiltinDir(dir string) (InstalledPlugin, error) {
+	return s.registerBuiltinDir(dir, false)
+}
+
+func (s *Service) registerBuiltinDir(dir string, isLibrary bool) (InstalledPlugin, error) {
 	if s == nil {
 		return InstalledPlugin{}, fmt.Errorf("%w: nil plugin service", ErrInvalid)
 	}
@@ -33,6 +61,9 @@ func (s *Service) RegisterBuiltinDir(dir string) (InstalledPlugin, error) {
 		return InstalledPlugin{}, err
 	}
 
+	if (m.ID == LibraryID) != isLibrary {
+		return InstalledPlugin{}, ErrInvalid
+	}
 	s.mu.Lock()
 	prev, existed := s.entries[m.ID]
 	// Preserve a user-installed Marketplace version if one already exists.
@@ -43,7 +74,11 @@ func (s *Service) RegisterBuiltinDir(dir string) (InstalledPlugin, error) {
 	}
 
 	enabled := !(existed && prev.BuiltinDisabled)
+	if isLibrary {
+		enabled = prev.BuiltinChoice != nil && *prev.BuiltinChoice
+	}
 	entry := registryEntry{
+		BuiltinChoice:      prev.BuiltinChoice,
 		ID:                 m.ID,
 		Enabled:            enabled,
 		Settings:           cloneSettings(prev.Settings),
@@ -85,6 +120,10 @@ func (s *Service) RegisterBuiltinDir(dir string) (InstalledPlugin, error) {
 // RegisterBuiltinFS materializes an embedded builtin plugin FS under <root>/builtin/<id>@<version>
 // and registers it as a first-party builtin plugin.
 func (s *Service) RegisterBuiltinFS(fsys fs.FS) (InstalledPlugin, error) {
+	return s.registerBuiltinFS(fsys, false)
+}
+
+func (s *Service) registerBuiltinFS(fsys fs.FS, isLibrary bool) (InstalledPlugin, error) {
 	if s == nil || fsys == nil {
 		return InstalledPlugin{}, fmt.Errorf("%w: invalid builtin fs", ErrInvalid)
 	}
@@ -96,6 +135,9 @@ func (s *Service) RegisterBuiltinFS(fsys fs.FS) (InstalledPlugin, error) {
 	if err != nil {
 		return InstalledPlugin{}, err
 	}
+	if (m.ID == LibraryID) != isLibrary {
+		return InstalledPlugin{}, ErrInvalid
+	}
 	destDir := filepath.Join(s.root, "builtin", m.ID+"@"+m.Version)
 	if err := os.RemoveAll(destDir); err != nil {
 		return InstalledPlugin{}, err
@@ -103,7 +145,7 @@ func (s *Service) RegisterBuiltinFS(fsys fs.FS) (InstalledPlugin, error) {
 	if err := copyEmbedFS(fsys, destDir); err != nil {
 		return InstalledPlugin{}, err
 	}
-	return s.RegisterBuiltinDir(destDir)
+	return s.registerBuiltinDir(destDir, isLibrary)
 }
 
 func copyEmbedFS(fsys fs.FS, dest string) error {

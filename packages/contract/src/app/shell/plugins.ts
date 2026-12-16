@@ -93,6 +93,7 @@ export const PluginResolvedStudio = z.object({
 });
 
 export const InstalledPlugin = z.object({
+  builtin: z.boolean().optional(),
   id: z.string(),
   manifest: PluginManifest,
   enabled: z.boolean(),

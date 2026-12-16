@@ -22,6 +22,7 @@ import {
 } from '../../services/promptHooks';
 import { stopReplySpeech } from '../../services/replySpeech';
 import type { ImageAttachment } from '../../services/screenClient';
+import type { ArtifactRef } from '../../services/studio';
 import type { ChatMessage } from '../../types/chat';
 import type { IPCClient } from '../../types/ipc';
 import {
@@ -113,6 +114,7 @@ export async function prepareManagedTurnExtras(
 }
 
 export interface ManagedSendParams {
+  artifactRefs?: ArtifactRef[];
   client: IPCClient;
   turn: ConversationTurn & { convoId: string };
   reqId: string;
@@ -139,6 +141,7 @@ export interface ManagedSendParams {
  */
 
 export async function runManagedSend({
+  artifactRefs,
   client,
   turn,
   reqId,
@@ -234,6 +237,7 @@ export async function runManagedSend({
 
   try {
     await client.sendManagedConversation(turn.convoId, content, onUpdate, signal, {
+      ...(artifactRefs?.length ? { artifactRefs } : {}),
       messageId,
       ...(systemExtra?.trim() ? { systemExtra } : {}),
       ...(customAgentId ? { customAgentId, customAgentVars } : {}),
@@ -295,6 +299,7 @@ export interface ManagedStreamSendParams {
   content: string;
   images?: ImageAttachment[];
   override?: { history: ChatMessage[]; backgroundFollowUp?: boolean };
+  artifactRefs?: ManagedSendParams['artifactRefs'];
   controller: AbortController;
   stateRef: MutableRefObject<AiChatState>;
   dispatch: Dispatch<AiChatAction>;
@@ -457,6 +462,7 @@ export function buildManagedHandoffSnapshot(
 
 /** 托管主对话的流式发送入口（含附件能力校验与 data URL 编码） */
 export async function runManagedStreamSend({
+  artifactRefs,
   client,
   turn,
   reqId,
@@ -544,6 +550,7 @@ export async function runManagedStreamSend({
     turn,
     reqId,
     content: sendContent,
+    artifactRefs,
     images,
     encodedImages,
     systemExtra,

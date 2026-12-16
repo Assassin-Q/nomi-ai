@@ -81,7 +81,30 @@ export const StudioEdgeSchema = z.object({
   label: z.string().optional(),
 });
 
+export const ArtifactReference = z.object({
+  docId: z.string().min(1).max(128),
+  version: z.number().int().positive(),
+  intent: z.enum(['reference', 'edit', 'derive']),
+});
+
+const artifactFields = {
+  contentVersion: z.number().int().optional(),
+  deliveries: z
+    .array(
+      z.object({
+        sessionId: z.string(),
+        messageId: z.string(),
+        action: z.enum(['save', 'create', 'edit', 'reference', 'derive']),
+        fromVersion: z.number().int().optional(),
+        version: z.number().int(),
+        source: ArtifactReference.optional(),
+      }),
+    )
+    .optional(),
+};
+
 export const StudioDocumentSchema = z.object({
+  ...artifactFields,
   id: z.string(),
   studioType: z.string(),
   title: z.string(),
@@ -103,6 +126,7 @@ export const StudioDocViewSchema = z.object({
 });
 
 export const StudioDocIndexEntrySchema = z.object({
+  ...artifactFields,
   id: z.string(),
   studioType: z.string(),
   title: z.string(),
@@ -154,6 +178,7 @@ export const StudioItemWithPayloadSchema = z.object({
 });
 
 export const StudioRevisionSchema = z.object({
+  contentVersion: z.number().int().optional(),
   revision: z.number().int(),
   author: z.string(),
   summary: z.string(),
@@ -225,6 +250,18 @@ export const StudioHandoffResultSchema = z.object({
 });
 
 export const studioProcedures = {
+  'studio.saveAnswer': {
+    kind: 'mutation',
+    input: z.object({
+      sessionId: z.string().min(1).max(256),
+      messageId: z.string().min(1).max(256),
+      markdown: z.string().min(1).max(1048576),
+      title: z.string().min(1).max(256),
+    }),
+    output: StudioDocumentSchema,
+    surfaces: CHAT_AND_SETTINGS,
+    dangerous: true,
+  },
   'studio.listDocs': {
     kind: 'query',
     input: z
@@ -232,6 +269,7 @@ export const studioProcedures = {
         projectId: z.string().optional(),
         sessionId: z.string().optional(),
         studioType: z.string().optional(),
+        includeReferences: z.boolean().optional(),
       })
       .optional(),
     output: z.array(StudioDocIndexEntrySchema),
@@ -239,7 +277,11 @@ export const studioProcedures = {
   },
   'studio.getDoc': {
     kind: 'query',
-    input: z.object({ docId: z.string(), includePayloads: z.boolean().optional() }),
+    input: z.object({
+      docId: z.string(),
+      includePayloads: z.boolean().optional(),
+      version: z.number().int().positive().optional(),
+    }),
     output: StudioDocViewSchema,
     surfaces: CHAT_AND_SETTINGS,
   },

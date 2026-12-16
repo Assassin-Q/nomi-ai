@@ -271,3 +271,48 @@ func TestStudioContractAndBridgeRoundTrip(t *testing.T) {
 		t.Fatalf("restored doc: %v %s %s", ok, code, payload)
 	}
 }
+func TestLibrarySaveAndReadViaContract(t *testing.T) {
+	r := contract.NewRouter()
+	bundle := shellhandlers.Install(shellhandlers.Deps{UserData: t.TempDir(), Router: r})
+	procs.Install(r)
+	ch := make(chan contract.ServerFrame, 64)
+	s := r.NewSession(context.Background(), contract.Caller{Surface: "chat"}, func(f contract.ServerFrame) { ch <- f })
+	defer s.Close()
+	if _, err := bundle.Conversations.Put(json.RawMessage(`{"id":"chat_a","backend":"nomi"}`), nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	save := map[string]any{"sessionId": "chat_a", "messageId": "m1", "title": "Plan", "markdown": "# Plan\n5000"}
+	if out := callRouterRPC(t, s, ch, "off", "studio.saveAnswer", save); out.T != "err" {
+		t.Fatal("save allowed before opt-in")
+	}
+	toggle := func(id string, on bool) {
+		t.Helper()
+		if out := callRouterRPC(t, s, ch, id, "plugins.setEnabled", map[string]any{"id": "nomi.artifact-library", "enabled": on}); out.T != "res" {
+			t.Fatalf("toggle: %+v", out)
+		}
+	}
+	toggle("enable", true)
+	result := callRouterRPC(t, s, ch, "save", "studio.saveAnswer", save)
+	if result.T != "res" {
+		t.Fatalf("save: %+v", result)
+	}
+	data, _ := json.Marshal(result.Output)
+	var doc struct {
+		ID             string
+		ContentVersion int
+		Deliveries     []struct{ MessageID string }
+	}
+	if err := json.Unmarshal(data, &doc); err != nil || doc.ContentVersion != 1 || len(doc.Deliveries) != 1 || doc.Deliveries[0].MessageID != "m1" {
+		t.Fatalf("invalid delivery: %s %v", data, err)
+	}
+	toggle("disable", false)
+	if err := bundle.Conversations.Delete("chat_a"); err != nil {
+		t.Fatal(err)
+	}
+	view := callRouterRPC(t, s, ch, "preview", "studio.getDoc", map[string]any{"docId": doc.ID, "version": 1, "includePayloads": true})
+	data, _ = json.Marshal(view.Output)
+	var snapshot struct{ Payloads map[string]string }
+	if err := json.Unmarshal(data, &snapshot); err != nil || snapshot.Payloads["body"] != "# Plan\n5000" {
+		t.Fatalf("invalid snapshot: %s %v", data, err)
+	}
+}

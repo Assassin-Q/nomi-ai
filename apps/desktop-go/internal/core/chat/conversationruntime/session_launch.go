@@ -127,7 +127,7 @@ func (c *Session) launch(a *activeAttempt) error {
 		c.mu.Unlock()
 		return err
 	}
-	request := RuntimeRequest{Token: a.token, NativeSessionID: recovered.NativeSessionID, Plan: clonePlan(plan), Images: append([]string(nil), a.request.Images...), SystemExtra: a.request.SystemExtra, ModelOverride: a.request.ModelOverride}
+	request := RuntimeRequest{Token: a.token, NativeSessionID: recovered.NativeSessionID, Plan: clonePlan(plan), Images: append([]string(nil), a.request.Images...), SystemExtra: a.request.SystemExtra, ModelOverride: a.request.ModelOverride, MessageID: a.request.MessageID, ArtifactRefs: a.request.ArtifactRefs}
 	c.mu.Unlock()
 	// The per-attempt gate prevents a late Start racing AFTER a confirmed Cancel.
 	// Cancel first invalidates the token and context, then waits on this gate.

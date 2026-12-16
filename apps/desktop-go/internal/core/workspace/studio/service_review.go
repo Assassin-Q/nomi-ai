@@ -43,19 +43,28 @@ func (s *Service) computeSummaryLocked() StudioSummary {
 			}
 			byProj[entry.ProjectID] = b
 		}
-		if entry.SessionID != "" {
-			b := bySess[entry.SessionID]
+		sessions := map[string]bool{strings.TrimPrefix(entry.SessionID, "nomi:"): true}
+		for _, d := range entry.Deliveries {
+			if d.Action != "reference" {
+				sessions[strings.TrimPrefix(d.SessionID, "nomi:")] = true
+			}
+		}
+		for session := range sessions {
+			if session == "" {
+				continue
+			}
+			b := bySess[session]
 			b.DocCount++
 			b.ItemCount += entry.ItemCount
 			b.ChangedCount += entry.ChangedCount
 			b.OpenComments += entry.OpenComments
-			if entry.UpdatedAt >= sessLatest[entry.SessionID] {
-				sessLatest[entry.SessionID] = entry.UpdatedAt
+			if entry.UpdatedAt >= sessLatest[session] {
+				sessLatest[session] = entry.UpdatedAt
 				b.LatestDocID = entry.ID
 				b.LatestStudioType = entry.StudioType
 				b.LatestTitle = entry.Title
 			}
-			bySess[entry.SessionID] = b
+			bySess[session] = b
 		}
 	}
 	return StudioSummary{

@@ -173,3 +173,23 @@ func TestRegisterBuiltinFSAndDevDirPrecedence(t *testing.T) {
 		t.Fatalf("expected dev dir %q to override embedded FS, got %q", realDevDir, gotRoot)
 	}
 }
+func TestLibraryOptIn(t *testing.T) {
+	root := t.TempDir()
+	for _, want := range []bool{false, true, false} {
+		s := NewMarketplaceOnly(root, nil)
+		if err := s.RegisterLibrary(); err != nil {
+			t.Fatal(err)
+		}
+		if enabled, auto := s.LibraryState(); enabled != want || auto != want {
+			t.Fatalf("want enabled=%v, got %v/%v", want, enabled, auto)
+		}
+		s.SetSafeMode(true)
+		if enabled, _ := s.LibraryState(); enabled {
+			t.Fatal("enabled in safe mode")
+		}
+		s.SetSafeMode(false)
+		if _, err := s.SetEnabled(LibraryID, !want); err != nil {
+			t.Fatal(err)
+		}
+	}
+}

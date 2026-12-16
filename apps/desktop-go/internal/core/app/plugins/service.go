@@ -43,6 +43,7 @@ var ErrPermissionRequired = errors.New("plugin requires permission confirmation 
 var ErrMarketplaceRequired = errors.New("plugin must be installed from the marketplace")
 
 type InstalledPlugin struct {
+	Builtin                    bool                `json:"builtin,omitempty"`
 	RuntimeRevision            string              `json:"runtimeRevision"`
 	MarketplaceSourceID        string              `json:"marketplaceSourceId,omitempty"`
 	RequiresMarketplaceInstall bool                `json:"requiresMarketplaceInstall,omitempty"`
@@ -75,6 +76,7 @@ type registryEntry struct {
 	GrantedPermissions  []string       `json:"grantedPermissions,omitempty"`
 	GrantedAt           int64          `json:"grantedAt,omitempty"`
 	BuiltinDisabled     bool           `json:"builtinDisabled,omitempty"`
+	BuiltinChoice       *bool          `json:"builtinChoice,omitempty"`
 	Builtin             bool           `json:"-"`
 	BuiltinDir          string         `json:"-"`
 }
@@ -459,6 +461,7 @@ func HasGrantedPermission(p InstalledPlugin, perm string) bool {
 
 func (s *Service) loadOne(entry registryEntry) InstalledPlugin {
 	p := InstalledPlugin{
+		Builtin:             entry.Builtin,
 		RuntimeRevision:     uuid.NewString(),
 		MarketplaceSourceID: entry.MarketplaceSourceID,
 		ID:                  entry.ID,
@@ -685,6 +688,9 @@ func (s *Service) installDataWithGuard(
 	if err != nil {
 		return InstalledPlugin{}, err
 	}
+	if manifest.ID == LibraryID {
+		return InstalledPlugin{}, ErrInvalid
+	}
 
 	if err := os.MkdirAll(s.tmpDir(), 0o700); err != nil {
 		return InstalledPlugin{}, err
@@ -803,6 +809,9 @@ func (s *Service) MountDevDir(dir string) (InstalledPlugin, error) {
 	m, err := readManifestDir(absDir)
 	if err != nil {
 		return InstalledPlugin{}, err
+	}
+	if m.ID == LibraryID {
+		return InstalledPlugin{}, ErrInvalid
 	}
 
 	s.mu.Lock()

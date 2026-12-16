@@ -319,6 +319,7 @@ export const ActiveChatColumn: React.FC<ActiveChatColumnProps> = ({
           )}
           <MessageInput
             {...inputModeProps}
+            artifactChat={slashBackend === 'nomi'}
             disabled={sendMismatch}
             floating={covered}
             compact={covered}

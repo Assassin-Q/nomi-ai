@@ -11,6 +11,8 @@ import (
 )
 
 type Options struct {
+	LibraryState       func() (enabled, automatic bool)
+	SessionProject     func(string) (string, bool)
 	UserData           string
 	ResolveProjectRoot func(projectID string) string
 	OnDocChanged       func(DocChangedEvent)
@@ -20,9 +22,10 @@ type Options struct {
 }
 
 type ListFilter struct {
-	ProjectID  string `json:"projectId,omitempty"`
-	SessionID  string `json:"sessionId,omitempty"`
-	StudioType string `json:"studioType,omitempty"`
+	IncludeReferences bool   `json:"includeReferences,omitempty"`
+	ProjectID         string `json:"projectId,omitempty"`
+	SessionID         string `json:"sessionId,omitempty"`
+	StudioType        string `json:"studioType,omitempty"`
 }
 
 type CreateDocInput struct {
@@ -77,12 +80,13 @@ type PatchItemsInput struct {
 }
 
 type ArrangeLayoutInput struct {
-	DocID   string  `json:"docId"`
-	PageID  string  `json:"pageId,omitempty"`
-	Mode    string  `json:"mode"` // grid | row | matrix
-	Columns int     `json:"columns,omitempty"`
-	GapX    float64 `json:"gapX,omitempty"`
-	GapY    float64 `json:"gapY,omitempty"`
+	ExpectedRevision int     `json:"expectedRevision,omitempty"`
+	DocID            string  `json:"docId"`
+	PageID           string  `json:"pageId,omitempty"`
+	Mode             string  `json:"mode"` // grid | row | matrix
+	Columns          int     `json:"columns,omitempty"`
+	GapX             float64 `json:"gapX,omitempty"`
+	GapY             float64 `json:"gapY,omitempty"`
 }
 
 type AddCommentInput struct {
@@ -158,6 +162,7 @@ func (s *Service) nowMs() int64 {
 func buildDocIndexEntry(dir string, doc StudioDocument) StudioDocIndexEntry {
 	changed, openComments := docStats(doc)
 	return StudioDocIndexEntry{
+		ArtifactMeta: doc.ArtifactMeta,
 		ID:           doc.ID,
 		StudioType:   doc.StudioType,
 		Title:        doc.Title,
@@ -287,16 +292,7 @@ func (s *Service) AuthorizeDocScope(docID, projectID, sessionID string) (StudioD
 	if err != nil {
 		return StudioDocument{}, err
 	}
-	reqProj := strings.TrimSpace(projectID)
-	reqSess := strings.TrimSpace(sessionID)
-	if reqProj != "" {
-		if doc.ProjectID != reqProj {
-			return StudioDocument{}, ErrEscape
-		}
-		return doc, nil
-	}
-	// Without a project scope, project-bound documents are only accessible inside the same session.
-	if doc.ProjectID != "" && (reqSess == "" || doc.SessionID != reqSess) {
+	if doc.ProjectID != strings.TrimSpace(projectID) || !sameSession(sessionID, doc.SessionID) {
 		return StudioDocument{}, ErrEscape
 	}
 	return doc, nil
@@ -320,7 +316,7 @@ func (s *Service) ListDocs(filter ListFilter) []StudioDocIndexEntry {
 		if filter.ProjectID != "" && entry.ProjectID != filter.ProjectID {
 			continue
 		}
-		if filter.SessionID != "" && entry.SessionID != filter.SessionID {
+		if filter.SessionID != "" && !entry.participated(filter.SessionID, filter.IncludeReferences) {
 			continue
 		}
 		if filter.StudioType != "" && entry.StudioType != filter.StudioType {
@@ -412,12 +408,37 @@ func (s *Service) CreateDoc(in CreateDocInput) (StudioDocument, error) {
 }
 
 func (s *Service) GetDoc(docID string, includePayloads bool) (StudioDocView, error) {
+	return s.GetVersion(docID, 0, includePayloads)
+}
+
+func (s *Service) GetVersion(docID string, version int, includePayloads bool) (StudioDocView, error) {
 	s.ensureLoaded()
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	dir, doc, err := s.loadDocReadOnlyLocked(docID)
 	if err != nil {
 		return StudioDocView{}, err
+	}
+	if version > 0 && version != doc.ContentVersion {
+		found := false
+		for _, rev := range s.store.loadRevisions(dir, doc.HeadRevision) {
+			if rev.ContentVersion != version {
+				continue
+			}
+			doc.ContentVersion, doc.HeadRevision, doc.UpdatedAt = version, rev.Revision, rev.Timestamp
+			doc.Items = rev.ItemSnapshots
+			if doc.Items == nil {
+				doc.Items = map[string]StudioItem{}
+			}
+			doc.Pages = append([]StudioPage{}, rev.PagesSnapshot...)
+			doc.Edges = append([]StudioEdge{}, rev.EdgesSnapshot...)
+			doc.Annotations = []StudioAnnotation{}
+			found = true
+			break
+		}
+		if !found {
+			return StudioDocView{}, ErrNotFound
+		}
 	}
 	view := StudioDocView{Document: doc}
 	if includePayloads {

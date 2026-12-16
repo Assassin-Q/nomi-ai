@@ -13,6 +13,9 @@ export type StudioSummaryState = Awaited<ReturnType<AppClient['studio']['summary
 export type StudioBucketSummary = StudioSummaryState['byProject'][string];
 export type StudioDocIndexEntry = Awaited<ReturnType<AppClient['studio']['listDocs']>>[number];
 export type StudioDocView = Awaited<ReturnType<AppClient['studio']['getDoc']>>;
+export type ArtifactRef = NonNullable<
+  Parameters<AppClient['conversations']['runtimeSend']>[0]['artifactRefs']
+>[number];
 export type StudioRevision = Awaited<ReturnType<AppClient['studio']['listRevisions']>>[number];
 export type StudioDocChangedEvent = AppContract['events']['studio.docChanged']['_output'];
 export type StudioHandoffRequestedEvent =
@@ -151,6 +154,7 @@ export function resetStudioStoreForTests(): void {
 }
 
 export async function listStudioDocs(filter?: {
+  includeReferences?: boolean;
   projectId?: string;
   sessionId?: string;
   studioType?: string;

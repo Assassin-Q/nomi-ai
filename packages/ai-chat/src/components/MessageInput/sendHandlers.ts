@@ -1,6 +1,7 @@
 import { createLogger, t as tr } from '@nomi-ai/ui';
 
 import type { AiChatActionsValue } from '../../contexts/AiChatContext';
+import type { LibraryActions } from '../../contexts/ArtifactLibrary';
 import { persistComposerAttachments } from '../../services/conversationAttachments';
 import { joinFileAttachments, type FileAttachment } from '../../services/fileAttachments';
 import type { ImageAttachment } from '../../services/screenClient';
@@ -11,6 +12,9 @@ const log = createLogger('message-input');
 type PendingMode = 'steer' | 'queue';
 
 interface SendContext {
+  library?: LibraryActions | null;
+  currentSession?: () => string | undefined;
+  canRestore?: () => boolean;
   conversationId?: () => string | undefined;
   actions: AiChatActionsValue['actions'];
   onBeforeSend?: () => boolean;
@@ -55,6 +59,27 @@ export function createSendHandler(
           ? tr('ui.knowledge-local.please-take-a-look-at-these-files')
           : '');
     if (!trimmedMessage) return;
+    const library = ctx.library;
+    const refs = library?.refs;
+    if (
+      refs?.length &&
+      (!library?.enabled ||
+        ctx.busy ||
+        ctx.onSend ||
+        (ctx.kbMode && ctx.kbAvailable) ||
+        trimmedMessage.startsWith('/'))
+    ) {
+      ctx.setImgErr(
+        tr(
+          !library?.enabled
+            ? 'ui.media.artifact-enable'
+            : ctx.busy
+              ? 'ui.media.artifact-busy'
+              : 'ui.media.artifact-api-only',
+        ),
+      );
+      return;
+    }
 
     // 斜杠命令：原生命令 / 未知命令 / 自定义命令都在这里被接管；`//x` 转义成普通文字 `/x`
     if (ctx.slash && !images.length && !files.length && trimmedMessage.startsWith('/')) {
@@ -73,10 +98,17 @@ export function createSendHandler(
     // 文件附件拼在正文末尾，随文字一起走（排队也带上）
     let prepared = { files, images, imageNote: '' };
     try {
+      if (library && refs?.length) await library.validate();
       if (files.length || images.length)
         prepared = await persistComposerAttachments(ctx.conversationId?.(), files, images);
     } catch (error) {
+      if (refs?.length && !library?.isCurrent()) return;
       ctx.setImgErr(error instanceof Error ? error.message : String(error));
+      return;
+    }
+    if (refs?.length && !library?.isCurrent()) return;
+    if (refs?.length && ctx.currentSession && ctx.currentSession() !== library?.sessionId) {
+      ctx.setImgErr(tr('ui.media.artifact-scope'));
       return;
     }
     const sendFiles = prepared.files;
@@ -130,6 +162,14 @@ export function createSendHandler(
         ctx.setImages(sendImages);
         ctx.setFiles(sendFiles);
         ctx.setMessage(typed);
+      } else if (library && refs?.length) {
+        await ctx.actions.sendStreamMessage(
+          trimmedMessage,
+          sendImages.length ? sendImages : undefined,
+          undefined,
+          refs.map(({ docId, version, intent }) => ({ docId, version, intent })),
+        );
+        await library.finish(refs);
       } else if (sendImages.length && ctx.onSend && ctx.busyOverride !== undefined) {
         await ctx.onSend(trimmedMessage, sendImages);
       } else if (sendImages.length) {
@@ -144,6 +184,7 @@ export function createSendHandler(
       }
     } catch (error) {
       log.error('发送消息失败:', error);
+      if (refs?.length && (!library?.isCurrent() || ctx.canRestore?.() === false)) return;
       ctx.setImages(images);
       ctx.setFiles(files);
       ctx.setMessage(typed);

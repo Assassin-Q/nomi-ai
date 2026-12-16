@@ -3,6 +3,7 @@ package shellhandlers
 
 import (
 	"context"
+	"encoding/json"
 	"io/fs"
 	"log"
 	"path/filepath"
@@ -188,6 +189,9 @@ func Install(d Deps) *Bundle {
 	b.Plugins = plugins.NewMarketplaceOnly(filepath.Join(d.UserData, "plugins"), func(list []plugins.InstalledPlugin) {
 		r.Emit("plugins.changed", list)
 	})
+	if err := b.Plugins.RegisterLibrary(); err != nil {
+		log.Printf("[plugins] register artifact library: %v", err)
+	}
 	for _, bfs := range d.BuiltinPluginFS {
 		if _, err := b.Plugins.RegisterBuiltinFS(bfs); err != nil {
 			log.Printf("[plugins] skip builtin fs: %v", err)
@@ -200,6 +204,15 @@ func Install(d Deps) *Bundle {
 	}
 	b.Plugins.SetSafeMode(b.Workbench.Get().SafeMode)
 	b.Studio = studio.New(studio.Options{
+		LibraryState: b.Plugins.LibraryState,
+		SessionProject: func(id string) (string, bool) {
+			raw, ok, err := b.Conversations.ConversationMeta(id)
+			var meta struct {
+				ProjectID string `json:"projectId"`
+			}
+			valid := ok && err == nil && json.Unmarshal(raw, &meta) == nil
+			return meta.ProjectID, valid
+		},
 		UserData: d.UserData,
 		OnDocChanged: func(ev studio.DocChangedEvent) {
 			r.Emit("studio.docChanged", ev)

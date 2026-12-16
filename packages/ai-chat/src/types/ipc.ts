@@ -1,4 +1,5 @@
 import type { HarnessTraceEvent } from '../services/harnessClient';
+import type { ArtifactRef } from '../services/studio';
 import type { StreamUsage } from '../utils/chunkTrace';
 
 import {
@@ -10,6 +11,7 @@ import {
 
 /** 流式发送的附加选项 */
 export interface StreamSendOptions {
+  artifactRefs?: ArtifactRef[];
   /** 调用方预先生成的请求 id：用于「停止生成」时精确中止这一轮（透传给主进程） */
   reqId?: string;
   /** 中止信号：aborted 后尽快结束循环，并通知主进程中止上游请求；已收到的内容照常交给调用方 */
@@ -45,6 +47,7 @@ export interface IPCClient {
     onUpdate: (messages: ChatMessage[]) => void,
     signal?: AbortSignal,
     options?: {
+      artifactRefs?: ArtifactRef[];
       images?: string[];
       messageId?: string;
       turnId?: string;

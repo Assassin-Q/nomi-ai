@@ -177,7 +177,7 @@ interface SubagentPaneValue {
   /** 打开（或切到已开着的）打开文件标签 */
   openFileBrowser: (opts?: { replace?: string }) => void;
   /** 打开（或聚焦已打开的）会话绑定产物面板标签 */
-  openArtifacts: (opts?: { docId?: string; kindFilter?: string; replace?: string }) => void;
+  openArtifacts: (opts?: Parameters<typeof openArtifactsTab>[1]) => void;
   /** 打开浏览器标签（同一 URL 已开着则切过去） */
   openBrowser: (url: string, opts?: { replace?: string; title?: string }) => void;
   setBrowserUrl: (key: string, url: string, title?: string) => void;
@@ -676,7 +676,7 @@ export const SubagentPaneProvider: React.FC<{
     [update, revealPane],
   );
   const addArtifacts = useCallback(
-    (opts?: { docId?: string; kindFilter?: string; replace?: string }) => {
+    (opts?: Parameters<typeof openArtifactsTab>[1]) => {
       revealPane();
       update((s) => openArtifactsTab(s, opts));
     },

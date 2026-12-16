@@ -245,7 +245,7 @@
   "ui.mascot-theme.island-debug-running-title": "正在生成图片…",
   "ui.mascot-theme.island-debug-running-body": "约需 10 秒",
   "ui.mascot-theme.island-debug-done-title": "任务已完成",
-  "ui.mascot-theme.island-debug-done-body": "已生成 4 张图片，存入素材库",
+  "ui.mascot-theme.island-debug-done-body": "已生成 4 张图片，存入产物库",
   "ui.mascot-theme.island-debug-failed-title": "任务执行遇到问题",
   "ui.mascot-theme.island-debug-failed-body": "模型调用失败，正在重试…",
   "ui.mascot-theme.island-debug-attention-title": "Claude Code（修复登录）",
