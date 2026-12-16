@@ -129,6 +129,7 @@ import {
   type ConversationStore,
 } from './services/conversationStore';
 import { watchNomiModel } from './services/nomiModel';
+import { findPluginForStudioType, type StudioDocIndexEntry } from './services/studio';
 import { cliTranscriptKey } from './services/transcriptView';
 import { activeWorkbenchPreset, getWorkbenchState, subscribeWorkbench } from './services/workbench';
 import { CHAT_COL_RATIO_COVERED, CHAT_COL_RATIO_MAX } from './utils/chatColumnWidth';
@@ -430,11 +431,30 @@ const AiChatContent: React.FC = () => {
   });
 
   // 主区整页（任务 / Agent 看板 / 素材库）：入口在左侧导航栏，三个互斥
+  const openStudioDocFromVault = useCallback(
+    (doc: StudioDocIndexEntry) => {
+      if (!pane) return;
+      const wb = getWorkbenchState();
+      const plugin = !wb.safeMode ? findPluginForStudioType(doc.studioType) : null;
+      if (plugin && pane.openPluginStudio) {
+        pane.openPluginStudio({
+          pluginId: plugin.pluginId,
+          studioType: doc.studioType,
+          docId: doc.id,
+          title: doc.title,
+        });
+        return;
+      }
+      pane.openArtifacts?.({ docId: doc.id });
+    },
+    [pane],
+  );
   const mainPages = useMainPages(
     () => panels.openSettings('knowledge', 'schedule'),
     closeSettings,
     false,
     paneActions,
+    openStudioDocFromVault,
   );
   const { openPage, leave: leavePage, openTask } = mainPages;
   const leaveSettingsPage = useCallback(() => {

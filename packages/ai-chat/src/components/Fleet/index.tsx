@@ -49,7 +49,7 @@ import { FleetIndicator } from './FleetIndicator';
 import type { IdleCloseError } from './FleetPage';
 import { useFleet } from './useFleet';
 
-/** 看板主体：首次打开时才加载（不进对话窗首屏 chunk；首屏空闲后会预取） */
+/** 看板主体：首次打开时才加载（不进对话窗首屏 chunk） */
 const FleetPage = lazyComponent(() => import('./FleetPage').then((m) => m.FleetPage));
 
 export const FleetNav: React.FC<{

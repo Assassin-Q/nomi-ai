@@ -3,8 +3,8 @@
  * - 左：文件夹 + 有宽度上限的会话名 + 项目 + 下拉箭头；点击整组打开共享会话菜单；
  * - 右：详情与文件栏开关。
  */
-import { Icon, t, useLocale, usePresence } from '@nomi-ai/ui';
-import { IconChevronDown, IconFolder } from '@tabler/icons-react';
+import { Icon, t, Tooltip, useLocale, usePresence } from '@nomi-ai/ui';
+import { IconChevronDown, IconFolder, IconStack2 } from '@tabler/icons-react';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 
 import {
@@ -18,7 +18,8 @@ import { useSessionPanes } from '../../contexts/SessionPanesContext';
 import { useSubagentPane } from '../../contexts/SubagentPaneContext';
 import { useChatMode } from '../../hooks/useChatMode';
 import { useWorkspaceBgProcesses } from '../../hooks/useWorkspaceBgProcesses';
-import { api } from '../../services/api';
+import { api, hasTransport } from '../../services/api';
+import { normalizeArtifactSessionId } from '../../services/artifacts';
 import {
   CONVERSATIONS_CHANGED_EVENT,
   notifyConversationsChanged,
@@ -28,6 +29,7 @@ import {
 import { updateManagedConversationMeta } from '../../services/managedMainChat';
 import { sessionCwd, sessionPlace } from '../../services/projects';
 import { clearNomiAutoTitle } from '../../services/sessionTitle';
+import { useStudioSummary } from '../../services/studio';
 import { cliTranscriptKey } from '../../services/transcriptView';
 import type { ConversationBackend } from '../../types/chat';
 import type { ConvMessage } from '../../types/conversation';
@@ -37,6 +39,7 @@ import { type ProjectColor, projectColorVar } from '../../utils/projectColors';
 import { aggregateSessionChanges } from '../../utils/sessionChanges';
 import { nomiSessionKey } from '../../utils/sessionPanes';
 import { titlebarMenuTop } from '../../utils/titlebarMenu';
+import { useAssets } from '../AssetLibrary/useAssets';
 import chatHeaderStyles from '../ChatHeader/index.module.css';
 import { confirmDialog, promptDialog } from '../ConfirmDialog';
 import { ConversationMenu } from '../ConversationMenu';
@@ -287,6 +290,44 @@ export const SessionTitle: React.FC<{
   );
 };
 
+const SessionArtifactsToggle: React.FC<{
+  sessionId?: string;
+  bubbleClassName?: string;
+}> = ({ sessionId, bubbleClassName }) => {
+  const pane = useSubagentPane();
+  const studioSummary = useStudioSummary();
+  const { items: images } = useAssets(hasTransport() && !!sessionId);
+  const count = useMemo(() => {
+    const norm = normalizeArtifactSessionId(sessionId);
+    if (!norm) return 0;
+    const normCount = studioSummary.bySession[norm]?.docCount ?? 0;
+    const legacyCount =
+      sessionId && sessionId !== norm ? (studioSummary.bySession[sessionId]?.docCount ?? 0) : 0;
+    const studioCount = normCount + legacyCount;
+    const imgCount = (images ?? []).filter(
+      (img) => normalizeArtifactSessionId(img.conversationId) === norm,
+    ).length;
+    return studioCount + imgCount;
+  }, [sessionId, studioSummary.bySession, images]);
+
+  if (!pane?.openArtifacts || !hasTransport()) return null;
+  const label = t('ui.session-workspace.artifacts-tab');
+  return (
+    <Tooltip placement="bottom" content={label} bubbleClassName={bubbleClassName}>
+      <button
+        type="button"
+        className="app-titlebar-btn"
+        aria-label={label}
+        data-testid="session-artifacts-toggle"
+        onClick={() => pane.openArtifacts()}
+      >
+        <Icon icon={IconStack2} size={16} />
+        {count > 0 && <span className="app-titlebar-badge">{count}</span>}
+      </button>
+    </Tooltip>
+  );
+};
+
 /** 标题栏右侧：详情与文件栏开关；更多操作与详细程度归入标题下拉。 */
 export const SessionTools: React.FC<{
   /** 当前会话的消息（变更统计、用到的 Agents） */
@@ -314,6 +355,12 @@ export const SessionTools: React.FC<{
   return (
     <>
       <TitlebarContent name="session">
+        {!hideDetails && (
+          <SessionArtifactsToggle
+            sessionId={s?.id ?? (s?.tabId ? `tab:${s.tabId}` : undefined)}
+            bubbleClassName={chatHeaderStyles.actionsTipBubble}
+          />
+        )}
         {!hideDetails && (
           <SessionBgProcessesButton
             projectId={s?.projectId}

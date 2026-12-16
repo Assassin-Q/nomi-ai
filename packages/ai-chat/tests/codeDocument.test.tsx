@@ -498,3 +498,19 @@ it('overrides default CodeMirror selection colors for focused and unfocused stat
     rootStyle.removeProperty('--cd-color-accent-soft');
   }
 });
+
+it('lazy-loads Tier 1 CodeMirror grammars (e.g. rust) on demand and paints tokens', async () => {
+  const { container } = render(
+    <CodeDocument
+      text={'fn main() { let msg = "hello"; }'}
+      language="rust"
+      viewportRef={vi.fn()}
+      onRendered={vi.fn()}
+      onScroll={vi.fn()}
+    />,
+  );
+  await waitFor(() => {
+    expect(container.querySelector('.token.keyword')?.textContent).toBe('fn');
+    expect(container.querySelector('.token.string')?.textContent).toBe('"hello"');
+  });
+});

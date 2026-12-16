@@ -13,6 +13,7 @@ import type { SubagentPaneActions } from '../components/SubagentPane';
 import { useTasksHost } from '../components/Tasks';
 import { selectFirstMessageId, useAiChatSelector } from '../contexts/aiChatStore';
 import { useHarnessTabs } from '../contexts/HarnessTabsContext';
+import type { StudioDocIndexEntry } from '../services/studio';
 
 export type MainPage = 'tasks' | 'assets' | 'fleet' | 'bots' | `plugin:${string}`;
 
@@ -21,6 +22,7 @@ export function useMainPages(
   onNavigate?: () => void,
   inactive = false,
   paneActions?: SubagentPaneActions,
+  onOpenStudioDoc?: (doc: StudioDocIndexEntry) => void,
 ) {
   const [activePage, setActivePage] = useState<MainPage | null>(null);
 
@@ -86,7 +88,7 @@ export function useMainPages(
     [pluginOpenKey, navActive, leave],
   );
 
-  const assets = useAssetLibraryHost(true, assetsControl);
+  const assets = useAssetLibraryHost(true, assetsControl, onOpenStudioDoc);
   // 任务页：旧的提醒 / 定时点开进日程面板
   const tasks = useTasksHost(true, onOpenSchedule, paneActions, tasksControl);
   // Agent 看板：导航栏一项 + 标题栏负载指示（docs/development/agent-board.md）

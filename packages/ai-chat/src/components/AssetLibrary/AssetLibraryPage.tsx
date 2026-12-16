@@ -1,13 +1,28 @@
 /** 素材库页主体（瀑布流、筛选、查看器）：首次打开素材库时才加载（见 index.tsx 的 useAssetLibraryHost） */
-import { Icon, Select, t } from '@nomi-ai/ui';
+import { Badge, Icon, Select, t } from '@nomi-ai/ui';
 import {
   IconDatabase as Database,
+  IconFileText as FileText,
+  IconLayoutBoard as LayoutBoard,
   IconLibraryPhoto as Images,
+  IconPhoto as Photo,
+  IconPresentation as Presentation,
   IconSearch as Search,
+  IconStack2 as Stack2,
+  IconTable as TableIcon,
+  IconWorld as World,
 } from '@tabler/icons-react';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { hostAssetUrl } from '../../services/api';
+import {
+  ARTIFACT_KINDS,
+  artifactKindLabelKey,
+  studioTypeToArtifactKind,
+  useSessionArtifacts,
+  type ArtifactKind,
+} from '../../services/artifacts';
+import type { StudioDocIndexEntry } from '../../services/studio';
 
 import { ASSET_CATEGORIES, CATEGORY_LABEL, formatBytes, type AssetCategory } from './categories';
 import { ImageViewer, SourceBadge, sourceName, type AssetItem } from './ImageViewer';
@@ -172,6 +187,26 @@ const AssetMasonry: React.FC<{ items: AssetItem[]; onOpen: (x: AssetItem) => voi
 };
 
 type CategoryFilter = AssetCategory | 'all';
+type VaultKindFilter = ArtifactKind | 'all';
+
+function studioKindIcon(kind: ArtifactKind) {
+  switch (kind) {
+    case 'canvas':
+      return LayoutBoard;
+    case 'slides':
+      return Presentation;
+    case 'doc':
+      return FileText;
+    case 'web':
+      return World;
+    case 'sheet':
+      return TableIcon;
+    case 'image':
+      return Photo;
+    default:
+      return Stack2;
+  }
+}
 
 /** 主区整页 */
 export const AssetLibraryPage: React.FC<{
@@ -179,10 +214,14 @@ export const AssetLibraryPage: React.FC<{
   onBack: () => void;
   /** 以此修改 / 作为参考：回到对话并把这句话填进输入框 */
   onCompose?: (text: string) => void;
+  /** 从产物库点击某份 Studio 文档：回到对话并在右侧工作区打开 */
+  onOpenStudioDoc?: (doc: StudioDocIndexEntry) => void;
   /** 从搜索打开某张图（nonce 变了就再打开一次） */
   focus?: { file: string; nonce: number } | null;
-}> = ({ active, onBack, onCompose, focus }) => {
+}> = ({ active, onBack, onCompose, onOpenStudioDoc, focus }) => {
   const { items, reload } = useAssets(active);
+  const { studioDocs } = useSessionArtifacts({ scopeMode: 'all', active, includeImages: false });
+  const [vaultKind, setVaultKind] = useState<VaultKindFilter>('all');
   const [source, setSource] = useState<string>('all');
   const [category, setCategory] = useState<CategoryFilter>('all');
   const [query, setQuery] = useState('');
@@ -216,6 +255,29 @@ export const AssetLibraryPage: React.FC<{
   }, [base]);
   const shown = category === 'all' ? base : base.filter((x) => x.category === category);
   const usedBytes = useMemo(() => all.reduce((n, x) => n + (x.bytes || 0), 0), [all]);
+  const queryStudioDocs = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return studioDocs.filter((doc) => {
+      if (!q) return true;
+      return doc.title.toLowerCase().includes(q) || doc.studioType.toLowerCase().includes(q);
+    });
+  }, [studioDocs, query]);
+  const filteredStudioDocs = useMemo(() => {
+    if (vaultKind === 'all') return queryStudioDocs;
+    return queryStudioDocs.filter((doc) => studioTypeToArtifactKind(doc.studioType) === vaultKind);
+  }, [queryStudioDocs, vaultKind]);
+  const vaultKindCounts = useMemo(() => {
+    const m = new Map<VaultKindFilter, number>([['all', queryStudioDocs.length + base.length]]);
+    for (const k of ARTIFACT_KINDS) m.set(k, k === 'image' ? base.length : 0);
+    for (const doc of queryStudioDocs) {
+      const k = studioTypeToArtifactKind(doc.studioType);
+      m.set(k, (m.get(k) ?? 0) + 1);
+    }
+    return m;
+  }, [queryStudioDocs, base.length]);
+  const showStudioSection =
+    studioDocs.length > 0 && vaultKind !== 'image' && filteredStudioDocs.length > 0;
+  const showImageSection = vaultKind === 'all' || vaultKind === 'image';
   // 回对话：导航栏的「对话」，或者没开查看器时按 Esc
   useEffect(() => {
     if (!active || current) return;
@@ -267,40 +329,113 @@ export const AssetLibraryPage: React.FC<{
           />
         )}
       </header>
-      <div className={styles.toolbar}>
-        <div className={styles.chips} role="group" aria-label={t('ui.media.category')}>
-          {(['all', ...ASSET_CATEGORIES] as CategoryFilter[]).map((c) => (
-            <button
-              key={c}
-              type="button"
-              className={styles.chip}
-              aria-pressed={category === c}
-              onClick={() => setCategory(c)}
-              data-testid={`asset-category-${c}`}
-            >
-              {c === 'all' ? t('ui.providers-schedule.all') : t(CATEGORY_LABEL[c])}
-              <span className={styles.chipCount}>{counts.get(c) ?? 0}</span>
-            </button>
-          ))}
+      {studioDocs.length > 0 && (
+        <div className={styles.toolbar} data-testid="vault-kind-bar">
+          <div
+            className={styles.chips}
+            role="group"
+            aria-label={t('ui.session-workspace.artifacts-kinds')}
+          >
+            {(['all', ...ARTIFACT_KINDS] as VaultKindFilter[]).map((k) => {
+              const count = vaultKindCounts.get(k) ?? 0;
+              if (k !== 'all' && count === 0) return null;
+              return (
+                <button
+                  key={k}
+                  type="button"
+                  className={styles.chip}
+                  aria-pressed={vaultKind === k}
+                  onClick={() => setVaultKind(k)}
+                  data-testid={`vault-kind-${k}`}
+                >
+                  {k === 'all' ? t('ui.providers-schedule.all') : t(artifactKindLabelKey(k))}
+                  <span className={styles.chipCount}>{count}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
-        <span className={styles.spacer} />
-        {items && (
-          <span className={styles.usage} data-testid="asset-usage">
-            <Icon icon={Database} size={15} />
-            {t('ui.media.used-space')}
-            <strong className={styles.usageValue}>{formatBytes(usedBytes)}</strong>
-          </span>
-        )}
-      </div>
+      )}
+      {showImageSection && (
+        <div className={styles.toolbar}>
+          <div className={styles.chips} role="group" aria-label={t('ui.media.category')}>
+            {(['all', ...ASSET_CATEGORIES] as CategoryFilter[]).map((c) => (
+              <button
+                key={c}
+                type="button"
+                className={styles.chip}
+                aria-pressed={category === c}
+                onClick={() => setCategory(c)}
+                data-testid={`asset-category-${c}`}
+              >
+                {c === 'all' ? t('ui.providers-schedule.all') : t(CATEGORY_LABEL[c])}
+                <span className={styles.chipCount}>{counts.get(c) ?? 0}</span>
+              </button>
+            ))}
+          </div>
+          <span className={styles.spacer} />
+          {items && (
+            <span className={styles.usage} data-testid="asset-usage">
+              <Icon icon={Database} size={15} />
+              {t('ui.media.used-space')}
+              <strong className={styles.usageValue}>{formatBytes(usedBytes)}</strong>
+            </span>
+          )}
+        </div>
+      )}
       <div className={styles.pageBody}>
         <div className={styles.gridWrap}>
-          {items !== null && !shown.length ? (
-            <p className={styles.empty} data-testid="asset-empty">
-              {all.length ? t('ui.media.no-matching-images') : t('ui.media.no-images-yet')}
-            </p>
-          ) : (
-            <AssetMasonry items={shown} onOpen={setCurrent} />
+          {showStudioSection && (
+            <div className={styles.studioSection} data-testid="vault-studio-section">
+              <h3 className={styles.studioSectionTitle}>
+                {t('ui.session-workspace.artifacts-tab')} ({filteredStudioDocs.length})
+              </h3>
+              <div className={styles.studioGrid}>
+                {filteredStudioDocs.map((doc) => {
+                  const k = studioTypeToArtifactKind(doc.studioType);
+                  const IconComp = studioKindIcon(k);
+                  return (
+                    <button
+                      key={doc.id}
+                      type="button"
+                      className={styles.studioCard}
+                      data-testid={`vault-studio-${doc.id}`}
+                      onClick={() => onOpenStudioDoc?.(doc)}
+                    >
+                      <div className={styles.studioCardHead}>
+                        <span className={styles.studioCardIcon} aria-hidden>
+                          <Icon icon={IconComp} size={16} />
+                        </span>
+                        <span className={styles.studioCardTitle}>{doc.title}</span>
+                      </div>
+                      <div className={styles.studioCardMeta}>
+                        <Badge tone="neutral">{t(artifactKindLabelKey(k))}</Badge>
+                        <span>v{doc.headRevision}</span>
+                        <span>
+                          {t('ui.session-workspace.artifacts-items-count', doc.itemCount)}
+                        </span>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           )}
+          {showImageSection ? (
+            items !== null && !shown.length ? (
+              showStudioSection ? null : (
+                <p className={styles.empty} data-testid="asset-empty">
+                  {all.length ? t('ui.media.no-matching-images') : t('ui.media.no-images-yet')}
+                </p>
+              )
+            ) : (
+              <AssetMasonry items={shown} onOpen={setCurrent} />
+            )
+          ) : !showStudioSection ? (
+            <p className={styles.empty} data-testid="asset-empty">
+              {t('ui.session-workspace.artifacts-empty')}
+            </p>
+          ) : null}
         </div>
       </div>
       {current && (

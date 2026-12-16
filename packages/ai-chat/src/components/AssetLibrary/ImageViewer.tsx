@@ -64,6 +64,7 @@ export interface AssetItem {
   aspect?: string;
   editedFrom?: string;
   references?: string[];
+  conversationId?: string;
   category?: AssetCategory;
   categoryBy?: 'ai' | 'rule' | 'user';
   tags?: string[];

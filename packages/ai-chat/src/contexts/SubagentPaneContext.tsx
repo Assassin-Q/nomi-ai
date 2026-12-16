@@ -72,6 +72,7 @@ import {
   newWorkspaceId,
   OPEN_FILE_SIDE_TAB,
   openAgent,
+  openArtifactsTab,
   openBrowserTab,
   openChanges,
   openFileBrowser,
@@ -175,6 +176,8 @@ interface SubagentPaneValue {
   openChanges: (opts?: { replace?: string }) => void;
   /** 打开（或切到已开着的）打开文件标签 */
   openFileBrowser: (opts?: { replace?: string }) => void;
+  /** 打开（或聚焦已打开的）会话绑定产物面板标签 */
+  openArtifacts: (opts?: { docId?: string; kindFilter?: string; replace?: string }) => void;
   /** 打开浏览器标签（同一 URL 已开着则切过去） */
   openBrowser: (url: string, opts?: { replace?: string; title?: string }) => void;
   setBrowserUrl: (key: string, url: string, title?: string) => void;
@@ -672,6 +675,13 @@ export const SubagentPaneProvider: React.FC<{
     },
     [update, revealPane],
   );
+  const addArtifacts = useCallback(
+    (opts?: { docId?: string; kindFilter?: string; replace?: string }) => {
+      revealPane();
+      update((s) => openArtifactsTab(s, opts));
+    },
+    [update, revealPane],
+  );
   const addBrowser = useCallback(
     (url: string, opts?: { replace?: string; title?: string }) => {
       revealPane();
@@ -942,6 +952,7 @@ export const SubagentPaneProvider: React.FC<{
       openNewTab: addNewTab,
       openChanges: addChanges,
       openFileBrowser: addFileBrowser,
+      openArtifacts: addArtifacts,
       openBrowser: addBrowser,
       setBrowserUrl: patchBrowserUrl,
       openTerminal: addTerminal,
@@ -961,6 +972,7 @@ export const SubagentPaneProvider: React.FC<{
       addNewTab,
       addChanges,
       addFileBrowser,
+      addArtifacts,
       addBrowser,
       patchBrowserUrl,
       addTerminal,

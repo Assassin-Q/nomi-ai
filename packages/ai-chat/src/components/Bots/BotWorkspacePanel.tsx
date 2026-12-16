@@ -1,9 +1,10 @@
 import { brand } from '@nomi-ai/types';
 import { Button, EmptyState, Icon, Input, Select, t } from '@nomi-ai/ui';
 import { IconPlus, IconRobot, IconTrash } from '@tabler/icons-react';
-import React, { useState } from 'react';
+import React, { Suspense, useState } from 'react';
 
 import { confirmDialog } from '../ConfirmDialog';
+import { PanelFallback } from '../PanelFallback';
 
 import { BotChatPanel } from './BotChatPanel';
 import { findUnboundExternalTriggers } from './botDefaults';
@@ -12,11 +13,14 @@ import { BotRunsPanel } from './BotRunsPanel';
 import styles from './Bots.module.css';
 import { BotSettingsDrawer } from './BotSettingsDrawer';
 import { BotWorkflowDialog } from './BotWorkflowDialog';
-import { DagEditor } from './DagEditor/DagEditor';
 import type { BotRunDetail, BotSpec, PlaybookDAG, ValidationIssue } from './DagEditor/types';
 import { DlqPanel } from './DlqPanel';
 import { LedgerPanel } from './LedgerPanel';
 import type { BotsDataController } from './useBotsData';
+
+const LazyDagEditor = React.lazy(() =>
+  import('./DagEditor/DagEditor').then((m) => ({ default: m.DagEditor })),
+);
 
 interface BotWorkspacePanelProps {
   draftBot: BotSpec | null;
@@ -338,52 +342,54 @@ export const BotWorkspacePanel: React.FC<BotWorkspacePanelProps> = ({
               </Button>
             )}
           </div>
-          <DagEditor
-            key={selectedFlow?.id ?? 'primary'}
-            botId={effectiveBotId}
-            dag={activeFlow.playbook}
-            connectors={data.connectors}
-            boards={data.boards}
-            bots={data.bots}
-            onChange={(next) => {
-              updateFlow({ playbook: next });
-              onScheduleValidate(
-                next,
-                selectedFlow ? { ...draftBot, ...selectedFlow, id: draftBot.id } : draftBot,
-              );
-            }}
-            validationIssues={issues}
-            runDetail={scopedRunDetail}
-            onExitXRay={() => onSetRunDetail(null)}
-            onGenerateFromPrompt={
-              selectedFlow
-                ? undefined
-                : (prompt) =>
-                    runSafe(async () => {
-                      const compiled = await data.generateFromPrompt(prompt);
-                      if (compiled) {
-                        onUpdateDraft((prev) => ({
-                          ...prev,
-                          playbook: compiled.bot.playbook,
-                          triggers: compiled.bot.triggers,
-                          schedulePolicy: compiled.bot.schedulePolicy,
-                        }));
-                        onSetIssues(compiled.validation.issues);
-                      }
-                    })
-            }
-            onOpenHITL={onOpenHITL}
-            onReplayFromStep={(nodeId) => {
-              if (!scopedRunDetail) return;
-              void runSafe(async () => {
-                const r = await data.replayFromStep(scopedRunDetail.run.id, nodeId);
-                if (r) {
-                  const detail = await data.getRunDetail(r.id);
-                  if (detail) onSetRunDetail(detail);
-                }
-              });
-            }}
-          />
+          <Suspense fallback={<PanelFallback />}>
+            <LazyDagEditor
+              key={selectedFlow?.id ?? 'primary'}
+              botId={effectiveBotId}
+              dag={activeFlow.playbook}
+              connectors={data.connectors}
+              boards={data.boards}
+              bots={data.bots}
+              onChange={(next) => {
+                updateFlow({ playbook: next });
+                onScheduleValidate(
+                  next,
+                  selectedFlow ? { ...draftBot, ...selectedFlow, id: draftBot.id } : draftBot,
+                );
+              }}
+              validationIssues={issues}
+              runDetail={scopedRunDetail}
+              onExitXRay={() => onSetRunDetail(null)}
+              onGenerateFromPrompt={
+                selectedFlow
+                  ? undefined
+                  : (prompt) =>
+                      runSafe(async () => {
+                        const compiled = await data.generateFromPrompt(prompt);
+                        if (compiled) {
+                          onUpdateDraft((prev) => ({
+                            ...prev,
+                            playbook: compiled.bot.playbook,
+                            triggers: compiled.bot.triggers,
+                            schedulePolicy: compiled.bot.schedulePolicy,
+                          }));
+                          onSetIssues(compiled.validation.issues);
+                        }
+                      })
+              }
+              onOpenHITL={onOpenHITL}
+              onReplayFromStep={(nodeId) => {
+                if (!scopedRunDetail) return;
+                void runSafe(async () => {
+                  const r = await data.replayFromStep(scopedRunDetail.run.id, nodeId);
+                  if (r) {
+                    const detail = await data.getRunDetail(r.id);
+                    if (detail) onSetRunDetail(detail);
+                  }
+                });
+              }}
+            />
+          </Suspense>
         </div>
       )}
 

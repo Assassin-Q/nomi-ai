@@ -12,6 +12,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { selectFirstMessageId, useAiChatSelector } from '../../contexts/aiChatStore';
 import { useHarnessTabs } from '../../contexts/HarnessTabsContext';
 import { hasTransport } from '../../services/api';
+import { useStudioSummary, type StudioDocIndexEntry } from '../../services/studio';
 import { lazyComponent } from '../lazyPanels';
 import { useChangesUi } from '../SessionWorkspace/ChangesUiContext';
 import { SIDEBAR_ICONS } from '../Sidebar/icons';
@@ -23,7 +24,7 @@ import { useAssets } from './useAssets';
 export { ImageViewer, type AssetItem } from './ImageViewer';
 export { useAssets } from './useAssets';
 
-/** 素材库页主体：首次打开时才加载（不进对话窗首屏 chunk；首屏空闲后会预取） */
+/** 素材库页主体：首次打开素材库时才加载（不进对话窗首屏 chunk，也不在首屏空闲预取） */
 const AssetLibraryPage = lazyComponent(() =>
   import('./AssetLibraryPage').then((m) => m.AssetLibraryPage),
 );
@@ -58,7 +59,11 @@ export interface MainPageHostControl {
  * 素材库宿主：侧栏入口 + 主区整页。页面第一次打开后保持挂载（切回对话只隐藏）；
  * 切到别的会话 / 标签时自动回到对话。
  */
-export function useAssetLibraryHost(collapsed: boolean, control?: MainPageHostControl) {
+export function useAssetLibraryHost(
+  collapsed: boolean,
+  control?: MainPageHostControl,
+  onOpenStudioDoc?: (doc: StudioDocIndexEntry) => void,
+) {
   const [localOpen, setLocalOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
   const open = control ? control.open : localOpen;
@@ -69,6 +74,7 @@ export function useAssetLibraryHost(collapsed: boolean, control?: MainPageHostCo
   }, [open]);
   // 入口上的数量：常驻订阅（生成 / 删除后跟着变）
   const { items } = useAssets(hasTransport());
+  const studioSummary = useStudioSummary();
   const onOpenCtrl = control?.onOpen;
   const onCloseCtrl = control?.onClose;
   const show = useCallback(() => {
@@ -111,7 +117,17 @@ export function useAssetLibraryHost(collapsed: boolean, control?: MainPageHostCo
     last.current = { first, tabId };
   }, [control, first, tabId]);
   const available = hasTransport();
-  const count = items?.length;
+  const count =
+    items || studioSummary.totalDocs > 0
+      ? (items?.length ?? 0) + studioSummary.totalDocs
+      : undefined;
+  const openStudioDoc = useCallback(
+    (doc: StudioDocIndexEntry) => {
+      close();
+      onOpenStudioDoc?.(doc);
+    },
+    [close, onOpenStudioDoc],
+  );
   // 记住入口元素：侧栏是 React.memo，每次给新元素会让它跟着 App 根组件每帧重渲染
   const nav = useMemo(
     () =>
@@ -123,7 +139,13 @@ export function useAssetLibraryHost(collapsed: boolean, control?: MainPageHostCo
   if (!available) return { nav: null, page: null, chatHidden: false, close, openAsset: undefined };
   const page = effectiveMounted ? (
     <div className={styles.main} hidden={!open} data-testid="asset-library-main">
-      <AssetLibraryPage active={open} onBack={close} onCompose={compose} focus={focus} />
+      <AssetLibraryPage
+        active={open}
+        onBack={close}
+        onCompose={compose}
+        onOpenStudioDoc={onOpenStudioDoc ? openStudioDoc : undefined}
+        focus={focus}
+      />
     </div>
   ) : null;
   return { nav, page, chatHidden: open, close, openAsset };

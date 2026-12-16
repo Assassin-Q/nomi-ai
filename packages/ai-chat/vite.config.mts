@@ -5,7 +5,6 @@ import { defineConfig } from 'vite';
 import { characterPackPlugin } from '../../scripts/character/vite-plugin.mjs';
 import { DEV_HOST, PORTS } from '../../scripts/ports.mjs';
 import { appCspString } from './src/security/csp';
-import packageJson from './package.json' with { type: 'json' };
 
 export default defineConfig(({ mode }) => ({
   plugins: [
@@ -58,39 +57,22 @@ export default defineConfig(({ mode }) => ({
     ],
   },
   optimizeDeps: {
-    // Prebundle the lazy preview's entire grammar graph together. Discovering grammars
-    // after opening a file otherwise replaces shared chunks while old editors still run.
+    // 预构建核心 CodeMirror 与 Tier 0 高频语言；Tier 1 长尾语言按需拆包加载。
     include: [
       '@nomi-ai/types',
-      ...Object.keys(packageJson.dependencies).filter(
-        (name) =>
-          (name.startsWith('@codemirror/') && name !== '@codemirror/legacy-modes') ||
-          name.startsWith('codemirror-lang-') ||
-          name === '@lezer/highlight',
-      ),
-      ...[
-        'clike',
-        'clojure',
-        'cmake',
-        'commonlisp',
-        'diff',
-        'dockerfile',
-        'erlang',
-        'haskell',
-        'lua',
-        'mllike',
-        'perl',
-        'powershell',
-        'properties',
-        'protobuf',
-        'r',
-        'ruby',
-        'shell',
-        'sql',
-        'stex',
-        'swift',
-        'toml',
-      ].map((mode) => `@codemirror/legacy-modes/mode/${mode}`),
+      '@codemirror/commands',
+      '@codemirror/language',
+      '@codemirror/state',
+      '@codemirror/view',
+      '@codemirror/lang-css',
+      '@codemirror/lang-go',
+      '@codemirror/lang-javascript',
+      '@codemirror/lang-json',
+      '@codemirror/lang-markdown',
+      '@codemirror/lang-yaml',
+      '@lezer/highlight',
+      '@codemirror/legacy-modes/mode/nginx',
+      '@codemirror/legacy-modes/mode/swift',
     ],
   },
   server: {

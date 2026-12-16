@@ -1,0 +1,277 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+
+import type { AssetItem } from '../components/AssetLibrary/ImageViewer';
+import { useAssets } from '../components/AssetLibrary/useAssets';
+
+import { hasTransport } from './api';
+import {
+  listStudioDocs,
+  subscribeStudioDocChanged,
+  subscribeStudioSummary,
+  type StudioDocIndexEntry,
+} from './studio';
+
+export type ArtifactKind = 'canvas' | 'slides' | 'doc' | 'web' | 'sheet' | 'image' | 'other';
+
+export const ARTIFACT_KINDS: readonly ArtifactKind[] = [
+  'canvas',
+  'slides',
+  'doc',
+  'web',
+  'sheet',
+  'image',
+  'other',
+];
+
+export const BUILTIN_STUDIO_TYPES: ReadonlyArray<{
+  studioType: string;
+  kind: ArtifactKind;
+  labelKey: string;
+}> = [
+  {
+    studioType: 'ui-canvas',
+    kind: 'canvas',
+    labelKey: 'ui.session-workspace.artifacts-kind-canvas',
+  },
+  {
+    studioType: 'slides-ppt',
+    kind: 'slides',
+    labelKey: 'ui.session-workspace.artifacts-kind-slides',
+  },
+  { studioType: 'rich-doc', kind: 'doc', labelKey: 'ui.knowledge-local.documents' },
+  { studioType: 'web-artifact', kind: 'web', labelKey: 'ui.session-workspace.artifacts-kind-web' },
+  { studioType: 'sheet-table', kind: 'sheet', labelKey: 'ui.model-quality.table' },
+];
+
+export function studioTypeToArtifactKind(studioType: string): ArtifactKind {
+  const norm = studioType.trim().toLowerCase();
+  if (!norm) return 'other';
+  if (
+    norm === 'ui-canvas' ||
+    norm === 'whiteboard' ||
+    norm === 'canvas' ||
+    norm.includes('canvas') ||
+    norm.includes('board')
+  ) {
+    return 'canvas';
+  }
+  if (
+    norm === 'slides-ppt' ||
+    norm === 'slides' ||
+    norm === 'ppt' ||
+    norm.includes('slide') ||
+    norm.includes('ppt')
+  ) {
+    return 'slides';
+  }
+  if (
+    norm === 'rich-doc' ||
+    norm === 'word' ||
+    norm === 'doc' ||
+    norm === 'docx' ||
+    norm === 'markdown' ||
+    norm.includes('doc')
+  ) {
+    return 'doc';
+  }
+  if (norm === 'web-artifact' || norm === 'html' || norm === 'react' || norm.includes('web')) {
+    return 'web';
+  }
+  if (
+    norm === 'sheet-table' ||
+    norm === 'sheet' ||
+    norm === 'table' ||
+    norm.includes('sheet') ||
+    norm.includes('csv')
+  ) {
+    return 'sheet';
+  }
+  return 'other';
+}
+
+export function artifactKindLabelKey(kind: ArtifactKind): string {
+  switch (kind) {
+    case 'canvas':
+      return 'ui.session-workspace.artifacts-kind-canvas';
+    case 'slides':
+      return 'ui.session-workspace.artifacts-kind-slides';
+    case 'doc':
+      return 'ui.knowledge-local.documents';
+    case 'web':
+      return 'ui.session-workspace.artifacts-kind-web';
+    case 'sheet':
+      return 'ui.model-quality.table';
+    case 'image':
+      return 'ui.providers-schedule.image';
+    case 'other':
+      return 'ui.mascot-theme.role-other';
+  }
+}
+
+export function normalizeArtifactSessionId(raw?: string | null): string {
+  const trimmed = (raw ?? '').trim();
+  if (!trimmed) return '';
+  if (trimmed.startsWith('nomi:')) return trimmed.slice('nomi:'.length).trim();
+  return trimmed;
+}
+
+export type ArtifactEntry =
+  | {
+      id: string;
+      source: 'studio';
+      kind: ArtifactKind;
+      title: string;
+      updatedAt: number;
+      doc: StudioDocIndexEntry;
+    }
+  | {
+      id: string;
+      source: 'image';
+      kind: 'image';
+      title: string;
+      updatedAt: number;
+      image: AssetItem;
+    };
+
+export type ArtifactScopeMode = 'session' | 'project' | 'all';
+
+export function useSessionArtifacts(opts: {
+  sessionId?: string | null;
+  projectId?: string | null;
+  scopeMode?: ArtifactScopeMode;
+  active?: boolean;
+  includeImages?: boolean;
+}) {
+  const scopeMode = opts.scopeMode ?? 'session';
+  const active = opts.active ?? true;
+  const includeImages = opts.includeImages ?? true;
+  const normSession = normalizeArtifactSessionId(opts.sessionId);
+  const projectId = (opts.projectId ?? '').trim();
+
+  const { items: rawImages, reload: reloadImages } = useAssets(
+    active && includeImages && scopeMode !== 'project',
+  );
+  const [studioDocs, setStudioDocs] = useState<StudioDocIndexEntry[]>([]);
+  const [loading, setLoading] = useState(false);
+  const reqSeqRef = useRef(0);
+
+  const loadDocs = useCallback(async () => {
+    const seq = ++reqSeqRef.current;
+    if (!active || !hasTransport()) {
+      setStudioDocs([]);
+      setLoading(false);
+      return;
+    }
+    if (scopeMode === 'session' && !normSession) {
+      setStudioDocs([]);
+      setLoading(false);
+      return;
+    }
+    if (scopeMode === 'project' && !projectId) {
+      setStudioDocs([]);
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
+    try {
+      let docs: StudioDocIndexEntry[];
+      if (scopeMode === 'session' && opts.sessionId && opts.sessionId !== normSession) {
+        const [normDocs, rawDocs] = await Promise.all([
+          listStudioDocs({ sessionId: normSession }),
+          listStudioDocs({ sessionId: opts.sessionId }),
+        ]);
+        const merged = new Map<string, StudioDocIndexEntry>();
+        for (const d of normDocs) merged.set(d.id, d);
+        for (const d of rawDocs) if (!merged.has(d.id)) merged.set(d.id, d);
+        docs = [...merged.values()];
+      } else {
+        const filter =
+          scopeMode === 'all'
+            ? undefined
+            : scopeMode === 'project'
+              ? { projectId }
+              : { sessionId: normSession };
+        docs = await listStudioDocs(filter);
+      }
+      if (seq !== reqSeqRef.current) return;
+      setStudioDocs(docs);
+    } catch {
+      if (seq !== reqSeqRef.current) return;
+      setStudioDocs([]);
+    } finally {
+      if (seq === reqSeqRef.current) {
+        setLoading(false);
+      }
+    }
+  }, [active, scopeMode, normSession, projectId, opts.sessionId]);
+
+  useEffect(() => {
+    void loadDocs();
+  }, [loadDocs]);
+
+  useEffect(() => {
+    if (!active) return;
+    const offDoc = subscribeStudioDocChanged(() => void loadDocs());
+    const offSummary = subscribeStudioSummary(() => void loadDocs());
+    return () => {
+      offDoc();
+      offSummary();
+    };
+  }, [active, loadDocs]);
+
+  const images = useMemo(() => {
+    const all = rawImages ?? [];
+    if (scopeMode === 'all') return all;
+    if (scopeMode === 'session') {
+      if (!normSession) return [];
+      return all.filter((img) => normalizeArtifactSessionId(img.conversationId) === normSession);
+    }
+    return [];
+  }, [rawImages, scopeMode, normSession]);
+
+  const entries = useMemo<ArtifactEntry[]>(() => {
+    const list: ArtifactEntry[] = [
+      ...studioDocs.map((doc) => ({
+        id: `studio:${doc.id}`,
+        source: 'studio' as const,
+        kind: studioTypeToArtifactKind(doc.studioType),
+        title: doc.title,
+        updatedAt: doc.updatedAt,
+        doc,
+      })),
+      ...images.map((image) => ({
+        id: `image:${image.file}`,
+        source: 'image' as const,
+        kind: 'image' as const,
+        title: image.prompt || image.file,
+        updatedAt: image.createdAt,
+        image,
+      })),
+    ];
+    list.sort((a, b) => b.updatedAt - a.updatedAt);
+    return list;
+  }, [studioDocs, images]);
+
+  const countsByKind = useMemo(() => {
+    const map = new Map<ArtifactKind | 'all', number>([['all', entries.length]]);
+    for (const k of ARTIFACT_KINDS) map.set(k, 0);
+    for (const e of entries) {
+      map.set(e.kind, (map.get(e.kind) ?? 0) + 1);
+    }
+    return map;
+  }, [entries]);
+
+  const reload = useCallback(() => {
+    void loadDocs();
+    reloadImages();
+  }, [loadDocs, reloadImages]);
+
+  return {
+    entries,
+    studioDocs,
+    images,
+    countsByKind,
+    loading,
+    reload,
+  };
+}

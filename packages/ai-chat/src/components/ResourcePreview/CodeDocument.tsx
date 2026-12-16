@@ -16,7 +16,7 @@ import React, { useLayoutEffect, useRef } from 'react';
 
 import styles from './CodeDocument.module.css';
 import { externalCodeChange, markdownCodeHistory, syncCodeText } from './codeHistory';
-import { codeLanguageSupport } from './codeLanguages';
+import { codeLanguageSupport, hasSyncCodeLanguage, loadCodeLanguageSupport } from './codeLanguages';
 import { codeFindExtensions } from './codeViewModel';
 import { codeViewHighlight, codeViewTheme } from './codeViewTheme';
 import type { MarkdownEditHistory } from './markdownEditHistory';
@@ -121,6 +121,20 @@ export function CodeDocument(props: Props) {
     });
     ensureFirstPaintHighlight(editor);
     editor.scrollDOM.dataset.codeLanguage = props.language;
+    if (hasSyncCodeLanguage(props.language)) return;
+    let cancelled = false;
+    void loadCodeLanguageSupport(props.language)
+      .then((ext) => {
+        if (cancelled || view.current !== editor) return;
+        editor.dispatch({
+          effects: compartments.current.language.reconfigure(ext),
+        });
+        ensureFirstPaintHighlight(editor);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
   }, [props.language]);
   useLayoutEffect(() => {
     const editor = view.current;

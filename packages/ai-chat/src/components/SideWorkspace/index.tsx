@@ -55,14 +55,21 @@ import { SideChatPane } from '../SideChat';
 import { SubagentPane, type SubagentPaneActions } from '../SubagentPane';
 import { InTabStripProvider } from '../SubagentPane/chrome';
 
-import { BrowserTab } from './BrowserTab';
 import { ChangesTab } from './ChangesTab';
 import { NewTabPage } from './NewTabPage';
 import { OpenFileTab } from './OpenFileTab';
-import { PluginStudioTab } from './PluginStudioTab';
 import styles from './SideWorkspace.module.css';
 import { SideTabStrip } from './TabStrip';
 
+const LazyArtifactsTab = React.lazy(() =>
+  import('./ArtifactsTab').then((m) => ({ default: m.ArtifactsTab })),
+);
+const LazyBrowserTab = React.lazy(() =>
+  import('./BrowserTab').then((m) => ({ default: m.BrowserTab })),
+);
+const LazyPluginStudioTab = React.lazy(() =>
+  import('./PluginStudioTab').then((m) => ({ default: m.PluginStudioTab })),
+);
 const LazyTerminalTab = React.lazy(() => import('./TerminalTab'));
 const LazyTraceTab = React.lazy(() => import('./TraceTab'));
 
@@ -376,6 +383,7 @@ export function useSideWorkspace(files: SideFiles) {
     openNewTab: pane ? () => void pane.openNewTab() : undefined,
     openChanges: pane ? pane.openChanges : undefined,
     openFileBrowser: pane ? pane.openFileBrowser : undefined,
+    openArtifacts: pane ? pane.openArtifacts : undefined,
     pages: pane?.pages ?? [],
     mounted,
     openBrowser: pane ? pane.openBrowser : undefined,
@@ -501,6 +509,7 @@ export const SideWorkspace: React.FC<{
   closing = false,
 }) => {
   const resource = useResourceContext();
+  const { fillComposer } = useChangesUi();
   const harness = useHarnessTabs();
   const { isDev } = useChatMode();
   const activeCliTabId = isDev && harness.isCliTab ? (harness.activeTab?.id ?? null) : null;
@@ -528,15 +537,17 @@ export const SideWorkspace: React.FC<{
               ? 'changes'
               : model.active === 'open-file'
                 ? 'open-file'
-                : model.active?.startsWith('browser:')
-                  ? 'browser'
-                  : model.active?.startsWith('terminal:')
-                    ? 'terminal'
-                    : model.active?.startsWith('trace:')
-                      ? 'trace'
-                      : model.active?.startsWith('studio:')
-                        ? 'plugin-studio'
-                        : 'agent';
+                : model.active === 'artifacts'
+                  ? 'artifacts'
+                  : model.active?.startsWith('browser:')
+                    ? 'browser'
+                    : model.active?.startsWith('terminal:')
+                      ? 'terminal'
+                      : model.active?.startsWith('trace:')
+                        ? 'trace'
+                        : model.active?.startsWith('studio:')
+                          ? 'plugin-studio'
+                          : 'agent';
   return (
     <section
       className={styles.workspace}
@@ -582,6 +593,7 @@ export const SideWorkspace: React.FC<{
                   hasSessionTrace={messages.length > 0}
                   onOpenChanges={() => model.openChanges?.({ replace: key })}
                   onOpenFiles={() => model.openFileBrowser?.({ replace: key })}
+                  onOpenArtifacts={() => model.openArtifacts?.({ replace: key })}
                   onOpenSideChat={() => void model.openSideChat?.({ fresh: true, replace: key })}
                   onOpenTrace={() =>
                     void model.openTrace?.(
@@ -656,6 +668,23 @@ export const SideWorkspace: React.FC<{
                   onToggleTree={model.toggleTree}
                 />
               );
+            if (page.kind === 'artifacts')
+              return (
+                <React.Suspense
+                  key={scopedPageKey}
+                  fallback={<div className={styles.terminalLoading} hidden={hidden} />}
+                >
+                  <LazyArtifactsTab
+                    hidden={hidden}
+                    sessionId={model.scope || null}
+                    projectId={projectId}
+                    initialDocId={page.docId}
+                    initialKindFilter={page.kindFilter}
+                    onOpenPluginStudio={(target) => model.openPluginStudio?.(target)}
+                    onComposeText={fillComposer}
+                  />
+                </React.Suspense>
+              );
             if (page.kind === 'terminal')
               return (
                 <React.Suspense
@@ -700,26 +729,34 @@ export const SideWorkspace: React.FC<{
               );
             if (page.kind === 'plugin-studio')
               return (
-                <PluginStudioTab
+                <React.Suspense
                   key={scopedPageKey}
-                  pluginId={page.pluginId}
-                  studioType={page.studioType}
-                  docId={page.docId}
-                  title={page.title}
-                  sessionId={model.scope || null}
-                  projectId={projectId}
-                  hidden={hidden}
-                />
+                  fallback={<div className={styles.terminalLoading} hidden={hidden} />}
+                >
+                  <LazyPluginStudioTab
+                    pluginId={page.pluginId}
+                    studioType={page.studioType}
+                    docId={page.docId}
+                    title={page.title}
+                    sessionId={model.scope || null}
+                    projectId={projectId}
+                    hidden={hidden}
+                  />
+                </React.Suspense>
               );
             return (
-              <BrowserTab
+              <React.Suspense
                 key={scopedPageKey}
-                tabKey={key}
-                url={page.url}
-                title={page.title}
-                hidden={hidden}
-                onNavigate={(url, title) => model.setBrowserUrl?.(key, url, title)}
-              />
+                fallback={<div className={styles.terminalLoading} hidden={hidden} />}
+              >
+                <LazyBrowserTab
+                  tabKey={key}
+                  url={page.url}
+                  title={page.title}
+                  hidden={hidden}
+                  onNavigate={(url, title) => model.setBrowserUrl?.(key, url, title)}
+                />
+              </React.Suspense>
             );
           })}
         </div>

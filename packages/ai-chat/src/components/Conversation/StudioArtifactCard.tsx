@@ -93,7 +93,9 @@ export const StudioArtifactCard: React.FC<{ call: ToolCall }> = ({ call }) => {
   if (!info) return null;
 
   const docTitle = info.title || t('ui.session-workspace.studio-untitled');
-  const canOpen = Boolean(plugin && pane?.openPluginStudio);
+  const canOpenPlugin = Boolean(plugin && pane?.openPluginStudio);
+  const canInspectFallback = Boolean(!wb.safeMode && !plugin && pane?.openArtifacts);
+  const canOpen = canOpenPlugin || canInspectFallback;
 
   return (
     <div
@@ -134,20 +136,27 @@ export const StudioArtifactCard: React.FC<{ call: ToolCall }> = ({ call }) => {
         data-testid="studio-artifact-open"
         disabled={!canOpen}
         onClick={() => {
-          if (!plugin || !pane?.openPluginStudio) return;
-          pane.openPluginStudio({
-            pluginId: plugin.pluginId,
-            studioType: info.studioType,
-            docId: info.docId,
-            title: docTitle,
-          });
+          if (canOpenPlugin && plugin && pane?.openPluginStudio) {
+            pane.openPluginStudio({
+              pluginId: plugin.pluginId,
+              studioType: info.studioType,
+              docId: info.docId,
+              title: docTitle,
+            });
+            return;
+          }
+          if (canInspectFallback && pane?.openArtifacts) {
+            pane.openArtifacts({ docId: info.docId });
+          }
         }}
       >
         {plugin
           ? t('ui.session-workspace.studio-open-in')
           : wb.safeMode
             ? t('ui.session-workspace.studio-safe-mode')
-            : t('ui.session-workspace.studio-no-plugin')}
+            : canInspectFallback
+              ? t('ui.session-workspace.artifacts-inspect')
+              : t('ui.session-workspace.studio-no-plugin')}
       </button>
     </div>
   );
