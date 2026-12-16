@@ -5,6 +5,12 @@ All notable changes to Nomi. Generated from [changesets](.changeset/) by
 
 ## Unreleased
 
+### Maintenance
+
+- **release:** empty changeset after archiving 2.6.4
+
+## 2.6.4 — 2026-12-16
+
 ### Features
 
 - 插件市场新增可选的产物库，重做统一产物库与右侧会话产物面板，支持文档、空间画板与生成图片按会话或项目同库管理；普通会话可保存回答、引用指定版本、继续修改原件并对比版本差异。 (`@nomi-ai/contract` minor, `@nomi-ai/i18n` patch)

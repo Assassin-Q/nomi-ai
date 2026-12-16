@@ -1,5 +1,11 @@
 # @nomi-ai/plugin-sdk
 
+## 0.1.3
+
+### Patch Changes
+
+- a83c8a3: fix: 修复插件 SDK 构建时客户端类型声明丢失、导致空间画板无法编译的问题。
+
 ## 0.1.2
 
 ### Patch Changes
