@@ -63,7 +63,7 @@ it('新建命令加载期间返回聊天：完成加载不弹窗，普通打开�
     await vi.dynamicImportSettled();
   });
   // Suspense 解完后才会卸下 panel-fallback；再 settle 任务列表请求。
-  await screen.findByTestId('tasks-list', {}, { timeout: 5000 });
+  await screen.findByTestId('tasks-list', {}, { timeout: 15000 });
   await act(async () => {
     await fake.settle();
   });

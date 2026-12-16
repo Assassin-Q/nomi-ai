@@ -83,7 +83,7 @@ func TestNativeProcessesSelf(t *testing.T) {
 	}
 	for _, p := range native {
 		if p.Pid == float64(os.Getpid()) {
-			if p.Ppid <= 0 || p.Name == "" || p.Cmd == "" || p.RSS <= 0 {
+			if p.Ppid <= 0 || p.Name == "" || p.Cmd == "" || p.RSS <= 0 || p.StartTime == 0 {
 				t.Fatalf("self: %+v", p)
 			}
 			return

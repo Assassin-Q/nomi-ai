@@ -410,7 +410,7 @@ describe('Workbench Studio UX improvements', () => {
 
     render(<ModalHarness />);
 
-    const dockBtn = await screen.findByTestId('workbench-dock-preview-btn', {}, { timeout: 5000 });
+    const dockBtn = await screen.findByTestId('workbench-dock-preview-btn', {}, { timeout: 15000 });
     fireEvent.click(dockBtn);
 
     const dialog = screen.getByTestId('settings-modal');

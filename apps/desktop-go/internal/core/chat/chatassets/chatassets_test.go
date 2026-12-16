@@ -48,7 +48,7 @@ func TestListRecordRemoveReveal(t *testing.T) {
 	put("grok-a.png", 1_700_000_000_000)
 	put("nomi-b.png", 1_700_000_100_000)
 	put("panel-bg.jpg", 1_700_000_200_000)
-	l.Record("nomi-b.png", Meta{Model: "amux/gpt-image-2", Prompt: "a red fox", ConversationID: "c1"})
+	l.Record("nomi-b.png", Meta{Model: "amux/gpt-image-2", Prompt: "a red fox", ConversationID: "c1", ProjectID: "proj_1", MessageID: "msg_1"})
 	if *changed != 1 {
 		t.Fatal(*changed)
 	}
@@ -56,7 +56,7 @@ func TestListRecordRemoveReveal(t *testing.T) {
 	if len(items) != 2 || items[0].File != "nomi-b.png" || items[0].Source != "nomi" || items[1].Source != "grok" {
 		t.Fatalf("%+v", items)
 	}
-	if items[0].Model != "amux/gpt-image-2" || items[0].Prompt != "a red fox" || items[0].URL != "chat-asset://images/nomi-b.png" || items[0].Bytes != 1 {
+	if items[0].Model != "amux/gpt-image-2" || items[0].Prompt != "a red fox" || items[0].URL != "chat-asset://images/nomi-b.png" || items[0].Bytes != 1 || items[0].ProjectID != "proj_1" || items[0].MessageID != "msg_1" {
 		t.Fatalf("%+v", items[0])
 	}
 	if !l.Reveal("grok-a.png") || l.Reveal("panel-bg.jpg") || l.Reveal("nomi-missing.png") || !slices.Equal(*revealed, []string{"grok-a.png"}) {
@@ -98,12 +98,12 @@ func TestRegenerateAndSaveAs(t *testing.T) {
 		_ = os.WriteFile(filepath.Join(images, "nomi-new.png"), []byte("y"), 0o600)
 		return "nomi-new.png", nil
 	})
-	l.Record("nomi-a.png", Meta{Model: "amux/gpt-image-2", Prompt: "a fox", Aspect: "3:2", References: []string{"grok-g.png"}})
+	l.Record("nomi-a.png", Meta{Model: "amux/gpt-image-2", Prompt: "a fox", Aspect: "3:2", References: []string{"grok-g.png"}, ConversationID: "c1", ProjectID: "p1"})
 	it, err := l.Regenerate("nomi-a.png")
 	if err != nil || it.File != "nomi-new.png" {
 		t.Fatal(it, err)
 	}
-	if r := reqs[0]; r.Prompt != "a fox" || r.Aspect != "3:2" || r.ModelRef != "amux/gpt-image-2" || strings.Join(r.References, ",") != "grok-g.png" {
+	if r := reqs[0]; r.Prompt != "a fox" || r.Aspect != "3:2" || r.ModelRef != "amux/gpt-image-2" || strings.Join(r.References, ",") != "grok-g.png" || r.ConversationID != "c1" || r.ProjectID != "p1" {
 		t.Fatalf("%+v", r)
 	}
 	if _, err := l.Regenerate("grok-g.png"); err == nil {
@@ -222,5 +222,26 @@ func TestImportImageRejects(t *testing.T) {
 	}
 	if ents, _ := os.ReadDir(images); len(ents) != 0 || *changed != 0 {
 		t.Fatalf("ents=%v changed=%d", ents, *changed)
+	}
+}
+
+func TestSessionProjectBackfill(t *testing.T) {
+	root := t.TempDir()
+	images := filepath.Join(root, "images")
+	_ = os.MkdirAll(images, 0o700)
+	_ = os.WriteFile(filepath.Join(images, "nomi-legacy.png"), []byte("x"), 0o600)
+	l := New(Deps{
+		ChatRoot: root,
+		SessionProject: func(convID string) string {
+			if convID == "conv-legacy" {
+				return "proj-backfilled"
+			}
+			return ""
+		},
+	})
+	l.Record("nomi-legacy.png", Meta{Prompt: "legacy fox", ConversationID: "conv-legacy"})
+	items := l.List()
+	if len(items) != 1 || items[0].ProjectID != "proj-backfilled" {
+		t.Fatalf("expected backfilled projectId, got %+v", items)
 	}
 }

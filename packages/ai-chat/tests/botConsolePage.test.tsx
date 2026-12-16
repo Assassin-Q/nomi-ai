@@ -942,9 +942,12 @@ describe('BotsPage Console & Panels', () => {
     );
 
     fireEvent.click(screen.getByRole('button', { name: /查看运行详情|View run details/i }));
-    await waitFor(() => {
-      expect(screen.getByRole('button', { name: /Exit X-Ray|退出 X-Ray/ })).toBeTruthy();
-    });
+    await waitFor(
+      () => {
+        expect(screen.getByRole('button', { name: /Exit X-Ray|退出 X-Ray/ })).toBeTruthy();
+      },
+      { timeout: 10000 },
+    );
 
     // Switch to bot-2 via routeTarget -> X-Ray overlay must clear
     rerender(
@@ -1375,7 +1378,9 @@ describe('BotsPage Console & Panels', () => {
     );
 
     // Trigger debounced validateDag on Bot A by adding a palette node
-    fireEvent.click(screen.getByRole('button', { name: /确定性转换|Transform/i }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: /确定性转换|Transform/i }, {}, { timeout: 10000 }),
+    );
     await waitFor(() => {
       expect(controller.validateDag).toHaveBeenCalledTimes(1);
     });

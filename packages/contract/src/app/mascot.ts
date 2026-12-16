@@ -328,6 +328,8 @@ export const ChatAssetItem = z.looseObject({
   /** 参考图生成：参考了素材库里的哪几张 */
   references: z.array(z.string()).optional(),
   conversationId: z.string().optional(),
+  projectId: z.string().optional(),
+  messageId: z.string().optional(),
   category: ChatAssetCategory,
   /** 分类是谁定的：ai 辅助模型 / rule 提示词关键词 / user 用户改的 */
   categoryBy: z.enum(['ai', 'rule', 'user']).optional(),

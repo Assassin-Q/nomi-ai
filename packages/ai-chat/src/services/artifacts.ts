@@ -23,6 +23,8 @@ export const ARTIFACT_KINDS: readonly ArtifactKind[] = [
   'other',
 ];
 
+export const CORE_VAULT_KINDS: readonly ArtifactKind[] = ['doc', 'canvas', 'image'];
+
 export const BUILTIN_STUDIO_TYPES: ReadonlyArray<{
   studioType: string;
   kind: ArtifactKind;
@@ -122,6 +124,10 @@ export type ArtifactEntry =
       kind: ArtifactKind;
       title: string;
       updatedAt: number;
+      projectId?: string;
+      sessionId?: string;
+      changedCount: number;
+      openComments: number;
       doc: StudioDocIndexEntry;
     }
   | {
@@ -130,8 +136,25 @@ export type ArtifactEntry =
       kind: 'image';
       title: string;
       updatedAt: number;
+      projectId?: string;
+      sessionId?: string;
+      changedCount: 0;
+      openComments: 0;
       image: AssetItem;
     };
+
+export function matchesArtifactQuery(entry: ArtifactEntry, rawQuery: string): boolean {
+  const q = rawQuery.trim().toLowerCase();
+  if (!q) return true;
+  if (entry.source === 'studio') {
+    return entry.title.toLowerCase().includes(q) || entry.doc.studioType.toLowerCase().includes(q);
+  }
+  const img = entry.image;
+  return [img.prompt ?? '', img.file, img.model ?? '', ...(img.tags ?? [])]
+    .join('\n')
+    .toLowerCase()
+    .includes(q);
+}
 
 export type ArtifactScopeMode = 'session' | 'project' | 'all';
 
@@ -148,9 +171,7 @@ export function useSessionArtifacts(opts: {
   const normSession = normalizeArtifactSessionId(opts.sessionId);
   const projectId = (opts.projectId ?? '').trim();
 
-  const { items: rawImages, reload: reloadImages } = useAssets(
-    active && includeImages && scopeMode !== 'project',
-  );
+  const { items: rawImages, reload: reloadImages } = useAssets(active && includeImages);
   const [studioDocs, setStudioDocs] = useState<StudioDocIndexEntry[]>([]);
   const [loading, setLoading] = useState(false);
   const reqSeqRef = useRef(0);
@@ -226,8 +247,9 @@ export function useSessionArtifacts(opts: {
       if (!normSession) return [];
       return all.filter((img) => normalizeArtifactSessionId(img.conversationId) === normSession);
     }
-    return [];
-  }, [rawImages, scopeMode, normSession]);
+    if (!projectId) return [];
+    return all.filter((img) => (img.projectId ?? '').trim() === projectId);
+  }, [rawImages, scopeMode, normSession, projectId]);
 
   const entries = useMemo<ArtifactEntry[]>(() => {
     const list: ArtifactEntry[] = [
@@ -237,6 +259,10 @@ export function useSessionArtifacts(opts: {
         kind: studioTypeToArtifactKind(doc.studioType),
         title: doc.title,
         updatedAt: doc.updatedAt,
+        projectId: doc.projectId,
+        sessionId: doc.sessionId,
+        changedCount: doc.changedCount,
+        openComments: doc.openComments,
         doc,
       })),
       ...images.map((image) => ({
@@ -245,6 +271,10 @@ export function useSessionArtifacts(opts: {
         kind: 'image' as const,
         title: image.prompt || image.file,
         updatedAt: image.createdAt,
+        projectId: image.projectId,
+        sessionId: image.conversationId,
+        changedCount: 0 as const,
+        openComments: 0 as const,
         image,
       })),
     ];
@@ -270,6 +300,7 @@ export function useSessionArtifacts(opts: {
     entries,
     studioDocs,
     images,
+    rawImages,
     countsByKind,
     loading,
     reload,

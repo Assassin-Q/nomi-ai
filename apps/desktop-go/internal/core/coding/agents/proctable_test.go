@@ -7,6 +7,15 @@ import (
 	"time"
 )
 
+func TestLinuxStartTime(t *testing.T) {
+	if got := linuxStartTime("123 (node ) repl) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 123456 20"); got != 123456 {
+		t.Fatalf("starttime = %d", got)
+	}
+	if linuxStartTime("123 (node) S") != 0 {
+		t.Fatal("truncated stat must not supply a start time")
+	}
+}
+
 func TestParsePsWithParentAndRSS(t *testing.T) {
 	out := "    1     0  15040 348:52.48 /sbin/launchd    /sbin/launchd\n" +
 		"  300     1   2048   0:01.50 /opt/homebrew/bi /opt/homebrew/bin/node /opt/homebrew/lib/node_modules/@anthropic-ai/claude-code/cli.js\n" +

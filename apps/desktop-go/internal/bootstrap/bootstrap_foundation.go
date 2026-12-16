@@ -2,6 +2,7 @@ package bootstrap
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io/fs"
 	"log"
@@ -218,6 +219,23 @@ func (a *bootstrapApp) initFoundation() {
 			home, _ := os.UserHomeDir()
 			p, _ := hostPorts{sh: &a.sh}.SaveFile(context.Background(), "", filepath.Join(home, "Downloads", name), nil)
 			return p
+		},
+		SessionProject: func(convID string) string {
+			if a.bundle == nil || a.bundle.Conversations == nil {
+				return ""
+			}
+			clean := strings.TrimPrefix(strings.TrimSpace(convID), "nomi:")
+			raw, ok, err := a.bundle.Conversations.ConversationMeta(clean)
+			if err != nil || !ok {
+				return ""
+			}
+			var meta struct {
+				ProjectID string `json:"projectId"`
+			}
+			if json.Unmarshal(raw, &meta) == nil {
+				return meta.ProjectID
+			}
+			return ""
 		},
 	})
 	if err := a.chatAssetsLib.PruneMissing(); err != nil {

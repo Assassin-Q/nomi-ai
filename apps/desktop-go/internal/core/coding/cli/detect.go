@@ -748,13 +748,19 @@ func execOpts(file string, args []string, shell bool) (string, []string, bool) {
 	return execOptsFor(file, args, shell, usage.Platform())
 }
 
+type probeRunner func(string, []string, nodeproc.Options, time.Duration) ([]byte, error)
+
 func execText(file string, args []string, env *util.Obj, timeoutMs int, shell bool) (string, error) {
+	return probeRunner(nodeproc.RunSync).execText(file, args, env, timeoutMs, shell)
+}
+
+func (run probeRunner) execText(file string, args []string, env *util.Obj, timeoutMs int, shell bool) (string, error) {
 	f, a, verbatim := execOpts(file, args, shell)
 	opts := nodeproc.Options{Env: usage.EnvSlice(env), Verbatim: verbatim, IgnoreStdin: true}
 	if shell || cliCommandBase(file) == "npm" {
 		opts.Cwd = neutralCliCwd()
 	}
-	out, err := nodeproc.RunSync(f, a, opts, time.Duration(timeoutMs)*time.Millisecond)
+	out, err := run(f, a, opts, time.Duration(timeoutMs)*time.Millisecond)
 	return nodeproc.DecodeChunk(out), err
 }
 
@@ -826,6 +832,10 @@ var semverOnlyRe = regexp.MustCompile(`(\d+\.\d+\.\d+)`)
 
 // FetchNpmLatest = fetchNpmLatest（"" = null）。阻塞执行。
 func FetchNpmLatest(pkg string, timeoutMs int) string {
+	return probeRunner(nodeproc.RunSync).fetchNpmLatest(pkg, timeoutMs)
+}
+
+func (run probeRunner) fetchNpmLatest(pkg string, timeoutMs int) string {
 	if timeoutMs == 0 {
 		timeoutMs = 12_000
 	}
@@ -836,7 +846,7 @@ func FetchNpmLatest(pkg string, timeoutMs int) string {
 			npm = "npm.cmd"
 		}
 	}
-	out, err := execText(npm, []string{"view", pkg, "version", "--json"}, WithCliPath(nil), timeoutMs, usage.Platform() == "win32")
+	out, err := run.execText(npm, []string{"view", pkg, "version", "--json"}, WithCliPath(nil), timeoutMs, usage.Platform() == "win32")
 	if err != nil {
 		return ""
 	}

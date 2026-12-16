@@ -70,5 +70,13 @@
   "ui.media.add-tag": "添加标签",
   "ui.media.tag-placeholder": "新标签，回车添加",
   "ui.media.compose-regenerate": "重新生成与这张图片（{0}）对应的图片。",
-  "ui.media.source-assistant": "AI 助手"
+  "ui.media.source-assistant": "AI 助手",
+  "ui.media.vault-empty-title": "还没有任何产物",
+  "ui.media.vault-empty-desc": "在对话中让 AI 撰写独立文档、创建画板或生成图片，或在回复下方点击「保存为产物」，都会收纳在这里随时引用与续改。",
+  "ui.media.vault-empty-kind": "当前分类下暂无{0}产物",
+  "ui.media.vault-no-match-title": "没有匹配的产物",
+  "ui.media.vault-no-match-desc": "尝试更换搜索关键词或清除当前筛选条件。",
+  "ui.media.vault-filter-updated": "有更新",
+  "ui.media.vault-filter-comments": "未解决批注",
+  "ui.media.vault-count": "共 {0} 项"
 }

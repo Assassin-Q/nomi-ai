@@ -29,6 +29,7 @@ import { hostAssetUrl } from '../../services/api';
 import {
   ARTIFACT_KINDS,
   artifactKindLabelKey,
+  matchesArtifactQuery,
   normalizeArtifactSessionId,
   studioTypeToArtifactKind,
   useSessionArtifacts,
@@ -184,13 +185,9 @@ export const ArtifactsTab: React.FC<{
   }, [selectedDocId, hidden, loadSelectedDoc]);
 
   const filteredEntries = useMemo(() => {
-    const q = query.trim().toLowerCase();
     return entries.filter((entry) => {
       if (kindFilter !== 'all' && entry.kind !== kindFilter) return false;
-      if (!q) return true;
-      if (entry.title.toLowerCase().includes(q)) return true;
-      if (entry.source === 'studio') return entry.doc.studioType.toLowerCase().includes(q);
-      return entry.image.file.toLowerCase().includes(q);
+      return matchesArtifactQuery(entry, query);
     });
   }, [entries, kindFilter, query]);
 
@@ -518,6 +515,17 @@ export const ArtifactsTab: React.FC<{
         </label>
 
         <span className={styles.spacer} />
+
+        {library?.enabled && (
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={library.openLibrary}
+            data-testid="artifacts-open-library"
+          >
+            {t('ui.media.artifact-open')}
+          </Button>
+        )}
 
         {studioPlugins.length > 0 && (
           <div className={styles.createWrap}>

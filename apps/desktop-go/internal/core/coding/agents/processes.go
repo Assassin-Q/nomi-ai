@@ -26,13 +26,14 @@ type AgentProc struct {
 	RSS  float64
 }
 
-// RawProc：进程列表里的一项。Ppid / RSS / CPU 0 = 不知道；RSS 单位字节；CPU 是累计 CPU 时间（秒，
+// RawProc：进程列表里的一项。Ppid / RSS / CPU / StartTime 0 = 不知道；RSS 单位字节；CPU 是累计 CPU 时间（秒，
 // 用户态 + 内核态），两次采样相减才是当下的占用（见 ProcTable.CPUSince）。
 type RawProc struct {
 	Pid       float64
 	Ppid      float64
 	RSS       float64
 	CPU       float64
+	StartTime uint64 // 系统启动标记，仅用于同平台比较进程身份
 	Name, Cmd string
 }
 
@@ -373,7 +374,38 @@ func readProcessesNow(platform string) []RawProc {
 	if err != nil {
 		return nil
 	}
-	return ParsePs(so)
+	procs := ParsePs(so)
+	if platform == "linux" {
+		fillLinuxStartTimes(procs)
+	}
+	return procs
+}
+
+func fillLinuxStartTimes(procs []RawProc) {
+	for i := range procs {
+		b, err := os.ReadFile("/proc/" + strconv.FormatInt(int64(procs[i].Pid), 10) + "/stat")
+		if err != nil {
+			continue
+		}
+		procs[i].StartTime = linuxStartTime(string(b))
+	}
+}
+
+func linuxStartTime(stat string) uint64 {
+	// comm 可含空格和右括号。最后一个右括号后从第 3 列 state 开始，第 22 列是 starttime。
+	end := strings.LastIndexByte(stat, ')')
+	if end < 0 {
+		return 0
+	}
+	fields := strings.Fields(stat[end+1:])
+	if len(fields) <= 19 {
+		return 0
+	}
+	n, err := strconv.ParseUint(fields[19], 10, 64)
+	if err != nil {
+		return 0
+	}
+	return n
 }
 
 // ListAgentProcesses：列出 agent 进程（nil = 整体失败/无法判断）。

@@ -1,13 +1,66 @@
 .preview {
   display: flex;
   flex-direction: column;
-  gap: var(--cd-space-3);
+  gap: var(--cd-space-2);
   min-height: 0;
   min-width: 0;
   height: 100%;
   padding: var(--cd-space-3);
   box-sizing: border-box;
   color: var(--cd-color-text);
+}
+.previewHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--cd-space-2);
+  padding-bottom: var(--cd-space-2);
+  border-bottom: 1px solid var(--cd-panel-border);
+  min-width: 0;
+}
+.previewIcon {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--cd-control-h-sm);
+  height: var(--cd-control-h-sm);
+  border-radius: var(--cd-radius-sm);
+  background: var(--cd-color-accent-soft);
+  color: var(--cd-color-accent-strong);
+}
+.actionBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--cd-space-1-5);
+  min-height: var(--cd-control-h-sm);
+}
+.versionSelect {
+  width: auto;
+  flex: none;
+}
+.alertBanner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--cd-space-2);
+  padding: var(--cd-space-2) var(--cd-space-3);
+  border: 1px solid var(--cd-color-danger-border);
+  border-radius: var(--cd-radius-md);
+  background: var(--cd-color-danger-soft);
+  color: var(--cd-color-danger-text);
+  font-size: var(--cd-font-size-sm);
+}
+.expiredNote {
+  margin: 0 0 var(--cd-space-2);
+  padding: var(--cd-space-2) var(--cd-space-3);
+  border: 1px solid var(--cd-color-warning-border);
+  border-radius: var(--cd-radius-md);
+  background: var(--cd-color-warning-soft);
+  color: var(--cd-color-warning);
+  font-size: var(--cd-font-size-xs);
 }
 .row,
 .delivery,
@@ -27,7 +80,7 @@
 .delivery {
   padding: var(--cd-space-2) var(--cd-space-3);
   margin-block: var(--cd-space-2);
-  border: 1px solid var(--cd-color-border-subtle);
+  border: 1px solid var(--cd-panel-border);
   border-radius: var(--cd-radius-md);
   background: var(--cd-panel-surface-raised);
 }
@@ -39,6 +92,7 @@
   overflow: hidden;
 }
 .row > .title,
+.previewHead > .title,
 .delivery > .title {
   flex-basis: 8em;
 }
@@ -54,8 +108,10 @@
 }
 .body {
   flex: 1;
-  padding: var(--cd-space-3);
-  border-top: 1px solid var(--cd-color-border-subtle);
+  padding: var(--cd-space-4);
+  border: 1px solid var(--cd-panel-border);
+  border-radius: var(--cd-radius-lg);
+  background: var(--cd-panel-surface-raised);
 }
 .options {
   margin-top: var(--cd-space-2);

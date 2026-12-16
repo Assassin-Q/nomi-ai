@@ -120,7 +120,11 @@ export function ArtifactLibraryProvider({
       openMarket();
       return;
     }
-    await persist(request);
+    try {
+      await persist(request);
+    } catch (error) {
+      toast(error instanceof Error ? error.message : String(error));
+    }
   };
   async function persist(request: SaveRequest) {
     const first = request.markdown.split(/\r?\n/).find((line) => line.trim()) ?? '';
@@ -128,12 +132,8 @@ export function ArtifactLibraryProvider({
       Array.from(first.replace(/^[\s#>*_-]+/, '').trim())
         .slice(0, 64)
         .join('') || t('ui.session-workspace.studio-untitled');
-    try {
-      await api.studio.saveAnswer({ ...request, title });
-      toast(t('ui.media.artifact-saved'));
-    } catch (error) {
-      toast(error instanceof Error ? error.message : String(error));
-    }
+    await api.studio.saveAnswer({ ...request, title });
+    toast(t('ui.media.artifact-saved'));
   }
   const actions: LibraryActions = {
     enabled,
@@ -160,11 +160,13 @@ export function ArtifactLibraryProvider({
     openLibrary,
     pending: !!pending,
     enabledFromMarket: async () => {
+      // Only complete the request that opened this card. A failed save stays retryable.
       if (!pending || pending.sessionId !== sessionId || current.current.pending !== pending)
         return;
+      await persist(pending);
+      if (current.current.pending !== pending) return;
       setPending(undefined);
       leave();
-      await persist(pending);
     },
     attach(doc, intent) {
       if (!active || (doc.projectId ?? '') !== (projectId ?? '') || !doc.contentVersion) {

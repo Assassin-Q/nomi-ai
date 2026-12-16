@@ -1,4 +1,5 @@
-import { Button, Select, t } from '@nomi-ai/ui';
+import { Badge, Button, Icon, Select, t } from '@nomi-ai/ui';
+import { IconArrowLeft, IconFileText } from '@tabler/icons-react';
 import React, { useEffect, useMemo, useState } from 'react';
 
 import { useLibrary } from '../../contexts/ArtifactLibrary';
@@ -22,17 +23,19 @@ type Snapshot = {
   versions: number[];
 };
 
-export function DocumentPreview({
-  docId,
-  version,
-  fromVersion,
-  onBack,
-}: {
+type PreviewProps = {
   docId: string;
   version?: number;
   fromVersion?: number;
   onBack: () => void;
-}) {
+};
+
+export function DocumentPreview(props: PreviewProps) {
+  const { docId, version, fromVersion } = props;
+  return <RevisionPreview key={JSON.stringify([docId, version, fromVersion])} {...props} />;
+}
+
+function RevisionPreview({ docId, version, fromVersion, onBack }: PreviewProps) {
   const library = useLibrary();
   const [chosen, setChosen] = useState(version);
   const [compare, setCompare] = useState(fromVersion);
@@ -44,8 +47,18 @@ export function DocumentPreview({
     let seq = 0;
     async function load() {
       const request = ++seq;
-      const read = (v?: number) =>
-        api.studio.getDoc({ docId, includePayloads: true, ...(v ? { version: v } : {}) });
+      const read = async (v?: number) => {
+        const view = await api.studio.getDoc({
+          docId,
+          includePayloads: true,
+          ...(v !== undefined ? { version: v } : {}),
+        });
+        // Never present a fallback to the live document as a pinned revision.
+        if (v !== undefined && view.document.contentVersion !== v) {
+          throw new Error('Requested studio revision did not match the response');
+        }
+        return view;
+      };
       try {
         const [head, revisions] = await Promise.all([read(), listStudioRevisions(docId)]);
         const latest = head.document.contentVersion ?? 1;
@@ -55,7 +68,10 @@ export function DocumentPreview({
             ...revisions.map((r) => r.contentVersion).filter((v): v is number => !!v),
           ]),
         ).sort((a, b) => b - a);
-        const current = chosen && chosen !== latest ? await read(chosen) : head;
+        const current =
+          chosen === undefined || chosen === head.document.contentVersion
+            ? head
+            : await read(chosen);
         const prior = compare ? await read(compare).catch(() => null) : undefined;
         if (request !== seq) return;
         setSnapshot({ latest, current, prior, versions });
@@ -94,16 +110,23 @@ export function DocumentPreview({
   };
   return (
     <section className={styles.preview} data-testid="document-preview">
-      <header className={styles.row}>
+      <header className={styles.previewHead}>
         <Button size="sm" variant="ghost" onClick={onBack}>
+          <Icon icon={IconArrowLeft} size={14} />
           {t('ui.session-workspace.artifacts-back')}
         </Button>
+        <span className={styles.previewIcon} aria-hidden>
+          <Icon icon={IconFileText} size={15} />
+        </span>
         <strong className={styles.title} title={doc?.title}>
           {doc?.title}
         </strong>
+        {doc && <Badge tone="neutral">{t('ui.knowledge-local.documents')}</Badge>}
         {snapshot && (
           <Select
             size="sm"
+            variant="ghost"
+            className={styles.versionSelect}
             value={String(current)}
             aria-label={t('ui.session-workspace.artifacts-revisions')}
             options={snapshot.versions.map((v) => ({ value: String(v), label: 'v' + v }))}
@@ -111,25 +134,29 @@ export function DocumentPreview({
           />
         )}
         {((snapshot && !latest) || missing) && (
-          <Button size="sm" onClick={() => select()}>
+          <Button size="sm" variant="secondary" onClick={() => select()}>
             {t('ui.media.artifact-latest')}
           </Button>
         )}
       </header>
       {error && (
-        <div role="alert">
-          {error}{' '}
-          <Button size="sm" onClick={() => setRetry((r) => r + 1)}>
+        <div className={styles.alertBanner} role="alert">
+          <span>{error}</span>
+          <Button size="sm" variant="secondary" onClick={() => setRetry((r) => r + 1)}>
             {t('ui.mascot-theme.retry')}
           </Button>
         </div>
       )}
       {doc && current && snapshot && (
         <>
-          <div className={styles.row}>
+          <div className={styles.actionBar}>
             {library?.enabled && (
               <>
-                <Button size="sm" onClick={() => library.attach(doc, 'reference')}>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => library.attach(doc, 'reference')}
+                >
                   {t('ui.media.artifact-reference')}
                 </Button>
                 {latest && (
@@ -137,7 +164,7 @@ export function DocumentPreview({
                     {t('ui.chat-settings.keep-editing')}
                   </Button>
                 )}
-                <Button size="sm" onClick={() => library.attach(doc, 'derive')}>
+                <Button size="sm" variant="secondary" onClick={() => library.attach(doc, 'derive')}>
                   {t('ui.media.artifact-derive')}
                 </Button>
               </>
@@ -154,6 +181,8 @@ export function DocumentPreview({
             {compare && (
               <Select
                 size="sm"
+                variant="ghost"
+                className={styles.versionSelect}
                 aria-label={t('ui.media.artifact-compare')}
                 value={String(compare)}
                 options={snapshot.versions
@@ -178,7 +207,9 @@ export function DocumentPreview({
           </div>
           <div className={styles.body}>
             {compare && snapshot.prior === null && (
-              <p role="status">{t('ui.media.artifact-expired')}</p>
+              <p className={styles.expiredNote} role="status">
+                {t('ui.media.artifact-expired')}
+              </p>
             )}
             {compare && diff ? (
               <DiffView

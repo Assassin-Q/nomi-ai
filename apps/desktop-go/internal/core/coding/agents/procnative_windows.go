@@ -52,6 +52,7 @@ func readProcessesNative() []RawProc {
 		if h, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION, false, e.ProcessID); err == nil {
 			var created, exited, kernel, user windows.Filetime
 			if windows.GetProcessTimes(h, &created, &exited, &kernel, &user) == nil {
+				p.StartTime = uint64(created.HighDateTime)<<32 | uint64(created.LowDateTime)
 				p.CPU = (filetime100ns(kernel) + filetime100ns(user)) / 1e7
 			}
 			var mc processMemoryCounters

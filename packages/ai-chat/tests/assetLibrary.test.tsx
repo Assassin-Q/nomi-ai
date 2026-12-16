@@ -78,12 +78,21 @@ async function open() {
 }
 
 describe('产物库', () => {
-  it('列出全部生成的图片，标出来源与分类（在图片里）；按来源、分类、搜索筛选；已用空间', async () => {
+  it('默认在统一产物视图列出全部产物，切到「图片」标签后展示图片分类、来源、搜索筛选与已用空间', async () => {
     await open();
+    // 顶部始终展示主类型导航栏，默认「全部」下不混入图片二级分类
+    expect(screen.getByTestId('vault-kind-bar')).toBeTruthy();
+    expect(screen.getByTestId('vault-kind-all').textContent).toContain('2');
+    expect(screen.getByTestId('vault-kind-doc').textContent).toContain('0');
+    expect(screen.getByTestId('vault-kind-image').textContent).toContain('2');
+    expect(screen.queryByTestId('asset-category-all')).toBeNull();
+
     expect(screen.getByTestId('asset-nomi-b.png')).toBeTruthy();
     expect(screen.getByTestId('asset-grok-a.png').textContent).toContain('Grok');
     expect(screen.getByTestId('asset-nomi-b.png').textContent).toContain('动物');
-    // 分类标签上的数字是真实条数
+
+    // 切到「图片」标签后才出现分类、来源筛选和已用空间
+    fireEvent.click(screen.getByTestId('vault-kind-image'));
     expect(screen.getByTestId('asset-category-all').textContent).toContain('2');
     expect(screen.getByTestId('asset-category-animal').textContent).toContain('1');
     expect(screen.getByTestId('asset-category-people').textContent).toContain('0');
@@ -213,10 +222,16 @@ describe('产物库', () => {
     expect(screen.getByTestId('viewer-prompt').textContent).toContain('没有记下提示词');
   });
 
-  it('生成新图片后跟着刷新；没有图片时给出说明', async () => {
+  it('生成新图片后跟着刷新；空库时展示统一产物空状态与主类型导航栏', async () => {
     list = [];
     await open();
-    expect(screen.getByTestId('asset-empty')).toBeTruthy();
+    expect(screen.getByTestId('vault-kind-bar')).toBeTruthy();
+    expect(screen.getByTestId('vault-kind-doc')).toBeTruthy();
+    expect(screen.getByTestId('vault-kind-canvas')).toBeTruthy();
+    expect(screen.getByTestId('vault-kind-image')).toBeTruthy();
+    expect(screen.queryByTestId('asset-category-all')).toBeNull();
+    expect(screen.getByTestId('asset-empty').textContent).toContain('还没有任何产物');
+    expect(screen.getByTestId('asset-empty').textContent).not.toContain('还没有生成过图片');
     list = items;
     await act(() => fake.emit('chatAssets.changed', null));
     await act(() => fake.settle());

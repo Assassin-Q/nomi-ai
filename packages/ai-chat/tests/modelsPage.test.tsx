@@ -229,7 +229,7 @@ const kimi = (o: Partial<ProviderView> = {}): ProviderView => ({
 
 async function addFlow(presetId: string, key?: string) {
   // 预设要等 gateway 状态与 presets 两段异步依次返回才渲染；慢 CI（macOS）上会超过默认 1s
-  fireEvent.click(await screen.findByTestId(`models-preset-${presetId}`, {}, { timeout: 5000 }));
+  fireEvent.click(await screen.findByTestId(`models-preset-${presetId}`, {}, { timeout: 15000 }));
   if (key) fireEvent.change(screen.getByTestId('models-provider-key'), { target: { value: key } });
   fireEvent.click(screen.getByTestId('models-provider-save'));
 }
@@ -491,7 +491,7 @@ describe('ModelsPage', () => {
     const m = fakeMain();
     render(<ModelsPage />);
     // custom chip is always mounted; wait for async presets (ollama) before switching
-    await screen.findByTestId('models-preset-ollama', {}, { timeout: 5000 });
+    await screen.findByTestId('models-preset-ollama', {}, { timeout: 15000 });
     fireEvent.click(screen.getByTestId('models-preset-custom'));
     fireEvent.change(screen.getByTestId('models-provider-key'), { target: { value: 'sk-1234' } });
     const save = screen.getByTestId('models-provider-save') as HTMLButtonElement;

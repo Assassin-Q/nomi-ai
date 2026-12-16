@@ -73,6 +73,60 @@ it('opens the offline marketplace from the answer and returns to save its visibl
   expect(screen.getByText('save')).toBeTruthy();
 });
 
+it('retains the queued answer on failure and retries without enabling the plugin twice', async () => {
+  let enabled = false;
+  const save = vi
+    .fn()
+    .mockRejectedValueOnce(new Error('save failed'))
+    .mockResolvedValue({ id: 'doc' });
+  const fake = installFakeApi({
+    'plugins.list': () => [{ ...plugin, enabled }],
+    'plugins.setEnabled': () => {
+      enabled = true;
+      return { ...plugin, enabled };
+    },
+    'studio.saveAnswer': save,
+  });
+  await refreshPlugins();
+  render(
+    <Host>
+      <Save />
+    </Host>,
+  );
+  fireEvent.click(screen.getByText('save'));
+  const card = await screen.findByTestId('library-market');
+  fireEvent.click(within(card).getByText(t('ui.media.artifact-enable-save')));
+  await within(card).findByText('save failed');
+  fireEvent.click(within(card).getByText(t('ui.media.artifact-save')));
+  await screen.findByText('save');
+  expect(fake.inputs('plugins.setEnabled')).toHaveLength(1);
+  expect(fake.inputs('studio.saveAnswer')).toEqual(Array(2).fill({ ...request, title: 'Weekend' }));
+});
+
+it('rejects a mismatched pinned response and resets the same document when its link changes', async () => {
+  installFakeApi({
+    'plugins.list': () => [{ ...plugin, enabled: true }],
+    'studio.getDoc': () => ({
+      document: { id: 'd', title: 'Plan', items: {}, contentVersion: 2 },
+      payloads: { body: 'live' },
+    }),
+    'studio.listRevisions': () => [{ contentVersion: 1 }, { contentVersion: 2 }],
+  });
+  await refreshPlugins();
+  const view = (version: number) => (
+    <Host>
+      <DocumentPreview docId="d" version={version} onBack={vi.fn()} />
+    </Host>
+  );
+  const root = render(view(2));
+  await screen.findByText('live');
+  root.rerender(view(1));
+  expect(screen.queryByText('live')).toBeNull();
+  await screen.findByText(t('ui.media.artifact-expired'));
+  expect(screen.queryByText('live')).toBeNull();
+  expect(screen.queryByText(t('ui.chat-settings.keep-editing'))).toBeNull();
+});
+
 it('pins old references, prevents edits on v1 and isolates drafts across sessions', async () => {
   const fake = installFakeApi({
     'plugins.list': () => [{ ...plugin, enabled: true }],
@@ -91,6 +145,11 @@ it('pins old references, prevents edits on v1 and isolates drafts across session
   );
   const root = render(view('b'));
   await screen.findByText('5000');
+  expect(fake.inputs('studio.getDoc')).toContainEqual({
+    docId: 'd',
+    includePayloads: true,
+    version: 1,
+  });
   expect(screen.queryByText(t('ui.chat-settings.keep-editing'))).toBeNull();
   fireEvent.click(screen.getByText(t('ui.media.artifact-reference')));
   expect(screen.getByText(/Plan v1/)).toBeTruthy();

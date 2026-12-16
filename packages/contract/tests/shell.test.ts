@@ -257,6 +257,7 @@ describe('shell · 过程表', () => {
       'studio.listRevisions': 'query surfaces=chat|settings',
       'studio.getRevisionDiff': 'query surfaces=chat|settings',
       'studio.restoreRevision': 'mutation surfaces=chat|settings dangerous',
+      'studio.saveAnswer': 'mutation surfaces=chat|settings dangerous',
       'studio.summary': 'query surfaces=chat|settings',
       'studio.handoff': 'mutation surfaces=chat|settings dangerous',
     });

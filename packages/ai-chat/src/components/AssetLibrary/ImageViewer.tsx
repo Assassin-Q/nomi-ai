@@ -65,6 +65,8 @@ export interface AssetItem {
   editedFrom?: string;
   references?: string[];
   conversationId?: string;
+  projectId?: string;
+  messageId?: string;
   category?: AssetCategory;
   categoryBy?: 'ai' | 'rule' | 'user';
   tags?: string[];

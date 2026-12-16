@@ -70,5 +70,13 @@
   "ui.media.add-tag": "Add tag",
   "ui.media.tag-placeholder": "New tag, press Enter",
   "ui.media.compose-regenerate": "Regenerate an image based on this image ({0}).",
-  "ui.media.source-assistant": "AI assistant"
+  "ui.media.source-assistant": "AI assistant",
+  "ui.media.vault-empty-title": "No artifacts yet",
+  "ui.media.vault-empty-desc": "Ask AI in chat to draft standalone documents, create canvases, or generate images — or save any reply as an artifact to reference and revise anytime.",
+  "ui.media.vault-empty-kind": "No {0} artifacts yet",
+  "ui.media.vault-no-match-title": "No matching artifacts",
+  "ui.media.vault-no-match-desc": "Try another search term or clear the active filters.",
+  "ui.media.vault-filter-updated": "Updated",
+  "ui.media.vault-filter-comments": "Open comments",
+  "ui.media.vault-count": "{0} items"
 }

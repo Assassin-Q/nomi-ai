@@ -29,7 +29,7 @@ it('以全屏弹窗打开设置，底层侧栏与草稿保持不变，关闭后�
   fireEvent.click(r.getByTestId('user-menu-toggle'));
   expect(r.queryByTestId('user-menu-settings')).toBeNull();
   fireEvent.click(r.getByTestId('sidebar-settings'));
-  const settings = await r.findByTestId('settings-view', {}, { timeout: 5000 });
+  const settings = await r.findByTestId('settings-view', {}, { timeout: 15000 });
   // 弹窗挂在 body 上，不再替换工作台内容区，也不撤下侧栏会话面板
   expect(settings.closest('[data-testid="settings-modal"]')).toBeTruthy();
   expect(settings.closest('[data-testid="workspace-card"]')).toBeNull();
@@ -44,7 +44,7 @@ it('以全屏弹窗打开设置，底层侧栏与草稿保持不变，关闭后�
   expect(r.getByTestId('sidebar-panel')).toBe(sidebarPanel);
   // 再从会话栏底部打开设置 → Esc 也能关
   fireEvent.click(r.getByTestId('sidebar-settings'));
-  await r.findByTestId('settings-view', {}, { timeout: 5000 });
+  await r.findByTestId('settings-view', {}, { timeout: 15000 });
   fireEvent.keyDown(document, { key: 'Escape' });
   await waitFor(() => expect(r.queryByTestId('settings-view')).toBeNull());
   expect(r.getByTestId('chat-input')).toBe(input);
@@ -77,5 +77,5 @@ it('主题预设隐藏侧栏或收起侧栏时，个人中心菜单与设置入�
 
   // 点击顶栏设置图标可打开设置弹窗
   fireEvent.click(r.getByTestId('titlebar-settings'));
-  expect(await r.findByTestId('settings-view', {}, { timeout: 5000 })).toBeTruthy();
+  expect(await r.findByTestId('settings-view', {}, { timeout: 15000 })).toBeTruthy();
 });

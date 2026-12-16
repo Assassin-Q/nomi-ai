@@ -93,6 +93,49 @@
   display: flex;
   flex-direction: column;
 }
+.more {
+  flex: none;
+  white-space: nowrap;
+  font-size: var(--cd-font-size-xs);
+}
+.item.repo {
+  flex: none;
+  padding-block: var(--cd-space-2);
+}
+.item.repo:disabled {
+  cursor: default;
+}
+.repoInfo {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: var(--cd-space-0-5);
+}
+.repoLine {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--cd-space-1);
+}
+.repoPath,
+.status {
+  color: var(--cd-color-text-muted);
+  font-size: var(--cd-font-size-xs);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.status[data-modified] {
+  margin-left: auto;
+}
+.status[data-modified='true'] {
+  color: var(--cd-color-accent-strong);
+}
+.back .itemName {
+  direction: rtl;
+  text-align: left;
+  unicode-bidi: plaintext;
+}
 .item {
   display: flex;
   align-items: center;

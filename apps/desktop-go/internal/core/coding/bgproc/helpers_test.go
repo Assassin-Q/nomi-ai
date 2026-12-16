@@ -140,8 +140,8 @@ func TestFindGlobalStaleHelpersAndReapStale(t *testing.T) {
 	staleToken := "/tmp/nomi/context-mcp/dead.json"
 	procs := []agents.RawProc{
 		{Pid: 100, Ppid: 1, Name: "Nomi", Cmd: "/Applications/Nomi.app/Contents/MacOS/Nomi"},
-		{Pid: 901, Ppid: 1, Name: "Nomi", Cmd: "Nomi --context-mcp " + staleToken},
-		{Pid: 902, Ppid: 1, Name: "node_repl", Cmd: "node_repl"},
+		{Pid: 901, Ppid: 1, StartTime: 11, Name: "Nomi", Cmd: "Nomi --context-mcp " + staleToken},
+		{Pid: 902, Ppid: 1, StartTime: 22, Name: "node_repl", Cmd: "node_repl"},
 		// 无 Nomi 环境标记的外部孤儿 node_repl：全局扫描不应越界清理
 		{Pid: 903, Ppid: 1, Name: "node_repl", Cmd: "node_repl"},
 	}
@@ -178,6 +178,7 @@ func TestFindGlobalStaleHelpersAndReapStale(t *testing.T) {
 	var mu sync.Mutex
 	var calls []killCall
 
+	reads := 0
 	killed := ReapStale(stale, ReapOptions{
 		SelfPid:   100,
 		Platform:  "darwin",
@@ -189,10 +190,14 @@ func TestFindGlobalStaleHelpersAndReapStale(t *testing.T) {
 			return nil
 		},
 		ReadTable: func(string, time.Duration) *agents.ProcTable {
-			// 901 仍为原命令（需 SIGKILL）；902 的 PID 已被新进程复用（绝不 SIGKILL）
+			reads++
+			if reads == 1 {
+				return agents.NewProcTable(procs)
+			}
+			// 902 已被同名、同命令行的另一个进程复用。
 			return agents.NewProcTable([]agents.RawProc{
-				{Pid: 901, Ppid: 1, Name: "Nomi", Cmd: "Nomi --context-mcp " + staleToken},
-				{Pid: 902, Ppid: 1, Name: "vim", Cmd: "vim README.md"},
+				{Pid: 901, Ppid: 1, StartTime: 11, Name: "Nomi", Cmd: "Nomi --context-mcp " + staleToken},
+				{Pid: 902, Ppid: 1, StartTime: 99, Name: "node_repl", Cmd: "node_repl"},
 			})
 		},
 	})
@@ -219,4 +224,25 @@ func TestFindGlobalStaleHelpersAndReapStale(t *testing.T) {
 	if sigKill902 {
 		t.Fatalf("must not SIGKILL reused pid 902, got %+v", calls)
 	}
+}
+
+func TestReapStaleRejectsReusedOrUnknownIdentityBeforeTerm(t *testing.T) {
+	stale := []StaleHelper{{Pid: 41, Cmd: "node_repl", StartTime: 3}, {Pid: 42, Cmd: "node_repl"}, {Pid: 43, Cmd: "node_repl", StartTime: 5}}
+	ReapStale(stale, ReapOptions{
+		SelfPid: 100, KillGrace: -1,
+		ReadTable: func(_ string, age time.Duration) *agents.ProcTable {
+			if age != 0 {
+				t.Fatal("expected uncached snapshot")
+			}
+			return agents.NewProcTable([]agents.RawProc{
+				{Pid: 41, Cmd: "node_repl", StartTime: 4},
+				{Pid: 42, Cmd: "node_repl"},
+				{Pid: 43, Cmd: "other", StartTime: 5},
+			})
+		},
+		KillFn: func(pid int, sig string) error {
+			t.Fatalf("unexpected %s for %d", sig, pid)
+			return nil
+		},
+	})
 }

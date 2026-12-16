@@ -880,11 +880,16 @@ func gitOrAll(cwd string, argsList [][]string) []string {
 
 // GitBranch = gitBranch（nil = null）。
 func GitBranch(cwd string) *util.Obj {
-	if b := util.JSTrim(gitOr(cwd, []string{"symbolic-ref", "--short", "-q", "HEAD"})); b != "" {
-		return util.NewObj("branch", b)
+	refs := gitOrAll(cwd, [][]string{{"symbolic-ref", "--short", "-q", "HEAD"}, {"rev-parse", "--show-toplevel"}})
+	root := util.JSTrim(refs[1])
+	if root == "" {
+		return nil
+	}
+	if b := util.JSTrim(refs[0]); b != "" {
+		return util.NewObj("branch", b, "gitRoot", filepath.Clean(root))
 	}
 	if sha := util.JSTrim(gitOr(cwd, []string{"rev-parse", "--short", "HEAD"})); sha != "" {
-		return util.NewObj("branch", nil, "detached", sha)
+		return util.NewObj("branch", nil, "detached", sha, "gitRoot", filepath.Clean(root))
 	}
 	return nil
 }

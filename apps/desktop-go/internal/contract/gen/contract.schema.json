@@ -14638,6 +14638,12 @@
      "conversationId": {
       "type": "string"
      },
+     "projectId": {
+      "type": "string"
+     },
+     "messageId": {
+      "type": "string"
+     },
      "category": {
       "type": "string",
       "enum": [
@@ -14730,6 +14736,12 @@
        }
       },
       "conversationId": {
+       "type": "string"
+      },
+      "projectId": {
+       "type": "string"
+      },
+      "messageId": {
        "type": "string"
       },
       "category": {
@@ -14873,6 +14885,12 @@
       }
      },
      "conversationId": {
+      "type": "string"
+     },
+     "projectId": {
+      "type": "string"
+     },
+     "messageId": {
       "type": "string"
      },
      "category": {
@@ -15077,6 +15095,12 @@
       }
      },
      "conversationId": {
+      "type": "string"
+     },
+     "projectId": {
+      "type": "string"
+     },
+     "messageId": {
       "type": "string"
      },
      "category": {
@@ -40183,6 +40207,12 @@
          "string",
          "null"
         ]
+       },
+       "detached": {
+        "type": "string"
+       },
+       "gitRoot": {
+        "type": "string"
        }
       },
       "required": [

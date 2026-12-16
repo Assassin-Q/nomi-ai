@@ -12,13 +12,14 @@ package agents
 
 // 一个进程的父进程、常驻内存、累计 CPU（纳秒）、可执行文件路径；读不到的字段留 0 / 空。
 // 返回 0 = 至少拿到了父进程（进程还在）。
-static int nomi_proc_info(int pid, int *ppid, unsigned long long *rss, unsigned long long *cpuNs,
+static int nomi_proc_info(int pid, int *ppid, unsigned long long *rss, unsigned long long *cpuNs, unsigned long long *started,
                           char *path, int pathLen, char *name, int nameLen) {
-	struct proc_bsdshortinfo sb;
-	*ppid = 0; *rss = 0; *cpuNs = 0; path[0] = 0; name[0] = 0;
-	if (proc_pidinfo(pid, PROC_PIDT_SHORTBSDINFO, 1, &sb, sizeof(sb)) != sizeof(sb)) return -1;
-	*ppid = (int)sb.pbsi_ppid;
-	strlcpy(name, sb.pbsi_comm, nameLen);
+	struct proc_bsdinfo sb;
+	*ppid = 0; *rss = 0; *cpuNs = 0; *started = 0; path[0] = 0; name[0] = 0;
+	if (proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &sb, sizeof(sb)) != sizeof(sb)) return -1;
+	*ppid = (int)sb.pbi_ppid;
+	*started = sb.pbi_start_tvsec * 1000000ULL + sb.pbi_start_tvusec;
+	strlcpy(name, sb.pbi_comm, nameLen);
 	struct proc_taskinfo ti;
 	if (proc_pidinfo(pid, PROC_PIDTASKINFO, 0, &ti, sizeof(ti)) == sizeof(ti)) {
 		static mach_timebase_info_data_t tb;
@@ -99,11 +100,11 @@ func readProcessesNative() []RawProc {
 			continue
 		}
 		var ppid C.int
-		var rss, cpuNs C.ulonglong
-		if C.nomi_proc_info(pid, &ppid, &rss, &cpuNs, path, pathLen, name, nameLen) != 0 {
+		var rss, cpuNs, started C.ulonglong
+		if C.nomi_proc_info(pid, &ppid, &rss, &cpuNs, &started, path, pathLen, name, nameLen) != 0 {
 			continue // 进程刚退出
 		}
-		p := RawProc{Pid: float64(pid), Ppid: float64(ppid), RSS: float64(rss), CPU: float64(cpuNs) / 1e9}
+		p := RawProc{Pid: float64(pid), Ppid: float64(ppid), RSS: float64(rss), CPU: float64(cpuNs) / 1e9, StartTime: uint64(started)}
 		exe := C.GoString(path)
 		if exe != "" {
 			p.Name = filepath.Base(exe)

@@ -84,10 +84,22 @@ function LibraryCard({ query = '' }: { query?: string }) {
             {plugin.manifest.description?.[locale] ?? plugin.manifest.description?.en}
           </p>
         </div>
-        {enabled && library && (
-          <Button size="sm" onClick={library.openLibrary}>
-            {tr('ui.media.artifact-open')}
+        {enabled && library?.pending ? (
+          <Button
+            size="sm"
+            variant="primary"
+            disabled={busy}
+            onClick={() => void change(library.enabledFromMarket)}
+          >
+            {tr('ui.media.artifact-save')}
           </Button>
+        ) : (
+          enabled &&
+          library && (
+            <Button size="sm" onClick={library.openLibrary}>
+              {tr('ui.media.artifact-open')}
+            </Button>
+          )
         )}
         {safeMode ? (
           <span className={styles.hint}>{tr('ui.session-workspace.studio-safe-mode')}</span>

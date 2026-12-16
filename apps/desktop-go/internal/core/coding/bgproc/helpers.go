@@ -39,9 +39,10 @@ func (k internalHelperKind) String() string {
 
 // StaleHelper 描述被识别为已失去宿主或失效的残留内部辅助进程。
 type StaleHelper struct {
-	Pid  int
-	Cmd  string
-	Kind string
+	Pid       int
+	Cmd       string
+	Kind      string
+	StartTime uint64
 }
 
 // ReapOptions 描述自动清理残留辅助进程树的行为参数与测试注入点。
@@ -345,9 +346,10 @@ func FindGlobalStaleHelpers(in ScanInput) []StaleHelper {
 			true,
 		) {
 			stale = append(stale, StaleHelper{
-				Pid:  int(h.raw.Pid),
-				Cmd:  h.raw.Cmd,
-				Kind: h.kind.String(),
+				Pid:       int(h.raw.Pid),
+				Cmd:       h.raw.Cmd,
+				Kind:      h.kind.String(),
+				StartTime: h.raw.StartTime,
 			})
 		}
 	}
@@ -355,7 +357,15 @@ func FindGlobalStaleHelpers(in ScanInput) []StaleHelper {
 	return stale
 }
 
-// ReapStale 安全终止残留辅助进程（先发 SIGTERM，宽限后核对未复用再补发 SIGKILL）。
+func (item StaleHelper) matches(table *agents.ProcTable) bool {
+	if table == nil || item.StartTime == 0 {
+		return false
+	}
+	rp, ok := table.Get(float64(item.Pid))
+	return ok && rp.StartTime == item.StartTime && rp.Cmd == item.Cmd
+}
+
+// ReapStale 两次发信号前均重读进程表；身份不确定时放弃回收。
 func ReapStale(stale []StaleHelper, opts ReapOptions) []int {
 	if len(stale) == 0 {
 		return nil
@@ -369,11 +379,20 @@ func ReapStale(stale []StaleHelper, opts ReapOptions) []int {
 		killFn = nodeproc.KillPid
 	}
 
+	readTable := opts.ReadTable
+	if readTable == nil {
+		readTable = agents.ReadProcTableMaxAge
+	}
+	platform := opts.Platform
+	if platform == "" {
+		platform = osPlatform()
+	}
+	before := readTable(platform, 0)
 	seen := make(map[int]bool, len(stale))
 	var targets []StaleHelper
 	var killed []int
 	for _, item := range stale {
-		if item.Pid <= 1 || item.Pid == selfPid || seen[item.Pid] {
+		if item.Pid <= 1 || item.Pid == selfPid || seen[item.Pid] || !item.matches(before) {
 			continue
 		}
 		seen[item.Pid] = true
@@ -391,22 +410,10 @@ func ReapStale(stale []StaleHelper, opts ReapOptions) []int {
 	if grace == 0 {
 		grace = defaultReapGrace
 	}
-	readTable := opts.ReadTable
-	if readTable == nil {
-		readTable = agents.ReadProcTableMaxAge
-	}
-	platform := opts.Platform
-	if platform == "" {
-		platform = osPlatform()
-	}
-
 	time.AfterFunc(grace, func() {
 		now := readTable(platform, 0)
-		if now == nil {
-			return
-		}
 		for _, item := range targets {
-			if rp, ok := now.Get(float64(item.Pid)); ok && rp.Cmd == item.Cmd {
+			if item.matches(now) {
 				_ = killFn(item.Pid, "SIGKILL")
 			}
 		}

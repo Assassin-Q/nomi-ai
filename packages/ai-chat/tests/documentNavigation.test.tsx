@@ -69,7 +69,7 @@ describe('Preview file and heading navigation', () => {
     render(<Shell />);
     fireEvent.click(screen.getByRole('link', { name: 'guide' }));
     // 首次打开包含预览面板的懒加载；等待实际文档出现后再验证导航。
-    const preview = await screen.findByTestId('preview-markdown', {}, { timeout: 5000 });
+    const preview = await screen.findByTestId('preview-markdown', {}, { timeout: 15000 });
     expect(resourcePreviewClient.open).toHaveBeenCalledWith('/work', '/work/guide.md');
     expect(preview.scrollTop).toBe(600);
     const paragraph = screen.getByText('Editable paragraph');

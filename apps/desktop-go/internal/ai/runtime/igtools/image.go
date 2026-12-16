@@ -78,14 +78,14 @@ type ImageDeps struct {
 // GeneratedMeta：生成图片的元数据
 type GeneratedMeta struct {
 	// Model：`供应商/模型`
-	Model, Prompt, Aspect, EditedFrom, ConversationID string
-	References                                        []string
+	Model, Prompt, Aspect, EditedFrom, ConversationID, ProjectID, MessageID string
+	References                                                            []string
 }
 
 // GenerateReq = generateImageAsset 的 req
 type GenerateReq struct {
-	Prompt, Aspect, EditFrom, ModelRef, ConversationID string
-	References                                         []string
+	Prompt, Aspect, EditFrom, ModelRef, ConversationID, ProjectID, MessageID string
+	References                                                               []string
 }
 
 // GenerateResult = generateImageAsset 的返回
@@ -437,7 +437,7 @@ func (d ImageDeps) GenerateAsset(ctx context.Context, req GenerateReq) (Generate
 	}
 	if d.OnGenerated != nil || d.BeforePublish != nil {
 		meta := GeneratedMeta{Model: t.access.Info.ID + "/" + t.model, Prompt: req.Prompt, EditedFrom: editedFrom,
-			References: references, ConversationID: req.ConversationID}
+			References: references, ConversationID: req.ConversationID, ProjectID: req.ProjectID, MessageID: req.MessageID}
 		if aspect != "auto" {
 			meta.Aspect = aspect
 		}
@@ -468,7 +468,7 @@ func ImageTools(d ImageDeps) []tools.Definition {
 			if err != nil {
 				return nil, err
 			}
-			req := GenerateReq{ConversationID: ec.ConversationID}
+			req := GenerateReq{ConversationID: ec.ConversationID, ProjectID: ec.ProjectID, MessageID: ec.UserMessageID}
 			req.Prompt, _ = o.Get("prompt").(string)
 			req.Aspect, _ = o.Get("aspect_ratio").(string)
 			req.EditFrom, _ = o.Get("edit_image").(string)

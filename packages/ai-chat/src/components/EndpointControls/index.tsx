@@ -15,7 +15,6 @@ import { selectIpcClient, selectMessageCount, useAiChatSelector } from '../../co
 import { useHarnessTabs } from '../../contexts/HarnessTabsContext';
 import { useManagedRuntime } from '../../contexts/ManagedRuntimeContext';
 import { useChatMode } from '../../hooks/useChatMode';
-import { useGitBranch } from '../../hooks/useGitBranch';
 import { useHarnessState } from '../../hooks/useHarnessState';
 import { useNomiProject } from '../../hooks/useNomiProject';
 import type { ConversationStore } from '../../services/conversationStore';
@@ -25,9 +24,10 @@ import {
   applyManagedDefaultToConversation,
   defaultManagedPermissionMode,
 } from '../../services/managedDefaultRuntime';
-import { useProject } from '../../services/projects';
+import { projectRoots, useProject } from '../../services/projects';
 import type { IPCClient } from '../../types/ipc';
 import { BranchPicker } from '../BranchPicker';
+import { useRepositories } from '../BranchPicker/repositories';
 import { ModelControls } from '../ModelControls';
 import { NomiModelSwitch } from '../NomiModelSwitch';
 import { BypassTip, PermissionModeChip, type PermissionTab } from '../PermissionModeChip';
@@ -184,42 +184,57 @@ function useProjectSwitch() {
  */
 const ContextBar: React.FC<{
   cwd: string;
+  projectId?: string;
   picker: React.ReactNode;
-}> = ({ cwd, picker }) => {
-  const branch = useGitBranch(cwd || null);
+}> = ({ cwd, projectId, picker }) => {
+  const project = useProject(projectId);
+  const folders = React.useMemo(
+    () => (project ? projectRoots(project) : cwd ? [cwd] : []),
+    [project, cwd],
+  );
   return (
     <div className={styles.contextBar} data-testid="new-chat-context">
       <div className={styles.contextCapsule}>
         {picker}
-        {/* 主文件夹的当前分支：点开可以搜索、切换或新建分支（与右栏「改动」顶部同一个切换器） */}
-        {branch && cwd && (
-          <>
-            <span className={styles.contextSep} aria-hidden="true" />
-            <BranchPicker
-              cwd={cwd}
-              branch={branch}
-              size="sm"
-              up
-              className={styles.contextItem}
-              testId="new-chat-branch"
-            />
-          </>
+        {folders.length > 0 && (
+          <ContextBranches key={JSON.stringify([projectId, folders])} folders={folders} />
         )}
       </div>
     </div>
   );
 };
 
+function ContextBranches({ folders }: { folders: string[] }) {
+  const rows = useRepositories(folders);
+  const first = rows.find((row) => row.branch);
+  if (!first) return null;
+  return (
+    <>
+      <span className={styles.contextSep} aria-hidden="true" />
+      <BranchPicker
+        key={JSON.stringify(rows.map(({ cwd, root, branch }) => [cwd, root, !!branch]))}
+        cwd={first.cwd}
+        branch={first.branch}
+        repositories={rows.length > 1 ? rows : undefined}
+        size="sm"
+        up
+        className={styles.contextItem}
+        testId="new-chat-branch"
+      />
+    </>
+  );
+}
+
 const NomiContextBar: React.FC = () => {
   const ws = useNomiProject();
-  const project = useProject(ws.projectId);
   const managed = useManagedRuntime();
   const ipc = useAiChatSelector(selectIpcClient) as IPCClient | undefined;
   const nomiCount = useAiChatSelector(selectMessageCount);
   const lockedByManaged = Boolean(managed?.view?.managed);
   return (
     <ContextBar
-      cwd={project?.primary ?? ''}
+      cwd=""
+      projectId={ws.projectId}
       picker={
         <ProjectPicker
           value={ws.projectId}
@@ -261,6 +276,7 @@ const NewChatContextImpl: React.FC = () => {
   return (
     <ContextBar
       cwd={cwd}
+      projectId={projectId}
       picker={
         <ProjectPicker
           value={projectId}

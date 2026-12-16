@@ -263,7 +263,8 @@ func (a *bootstrapApp) initDomains() {
 	computerGW = a.gatewaySvc
 	a.chatAssetsLib.SetGenerate(func(req chatassets.GenerateReq) (string, error) {
 		r, err := imgDeps.GenerateAsset(context.Background(), igtools.GenerateReq{Prompt: req.Prompt, Aspect: req.Aspect,
-			ModelRef: req.ModelRef, EditFrom: req.EditFrom, References: req.References})
+			ModelRef: req.ModelRef, EditFrom: req.EditFrom, References: req.References,
+			ConversationID: req.ConversationID, ProjectID: req.ProjectID})
 		return r.File, err
 	})
 	wireAskUser(a.router)

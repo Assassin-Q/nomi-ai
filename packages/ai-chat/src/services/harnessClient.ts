@@ -726,7 +726,9 @@ export const harnessClient = {
   gitSummary: (cwd: string) => call<GitSummaryResult>(() => api.harness.gitSummary({ cwd })),
   /** 当前分支（只读，对话顶栏用）；不是 git 仓库时 null */
   gitBranch: (cwd: string) =>
-    call<{ branch: string | null; detached?: string } | null>(() => api.harness.gitBranch({ cwd })),
+    call<{ branch: string | null; detached?: string; gitRoot?: string } | null>(() =>
+      api.harness.gitBranch({ cwd }),
+    ),
   /** 分支、上游、ahead / behind；不是 git 仓库时 null */
   gitBranches: (cwd: string) => call<GitBranchList | null>(() => api.harness.gitBranches({ cwd })),
   /** 切到已有分支，或 create 时从当前 HEAD 新建并切过去 */

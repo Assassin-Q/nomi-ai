@@ -33,6 +33,9 @@ func TestGitDiffReportsGitRoot(t *testing.T) {
 			t.Fatalf("%s: %v", dir, r.Get("error"))
 		}
 		got, _ := r.Get("gitRoot").(string)
+		if b := GitBranch(dir); b == nil || b.Get("gitRoot") != got || b.Get("branch") == nil {
+			t.Fatalf("%s: branch did not report root %q: %v", dir, got, b)
+		}
 		if g, _ := filepath.EvalSymlinks(got); g != real {
 			t.Fatalf("%s: gitRoot = %q, want %q", dir, got, real)
 		}

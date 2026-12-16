@@ -118,6 +118,7 @@ describe('ArtifactsTab session-bound panel', () => {
           bytes: 100,
           prompt: '会话1封面图',
           conversationId: 's1',
+          projectId: 'proj_1',
           category: 'illustration',
           tags: [],
         },
@@ -129,6 +130,7 @@ describe('ArtifactsTab session-bound panel', () => {
           bytes: 100,
           prompt: '会话2图片不应出现',
           conversationId: 's2',
+          projectId: 'proj_2',
           category: 'illustration',
           tags: [],
         },
@@ -205,8 +207,8 @@ describe('ArtifactsTab session-bound panel', () => {
     await refreshPlugins();
     render(
       <SelectionActionsContext.Provider value={{ addToChat, askInSideChat: vi.fn() }}>
-        <ArtifactLibraryProvider {...host}>
-          <ArtifactsTab sessionId="nomi:s1" />
+        <ArtifactLibraryProvider {...host} projectId="proj_1">
+          <ArtifactsTab sessionId="nomi:s1" projectId="proj_1" />
         </ArtifactLibraryProvider>
       </SelectionActionsContext.Provider>,
     );
@@ -216,6 +218,14 @@ describe('ArtifactsTab session-bound panel', () => {
     expect(screen.getByTestId('artifact-card-doc_ppt_1')).toBeTruthy();
     expect(screen.getByTestId('artifact-card-nomi-s1.png')).toBeTruthy();
     expect(screen.queryByTestId('artifact-card-nomi-s2.png')).toBeNull();
+
+    // 切到「当前项目」范围：应包含同项目的图片，排除其他项目图片
+    fireEvent.click(screen.getByTestId('artifacts-scope-project'));
+    await act(() => fake.settle());
+    expect(screen.getByTestId('artifact-card-nomi-s1.png')).toBeTruthy();
+    expect(screen.queryByTestId('artifact-card-nomi-s2.png')).toBeNull();
+    fireEvent.click(screen.getByTestId('artifacts-scope-session'));
+    await act(() => fake.settle());
 
     // 形态筛选：只看 PPT
     fireEvent.click(screen.getByTestId('artifacts-kind-slides'));
@@ -303,10 +313,12 @@ describe('AssetLibraryPage multi-kind vault upgrade', () => {
     expect(screen.getByTestId('vault-studio-doc_canvas_1')).toBeTruthy();
     expect(screen.getByTestId('asset-nomi-1.png')).toBeTruthy();
 
-    // 搜索关键词应同时过滤 Studio 产物计数芯片
+    // 搜索关键词应同时更新主类型标签计数（核心类型标签保持可见并更新为 0）
     fireEvent.change(screen.getByTestId('asset-search'), { target: { value: 'nomi-1' } });
     expect(screen.getByTestId('vault-kind-all').textContent).toContain('1');
-    expect(screen.queryByTestId('vault-kind-canvas')).toBeNull();
+    expect(screen.getByTestId('vault-kind-doc').textContent).toContain('0');
+    expect(screen.getByTestId('vault-kind-canvas').textContent).toContain('0');
+    expect(screen.getByTestId('vault-kind-image').textContent).toContain('1');
     fireEvent.change(screen.getByTestId('asset-search'), { target: { value: '' } });
 
     fireEvent.click(screen.getByTestId('vault-kind-canvas'));

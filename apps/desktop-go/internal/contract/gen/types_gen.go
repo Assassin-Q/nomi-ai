@@ -7302,6 +7302,8 @@ type ChatAssetsImportOutput struct {
 	EditedFrom     *string                           `json:"editedFrom,omitempty"`
 	References     []string                          `json:"references,omitempty"`
 	ConversationId *string                           `json:"conversationId,omitempty"`
+	ProjectId      *string                           `json:"projectId,omitempty"`
+	MessageId      *string                           `json:"messageId,omitempty"`
 	Category       ChatAssetsImportOutputCategory    `json:"category"`
 	CategoryBy     *ChatAssetsImportOutputCategoryBy `json:"categoryBy,omitempty"`
 	Tags           []string                          `json:"tags"`
@@ -7323,7 +7325,7 @@ func (x *ChatAssetsImportOutput) UnmarshalJSON(data []byte) error {
 	if err := json.Unmarshal(data, &raw); err == nil {
 		for k := range raw {
 			switch k {
-			case "file", "url", "source", "createdAt", "bytes", "model", "prompt", "aspect", "editedFrom", "references", "conversationId", "category", "categoryBy", "tags", "width", "height":
+			case "file", "url", "source", "createdAt", "bytes", "model", "prompt", "aspect", "editedFrom", "references", "conversationId", "projectId", "messageId", "category", "categoryBy", "tags", "width", "height":
 				delete(raw, k)
 			}
 		}
@@ -7388,6 +7390,8 @@ type ChatAssetsListOutputItem struct {
 	EditedFrom     *string                             `json:"editedFrom,omitempty"`
 	References     []string                            `json:"references,omitempty"`
 	ConversationId *string                             `json:"conversationId,omitempty"`
+	ProjectId      *string                             `json:"projectId,omitempty"`
+	MessageId      *string                             `json:"messageId,omitempty"`
 	Category       ChatAssetsListOutputItemCategory    `json:"category"`
 	CategoryBy     *ChatAssetsListOutputItemCategoryBy `json:"categoryBy,omitempty"`
 	Tags           []string                            `json:"tags"`
@@ -7409,7 +7413,7 @@ func (x *ChatAssetsListOutputItem) UnmarshalJSON(data []byte) error {
 	if err := json.Unmarshal(data, &raw); err == nil {
 		for k := range raw {
 			switch k {
-			case "file", "url", "source", "createdAt", "bytes", "model", "prompt", "aspect", "editedFrom", "references", "conversationId", "category", "categoryBy", "tags", "width", "height":
+			case "file", "url", "source", "createdAt", "bytes", "model", "prompt", "aspect", "editedFrom", "references", "conversationId", "projectId", "messageId", "category", "categoryBy", "tags", "width", "height":
 				delete(raw, k)
 			}
 		}
@@ -7486,6 +7490,8 @@ type ChatAssetsRegenerateOutput struct {
 	EditedFrom     *string                               `json:"editedFrom,omitempty"`
 	References     []string                              `json:"references,omitempty"`
 	ConversationId *string                               `json:"conversationId,omitempty"`
+	ProjectId      *string                               `json:"projectId,omitempty"`
+	MessageId      *string                               `json:"messageId,omitempty"`
 	Category       ChatAssetsRegenerateOutputCategory    `json:"category"`
 	CategoryBy     *ChatAssetsRegenerateOutputCategoryBy `json:"categoryBy,omitempty"`
 	Tags           []string                              `json:"tags"`
@@ -7507,7 +7513,7 @@ func (x *ChatAssetsRegenerateOutput) UnmarshalJSON(data []byte) error {
 	if err := json.Unmarshal(data, &raw); err == nil {
 		for k := range raw {
 			switch k {
-			case "file", "url", "source", "createdAt", "bytes", "model", "prompt", "aspect", "editedFrom", "references", "conversationId", "category", "categoryBy", "tags", "width", "height":
+			case "file", "url", "source", "createdAt", "bytes", "model", "prompt", "aspect", "editedFrom", "references", "conversationId", "projectId", "messageId", "category", "categoryBy", "tags", "width", "height":
 				delete(raw, k)
 			}
 		}
@@ -7605,6 +7611,8 @@ type ChatAssetsUpdateOutput struct {
 	EditedFrom     *string                           `json:"editedFrom,omitempty"`
 	References     []string                          `json:"references,omitempty"`
 	ConversationId *string                           `json:"conversationId,omitempty"`
+	ProjectId      *string                           `json:"projectId,omitempty"`
+	MessageId      *string                           `json:"messageId,omitempty"`
 	Category       ChatAssetsUpdateOutputCategory    `json:"category"`
 	CategoryBy     *ChatAssetsUpdateOutputCategoryBy `json:"categoryBy,omitempty"`
 	Tags           []string                          `json:"tags"`
@@ -7626,7 +7634,7 @@ func (x *ChatAssetsUpdateOutput) UnmarshalJSON(data []byte) error {
 	if err := json.Unmarshal(data, &raw); err == nil {
 		for k := range raw {
 			switch k {
-			case "file", "url", "source", "createdAt", "bytes", "model", "prompt", "aspect", "editedFrom", "references", "conversationId", "category", "categoryBy", "tags", "width", "height":
+			case "file", "url", "source", "createdAt", "bytes", "model", "prompt", "aspect", "editedFrom", "references", "conversationId", "projectId", "messageId", "category", "categoryBy", "tags", "width", "height":
 				delete(raw, k)
 			}
 		}
@@ -32788,8 +32796,10 @@ type HarnessGitBranchInput struct {
 }
 
 type HarnessGitBranchOutput struct {
-	Branch *string                    `json:"branch"`
-	Extra  map[string]json.RawMessage `json:"-"`
+	Branch   *string                    `json:"branch"`
+	Detached *string                    `json:"detached,omitempty"`
+	GitRoot  *string                    `json:"gitRoot,omitempty"`
+	Extra    map[string]json.RawMessage `json:"-"`
 }
 
 func (x *HarnessGitBranchOutput) UnmarshalJSON(data []byte) error {
@@ -32805,7 +32815,7 @@ func (x *HarnessGitBranchOutput) UnmarshalJSON(data []byte) error {
 	if err := json.Unmarshal(data, &raw); err == nil {
 		for k := range raw {
 			switch k {
-			case "branch":
+			case "branch", "detached", "gitRoot":
 				delete(raw, k)
 			}
 		}

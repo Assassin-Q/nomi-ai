@@ -236,7 +236,8 @@ func imageToolDeps(gw *gwstore.Service, imagesDir string, lib *chatassets.Librar
 		OnGenerated: func(file string, m igtools.GeneratedMeta) {
 			if lib != nil {
 				lib.Record(file, chatassets.Meta{Model: m.Model, Prompt: m.Prompt, Aspect: m.Aspect,
-					EditedFrom: m.EditedFrom, References: m.References, ConversationID: m.ConversationID})
+					EditedFrom: m.EditedFrom, References: m.References, ConversationID: m.ConversationID,
+					ProjectID: m.ProjectID, MessageID: m.MessageID})
 			}
 		},
 		ImageRef: func() string {

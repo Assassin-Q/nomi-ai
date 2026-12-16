@@ -207,9 +207,10 @@ func ScanAndCollectStale(in ScanInput) ([]Process, []StaleHelper, *agents.ProcTa
 				false,
 			) {
 				stale = append(stale, StaleHelper{
-					Pid:  pid,
-					Cmd:  rp.Cmd,
-					Kind: helperKind.String(),
+					Pid:       pid,
+					Cmd:       rp.Cmd,
+					Kind:      helperKind.String(),
+					StartTime: rp.StartTime,
 				})
 			}
 			continue
