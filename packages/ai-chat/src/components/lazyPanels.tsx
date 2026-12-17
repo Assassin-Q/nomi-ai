@@ -24,8 +24,14 @@ type PropsOf<T> = T extends React.ComponentType<infer P> ? P : never;
 
 type Loader<P> = () => Promise<ComponentType<P>>;
 
+export interface LazyLoadOptions {
+  fallback?: React.ReactNode;
+  /** idle = 首屏空闲后预取；none（默认）= 仅在真正挂载或显式调用 preload 时加载 */
+  prefetch?: 'idle' | 'none';
+}
+
 /** 共享加载器：预取与懒渲染用同一个 Promise；已加载的组件直接同步渲染（不触发 Suspense）。 */
-function loadable<P>(load: Loader<P>) {
+function loadable<P>(load: Loader<P>, prefetch: 'idle' | 'none' = 'none') {
   let done: ComponentType<P> | null = null;
   let pending: Promise<ComponentType<P>> | null = null;
   const get = () =>
@@ -34,7 +40,7 @@ function loadable<P>(load: Loader<P>) {
       return c;
     }));
   const Lazy = lazy(async () => ({ default: await get() }));
-  prefetchers.push(get);
+  if (prefetch === 'idle') prefetchers.push(get);
   return {
     get loaded() {
       return done;
@@ -46,7 +52,7 @@ function loadable<P>(load: Loader<P>) {
 
 const prefetchers: Array<() => Promise<unknown>> = [];
 
-/** 首屏空闲后预取全部面板 chunk，之后打开设置 / 面板不再等网络与解析。 */
+/** 首屏空闲后仅预取显式标记为 `prefetch: 'idle'` 的高频模块，避免把低频重型面板全量拉入内存。 */
 export function prefetchPanels(): void {
   void loadHighlighter();
   for (const p of prefetchers) void p().catch(() => undefined);
@@ -58,9 +64,24 @@ export type PreloadableFC<P extends object> = React.FC<P> & {
 
 export function lazyComponent<P extends object>(
   load: Loader<P>,
-  fallback: React.ReactNode = <PanelFallback />,
+  fallbackOrOptions: React.ReactNode | LazyLoadOptions = <PanelFallback />,
 ): PreloadableFC<P> {
-  const m = loadable(load);
+  const isOpts =
+    typeof fallbackOrOptions === 'object' &&
+    fallbackOrOptions !== null &&
+    !React.isValidElement(fallbackOrOptions) &&
+    ('fallback' in fallbackOrOptions || 'prefetch' in fallbackOrOptions);
+  const opts = isOpts ? (fallbackOrOptions as LazyLoadOptions) : undefined;
+  const fallback = opts ? (
+    opts.fallback === undefined ? (
+      <PanelFallback />
+    ) : (
+      opts.fallback
+    )
+  ) : (
+    (fallbackOrOptions as React.ReactNode)
+  );
+  const m = loadable(load, opts?.prefetch ?? 'none');
   const C: PreloadableFC<P> = (props) => {
     // 挂载时定下用哪种渲染，之后不切换（切换会改变元素类型导致面板重挂载、丢状态）
     const [Done] = useState(() => m.loaded);
@@ -75,8 +96,11 @@ export function lazyComponent<P extends object>(
   return C;
 }
 
-export function lazyPanel<P extends { isVisible: boolean }>(load: Loader<P>): React.FC<P> {
-  const m = loadable(load);
+export function lazyPanel<P extends { isVisible: boolean }>(
+  load: Loader<P>,
+  opts?: { prefetch?: 'idle' | 'none' },
+): React.FC<P> {
+  const m = loadable(load, opts?.prefetch ?? 'none');
   const C: React.FC<P> = (props) => {
     const [mounted, setMounted] = useState(props.isVisible);
     if (props.isVisible && !mounted) setMounted(true);

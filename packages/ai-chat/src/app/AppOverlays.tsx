@@ -5,12 +5,7 @@
 import { ModalHostContext } from '@nomi-ai/ui';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 
-import { CommandPalette } from '../components/CommandPalette';
-import { ExportConversationDialog } from '../components/ExportConversationDialog';
-import { ForkDialog } from '../components/ForkMenu';
-import { HubDrawer } from '../components/HubDrawer';
-import { DesktopPanel, ExtensionsPanel } from '../components/lazyPanels';
-import { PluginPanel } from '../components/PluginPanel';
+import { DesktopPanel, ExtensionsPanel, lazyComponent } from '../components/lazyPanels';
 import { useConversationWriteNotice } from '../hooks/useConversationWriteNotice';
 import {
   DELEGATE_NOTICE_DURATION_MS,
@@ -24,6 +19,27 @@ import type { ConversationBackend } from '../types/chat';
 
 import type { useAppCommands } from './useAppCommands';
 import type { AppPanels } from './useAppPanels';
+
+const CommandPalette = lazyComponent(
+  () => import('../components/CommandPalette').then((m) => m.CommandPalette),
+  null,
+);
+const ExportConversationDialog = lazyComponent(
+  () => import('../components/ExportConversationDialog').then((m) => m.ExportConversationDialog),
+  null,
+);
+const ForkDialog = lazyComponent(
+  () => import('../components/ForkMenu').then((m) => m.ForkDialog),
+  null,
+);
+const HubDrawer = lazyComponent(
+  () => import('../components/HubDrawer').then((m) => m.HubDrawer),
+  null,
+);
+const PluginPanel = lazyComponent(
+  () => import('../components/PluginPanel').then((m) => m.PluginPanel),
+  null,
+);
 
 interface ToastState {
   text: string;
@@ -82,64 +98,80 @@ export const AppOverlays: React.FC<{
   slashBackend: ConversationBackend;
   slashCwd: string;
   toast: string | null;
-}> = ({ panels: p, commands: c, slash, slashBackend, slashCwd, toast }) => (
-  <>
-    {/* 模型配置保持为弹窗；日常功能为右侧抽屉（快速视图） */}
-    <CommandPalette open={c.palette} onClose={c.closePalette} commands={c.paletteCommands} />
-    <PluginPanel
-      isVisible={p.showPlugins}
-      onClose={p.closePlugins}
-      backend={slashBackend}
-      cwd={slashCwd}
-      entries={slash.discovered}
-      onRefresh={slash.bridge.refresh}
-      onManageNomi={p.pluginsToExt}
-    />
-    <ModalHostContext.Provider value={p.drawerHost.desktop}>
-      <DesktopPanel isVisible={p.showDesktop} onClose={p.closeDesktop} />
-    </ModalHostContext.Provider>
-    <ModalHostContext.Provider value={p.drawerHost.ext}>
-      <ExtensionsPanel isVisible={p.showExt} onClose={p.closeExt} />
-    </ModalHostContext.Provider>
-    <HubDrawer open={p.showHub} onClose={p.closeHub} onOpenSettings={p.hubToSettings} />
-    <ForkDialog
-      open={!!c.forkTarget}
-      current={c.forkTarget?.backend ?? 'nomi'}
-      allowCross={c.isDev}
-      fromMessage={!!c.forkTarget?.upto}
-      project={c.forkTarget?.projectId}
-      onClose={c.closeFork}
-      onPick={c.pickFork}
-    />
-    <ExportConversationDialog
-      open={!!c.exportTarget}
-      title={c.exportTarget?.title ?? ''}
-      busy={c.exportBusy}
-      onClose={c.closeExport}
-      onConfirm={(opts) => void c.confirmExport(opts)}
-    />
-    {toast && (
-      <div
-        role="status"
-        data-testid="fork-toast"
-        style={{
-          position: 'fixed',
-          bottom: 24,
-          left: '50%',
-          transform: 'translateX(-50%)',
-          zIndex: 120,
-          maxWidth: 'min(420px, calc(100vw - 32px))',
-          pointerEvents: 'none',
-          padding: 'var(--cd-space-2) var(--cd-space-3)',
-          borderRadius: 'var(--cd-radius-md)',
-          background: 'var(--cd-color-surface-raised)',
-          border: '1px solid var(--cd-color-border)',
-          boxShadow: 'var(--cd-shadow-popover)',
-          fontSize: 'var(--cd-font-size-sm)',
-        }}
-      >
-        {toast}
-      </div>
-    )}
-  </>
-);
+}> = ({ panels: p, commands: c, slash, slashBackend, slashCwd, toast }) => {
+  const [mountedPlugins, setMountedPlugins] = useState(p.showPlugins);
+  const [mountedHub, setMountedHub] = useState(p.showHub);
+  if (p.showPlugins && !mountedPlugins) setMountedPlugins(true);
+  if (p.showHub && !mountedHub) setMountedHub(true);
+  return (
+    <>
+      {/* 模型配置保持为弹窗；日常功能为右侧抽屉（快速视图） */}
+      {c.palette && (
+        <CommandPalette open={c.palette} onClose={c.closePalette} commands={c.paletteCommands} />
+      )}
+      {mountedPlugins && (
+        <PluginPanel
+          isVisible={p.showPlugins}
+          onClose={p.closePlugins}
+          backend={slashBackend}
+          cwd={slashCwd}
+          entries={slash.discovered}
+          onRefresh={slash.bridge.refresh}
+          onManageNomi={p.pluginsToExt}
+        />
+      )}
+      <ModalHostContext.Provider value={p.drawerHost.desktop}>
+        <DesktopPanel isVisible={p.showDesktop} onClose={p.closeDesktop} />
+      </ModalHostContext.Provider>
+      <ModalHostContext.Provider value={p.drawerHost.ext}>
+        <ExtensionsPanel isVisible={p.showExt} onClose={p.closeExt} />
+      </ModalHostContext.Provider>
+      {mountedHub && (
+        <HubDrawer open={p.showHub} onClose={p.closeHub} onOpenSettings={p.hubToSettings} />
+      )}
+      {c.forkTarget && (
+        <ForkDialog
+          open={!!c.forkTarget}
+          current={c.forkTarget?.backend ?? 'nomi'}
+          allowCross={c.isDev}
+          fromMessage={!!c.forkTarget?.upto}
+          project={c.forkTarget?.projectId}
+          onClose={c.closeFork}
+          onPick={c.pickFork}
+        />
+      )}
+      {c.exportTarget && (
+        <ExportConversationDialog
+          open={!!c.exportTarget}
+          title={c.exportTarget?.title ?? ''}
+          busy={c.exportBusy}
+          onClose={c.closeExport}
+          onConfirm={(opts) => void c.confirmExport(opts)}
+        />
+      )}
+      {toast && (
+        <div
+          role="status"
+          data-testid="fork-toast"
+          style={{
+            position: 'fixed',
+            bottom: 24,
+            left: '50%',
+            transform: 'translateX(-50%)',
+            zIndex: 120,
+            maxWidth: 'min(420px, calc(100vw - 32px))',
+            pointerEvents: 'none',
+            padding: 'var(--cd-space-2) var(--cd-space-3)',
+            borderRadius: 'var(--cd-radius-md)',
+            background: 'var(--cd-color-surface-raised)',
+            border: '1px solid var(--cd-color-border)',
+            boxShadow: 'var(--cd-shadow-popover)',
+            fontSize: 'var(--cd-font-size-sm)',
+          }}
+        >
+          {toast}
+        </div>
+      )}
+    </>
+  );
+};

@@ -221,14 +221,14 @@ func TestImageToolEditAndReference(t *testing.T) {
 		OnGenerated: func(_ string, m GeneratedMeta) { metas = append(metas, m) },
 	}
 	tool := ImageTools(d)[0]
-	out, err := tool.Execute(context.Background(), u.NewObj("prompt", "make it blue", "edit_image", "chat-asset://images/nomi-src.png"), tools.ExecContext{ConversationID: "c1"})
+	out, err := tool.Execute(context.Background(), u.NewObj("prompt", "make it blue", "edit_image", "chat-asset://images/nomi-src.png"), tools.ExecContext{ConversationID: "c1", ProjectID: "proj_1", UserMessageID: "msg_1"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if gotPath != "/v1/images/edits" || strings.Join(gotForm, ",") != "make it blue,image-0.png" || out.(*u.Obj).Get("mode") != "edit" {
 		t.Fatalf("path=%s form=%v out=%s", gotPath, gotForm, u.Stringify(out))
 	}
-	if metas[0].EditedFrom != "nomi-src.png" || metas[0].ConversationID != "c1" {
+	if metas[0].EditedFrom != "nomi-src.png" || metas[0].ConversationID != "c1" || metas[0].ProjectID != "proj_1" || metas[0].MessageID != "msg_1" {
 		t.Fatalf("%+v", metas[0])
 	}
 	out, err = tool.Execute(context.Background(), u.NewObj("prompt", "same style", "reference_images", []any{"nomi-src.png", "chat-asset://images/grok-b.jpg"}), tools.ExecContext{})

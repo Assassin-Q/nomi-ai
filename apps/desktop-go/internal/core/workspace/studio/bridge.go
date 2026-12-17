@@ -78,7 +78,7 @@ func decodeParams[T any](params map[string]any) (T, error) {
 func declaredBridgeStudioTypes(p plugins.InstalledPlugin) map[string]bool {
 	out := make(map[string]bool, len(p.Manifest.Contributes.Studios))
 	for _, st := range p.Manifest.Contributes.Studios {
-		if t := strings.TrimSpace(st.StudioType); t != "" {
+		if t := strings.TrimSpace(st.StudioType); t != "" && t != "markdown" {
 			out[t] = true
 		}
 	}

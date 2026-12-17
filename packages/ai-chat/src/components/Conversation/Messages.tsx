@@ -4,6 +4,7 @@ import {
   IconCheck as Check,
   IconAlertCircle as CircleAlert,
   IconCopy as Copy,
+  IconLibraryPlus,
   IconArrowsVertical as FoldVertical,
   IconHistory as HistoryIcon,
   IconStack2 as Layers,
@@ -14,6 +15,7 @@ import {
 import type { TablerIcon as IconGlyph } from '@tabler/icons-react';
 import React, { memo, useContext, useEffect, useMemo, useRef, useState } from 'react';
 
+import { useLibrary } from '../../contexts/ArtifactLibrary';
 import {
   DISPLAY_SETTLED_TRACE_EVENTS,
   slimTraceForDisplay,
@@ -521,6 +523,7 @@ export const CompactionNote = memo(function CompactionNote({ message }: { messag
 });
 
 export const AssistantMessage = memo(function AssistantMessage({
+  artifactSession,
   message,
   userPrompt,
   timeLabel,
@@ -536,6 +539,7 @@ export const AssistantMessage = memo(function AssistantMessage({
   onRetry?: (id: string) => void;
   slots?: ConvSlots;
   minimalStateKey?: string;
+  artifactSession?: string;
 }) {
   // 语言切换时重渲染：memo 挡住了根组件的更新，这里自己订阅（#140）
   useLocale();
@@ -545,6 +549,7 @@ export const AssistantMessage = memo(function AssistantMessage({
       (key) => ENDPOINT_NAME[key] === message.label,
     ) ?? 'other';
   const body = slots?.body?.(message);
+  const library = useLibrary();
   const retry = canRetry && onRetry ? () => onRetry(message.id) : undefined;
   const forkFrom = useContext(ForkFromMessageContext);
   const transcriptView = useTranscriptViewMode();
@@ -645,6 +650,26 @@ export const AssistantMessage = memo(function AssistantMessage({
           <div className={styles.actions} role="toolbar">
             <span className={styles.fullTime}>{full}</span>
             <CopyAction text={copyText} />
+            {artifactSession &&
+              library &&
+              !message.error &&
+              !message.interrupted &&
+              copyText.trim() && (
+                <ActionButton
+                  icon={IconLibraryPlus}
+                  label={t(
+                    library.enabled ? 'ui.media.artifact-save' : 'ui.media.artifact-save-market',
+                  )}
+                  testId="message-save-artifact"
+                  onClick={() =>
+                    void library.save({
+                      sessionId: artifactSession,
+                      messageId: message.id,
+                      markdown: copyText,
+                    })
+                  }
+                />
+              )}
             {retry && !message.error && (
               <ActionButton
                 icon={RefreshCw}

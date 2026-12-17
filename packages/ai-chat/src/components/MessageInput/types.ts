@@ -12,6 +12,7 @@ import type { SettingsSectionInput } from '../SettingsView/sections';
 export type ComposerDraftLock = ReturnType<ReturnType<typeof createComposerDraftStore>['lock']>;
 
 export interface MessageInputProps {
+  artifactChat?: boolean;
   /** 发送前守卫（返回 false 时中止发送并保留草稿；不拦截斜杠命令） */
   onBeforeSend?: () => boolean;
   /** CLI 标签可附带图片；第二参仅在有附图时传入 */

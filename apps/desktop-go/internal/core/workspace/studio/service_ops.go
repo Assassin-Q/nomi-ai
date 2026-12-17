@@ -10,6 +10,12 @@ import (
 
 func (s *Service) commitDocLocked(dir string, doc *StudioDocument, reason, author, summary string, affected []string) (StudioSummary, error) {
 	doc.HeadRevision++
+	contentVersion := 0
+	switch reason {
+	case "markdown", "upsert", "patch", "pages", "layout", "edges", "restore":
+		doc.ContentVersion++
+		contentVersion = doc.ContentVersion
+	}
 	doc.UpdatedAt = s.nowMs()
 	snaps := make(map[string]StudioItem, len(doc.Items))
 	for id, it := range doc.Items {
@@ -19,6 +25,7 @@ func (s *Service) commitDocLocked(dir string, doc *StudioDocument, reason, autho
 		affected = []string{}
 	}
 	if err := s.store.saveRevision(dir, StudioRevision{
+		ContentVersion:  contentVersion,
 		Revision:        doc.HeadRevision,
 		Author:          author,
 		Summary:         summary,
@@ -371,6 +378,10 @@ func (s *Service) ArrangeLayout(in ArrangeLayoutInput) (StudioDocument, error) {
 	if err != nil {
 		s.mu.Unlock()
 		return StudioDocument{}, err
+	}
+	if in.ExpectedRevision > 0 && doc.HeadRevision != in.ExpectedRevision {
+		s.mu.Unlock()
+		return StudioDocument{}, ErrConflict
 	}
 	var ids []string
 	for id, it := range doc.Items {

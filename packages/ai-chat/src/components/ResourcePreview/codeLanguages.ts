@@ -1,19 +1,8 @@
-import { cpp } from '@codemirror/lang-cpp';
 import { css } from '@codemirror/lang-css';
 import { go } from '@codemirror/lang-go';
-import { html } from '@codemirror/lang-html';
-import { java } from '@codemirror/lang-java';
 import { javascript } from '@codemirror/lang-javascript';
 import { json } from '@codemirror/lang-json';
-import { less } from '@codemirror/lang-less';
 import { markdown } from '@codemirror/lang-markdown';
-import { php } from '@codemirror/lang-php';
-import { python } from '@codemirror/lang-python';
-import { rust } from '@codemirror/lang-rust';
-import { sass } from '@codemirror/lang-sass';
-import { sql } from '@codemirror/lang-sql';
-import { vue } from '@codemirror/lang-vue';
-import { xml } from '@codemirror/lang-xml';
 import { yaml } from '@codemirror/lang-yaml';
 import {
   HighlightStyle,
@@ -22,33 +11,10 @@ import {
   type StreamParser,
   type StringStream,
 } from '@codemirror/language';
-import { csharp, dart, kotlin, objectiveC, scala } from '@codemirror/legacy-modes/mode/clike';
-import { clojure } from '@codemirror/legacy-modes/mode/clojure';
-import { cmake } from '@codemirror/legacy-modes/mode/cmake';
-import { commonLisp } from '@codemirror/legacy-modes/mode/commonlisp';
-import { diff } from '@codemirror/legacy-modes/mode/diff';
-import { dockerFile } from '@codemirror/legacy-modes/mode/dockerfile';
-import { erlang } from '@codemirror/legacy-modes/mode/erlang';
-import { haskell } from '@codemirror/legacy-modes/mode/haskell';
-import { lua } from '@codemirror/legacy-modes/mode/lua';
-import { fSharp } from '@codemirror/legacy-modes/mode/mllike';
 import { nginx } from '@codemirror/legacy-modes/mode/nginx';
-import { perl } from '@codemirror/legacy-modes/mode/perl';
-import { powerShell } from '@codemirror/legacy-modes/mode/powershell';
-import { properties } from '@codemirror/legacy-modes/mode/properties';
-import { protobuf } from '@codemirror/legacy-modes/mode/protobuf';
-import { r } from '@codemirror/legacy-modes/mode/r';
-import { ruby } from '@codemirror/legacy-modes/mode/ruby';
-import { shell } from '@codemirror/legacy-modes/mode/shell';
-import { gql } from '@codemirror/legacy-modes/mode/sql';
-import { stex } from '@codemirror/legacy-modes/mode/stex';
 import { swift } from '@codemirror/legacy-modes/mode/swift';
-import { toml } from '@codemirror/legacy-modes/mode/toml';
 import type { Extension } from '@codemirror/state';
 import { tags } from '@lezer/highlight';
-import { hcl } from 'codemirror-lang-hcl';
-import { makefile } from 'codemirror-lang-makefile';
-import { zig } from 'codemirror-lang-zig';
 
 const stream =
   <State>(parser: StreamParser<State>) =>
@@ -171,9 +137,8 @@ const editorconfigStream: StreamParser<IniStreamState> = {
     return null;
   },
 };
-/** Grammars are bundled with this isolated preview module. Parsing and DOM drawing
- * remain incremental; switching workspaces or editor mode never fetches a grammar. */
-const languages: Record<string, () => Extension> = {
+/** Tier 0 同步内置高频语法（保证常见语言与首屏契约在首次 commit 即完成渲染）。 */
+const syncLanguages: Record<string, () => Extension> = {
   go,
   javascript,
   typescript: () => javascript({ typescript: true }),
@@ -181,62 +146,143 @@ const languages: Record<string, () => Extension> = {
   tsx: () => javascript({ jsx: true, typescript: true }),
   json: () => [json(), propertyNameHighlight],
   json5: () => javascript(),
-  python,
-  rust,
-  java,
-  c: cpp,
-  cpp,
-  php,
-  markup: html,
-  xml,
   css: () => [css(), propertyNameHighlight],
-  scss: () => [sass(), propertyNameHighlight],
-  sass: () => [sass({ indented: true }), propertyNameHighlight],
-  less: () => [less(), propertyNameHighlight],
-  vue,
-  sql,
   markdown,
   yaml: () => [yaml(), yamlHighlight],
-  hcl: () => [hcl(), propertyNameHighlight],
-  makefile,
-  zig,
-  swift: stream(swift),
-  ruby: stream(ruby),
-  bash: stream(shell),
-  csharp: stream(csharp),
-  fsharp: stream(fSharp),
-  kotlin: stream(kotlin),
-  scala: stream(scala),
-  objectivec: stream(objectiveC),
-  dart: stream(dart),
-  cmake: stream(cmake),
-  docker: stream(dockerFile),
   gitignore: stream(ignoreStream),
   editorconfig: stream(editorconfigStream),
   nginx: stream(nginx),
-  ini: stream(properties),
-  properties: stream(properties),
-  toml: () => [StreamLanguage.define(toml), propertyNameHighlight],
-  protobuf: stream(protobuf),
-  graphql: stream(gql),
-  lua: stream(lua),
-  perl: stream(perl),
-  r: stream(r),
-  erlang: stream(erlang),
-  haskell: stream(haskell),
-  clojure: stream(clojure),
-  lisp: stream(commonLisp),
-  latex: stream(stex),
-  powershell: stream(powerShell),
-  diff: stream(diff),
+  swift: stream(swift),
 };
+
+/** Tier 1 长尾语法按需动态拆包加载，避免把 40+ 种语言全部打进 ResourcePreview 主 chunk。 */
+const asyncLanguages: Record<string, () => Promise<Extension>> = {
+  python: () => import('@codemirror/lang-python').then((m) => m.python()),
+  rust: () => import('@codemirror/lang-rust').then((m) => m.rust()),
+  java: () => import('@codemirror/lang-java').then((m) => m.java()),
+  c: () => import('@codemirror/lang-cpp').then((m) => m.cpp()),
+  cpp: () => import('@codemirror/lang-cpp').then((m) => m.cpp()),
+  php: () => import('@codemirror/lang-php').then((m) => m.php()),
+  markup: () => import('@codemirror/lang-html').then((m) => m.html()),
+  xml: () => import('@codemirror/lang-xml').then((m) => m.xml()),
+  scss: () => import('@codemirror/lang-sass').then((m) => [m.sass(), propertyNameHighlight]),
+  sass: () =>
+    import('@codemirror/lang-sass').then((m) => [
+      m.sass({ indented: true }),
+      propertyNameHighlight,
+    ]),
+  less: () => import('@codemirror/lang-less').then((m) => [m.less(), propertyNameHighlight]),
+  vue: () => import('@codemirror/lang-vue').then((m) => m.vue()),
+  sql: () => import('@codemirror/lang-sql').then((m) => m.sql()),
+  hcl: () => import('codemirror-lang-hcl').then((m) => [m.hcl(), propertyNameHighlight]),
+  makefile: () => import('codemirror-lang-makefile').then((m) => m.makefile()),
+  zig: () => import('codemirror-lang-zig').then((m) => m.zig()),
+  ruby: () =>
+    import('@codemirror/legacy-modes/mode/ruby').then((m) => StreamLanguage.define(m.ruby)),
+  bash: () =>
+    import('@codemirror/legacy-modes/mode/shell').then((m) => StreamLanguage.define(m.shell)),
+  csharp: () =>
+    import('@codemirror/legacy-modes/mode/clike').then((m) => StreamLanguage.define(m.csharp)),
+  fsharp: () =>
+    import('@codemirror/legacy-modes/mode/mllike').then((m) => StreamLanguage.define(m.fSharp)),
+  kotlin: () =>
+    import('@codemirror/legacy-modes/mode/clike').then((m) => StreamLanguage.define(m.kotlin)),
+  scala: () =>
+    import('@codemirror/legacy-modes/mode/clike').then((m) => StreamLanguage.define(m.scala)),
+  objectivec: () =>
+    import('@codemirror/legacy-modes/mode/clike').then((m) => StreamLanguage.define(m.objectiveC)),
+  dart: () =>
+    import('@codemirror/legacy-modes/mode/clike').then((m) => StreamLanguage.define(m.dart)),
+  cmake: () =>
+    import('@codemirror/legacy-modes/mode/cmake').then((m) => StreamLanguage.define(m.cmake)),
+  docker: () =>
+    import('@codemirror/legacy-modes/mode/dockerfile').then((m) =>
+      StreamLanguage.define(m.dockerFile),
+    ),
+  ini: () =>
+    import('@codemirror/legacy-modes/mode/properties').then((m) =>
+      StreamLanguage.define(m.properties),
+    ),
+  properties: () =>
+    import('@codemirror/legacy-modes/mode/properties').then((m) =>
+      StreamLanguage.define(m.properties),
+    ),
+  toml: () =>
+    import('@codemirror/legacy-modes/mode/toml').then((m) => [
+      StreamLanguage.define(m.toml),
+      propertyNameHighlight,
+    ]),
+  protobuf: () =>
+    import('@codemirror/legacy-modes/mode/protobuf').then((m) => StreamLanguage.define(m.protobuf)),
+  graphql: () =>
+    import('@codemirror/legacy-modes/mode/sql').then((m) => StreamLanguage.define(m.gql)),
+  lua: () => import('@codemirror/legacy-modes/mode/lua').then((m) => StreamLanguage.define(m.lua)),
+  perl: () =>
+    import('@codemirror/legacy-modes/mode/perl').then((m) => StreamLanguage.define(m.perl)),
+  r: () => import('@codemirror/legacy-modes/mode/r').then((m) => StreamLanguage.define(m.r)),
+  erlang: () =>
+    import('@codemirror/legacy-modes/mode/erlang').then((m) => StreamLanguage.define(m.erlang)),
+  haskell: () =>
+    import('@codemirror/legacy-modes/mode/haskell').then((m) => StreamLanguage.define(m.haskell)),
+  clojure: () =>
+    import('@codemirror/legacy-modes/mode/clojure').then((m) => StreamLanguage.define(m.clojure)),
+  lisp: () =>
+    import('@codemirror/legacy-modes/mode/commonlisp').then((m) =>
+      StreamLanguage.define(m.commonLisp),
+    ),
+  latex: () =>
+    import('@codemirror/legacy-modes/mode/stex').then((m) => StreamLanguage.define(m.stex)),
+  powershell: () =>
+    import('@codemirror/legacy-modes/mode/powershell').then((m) =>
+      StreamLanguage.define(m.powerShell),
+    ),
+  diff: () =>
+    import('@codemirror/legacy-modes/mode/diff').then((m) => StreamLanguage.define(m.diff)),
+};
+
 const cache = new Map<string, Extension>();
-export const codeLanguages = Object.keys(languages);
+const inflight = new Map<string, Promise<Extension>>();
+export const codeLanguages = [...Object.keys(syncLanguages), ...Object.keys(asyncLanguages)];
+
+const hasKey = (obj: Record<string, unknown>, key: string) =>
+  Object.prototype.hasOwnProperty.call(obj, key);
+
+export function hasSyncCodeLanguage(language: string): boolean {
+  return (
+    cache.has(language) || hasKey(syncLanguages, language) || !hasKey(asyncLanguages, language)
+  );
+}
+
 export function codeLanguageSupport(language: string): Extension {
   let support = cache.get(language);
   if (!support) {
-    support = languages[language]?.() ?? [];
-    cache.set(language, support);
+    support = syncLanguages[language]?.() ?? [];
+    if (hasKey(syncLanguages, language)) cache.set(language, support);
   }
   return support;
+}
+
+export function loadCodeLanguageSupport(language: string): Promise<Extension> {
+  const cached = cache.get(language);
+  if (cached) return Promise.resolve(cached);
+  if (hasKey(syncLanguages, language)) {
+    return Promise.resolve(codeLanguageSupport(language));
+  }
+  const loader = asyncLanguages[language];
+  if (!loader) return Promise.resolve([]);
+  let pending = inflight.get(language);
+  if (!pending) {
+    pending = loader()
+      .then((ext) => {
+        cache.set(language, ext);
+        inflight.delete(language);
+        return ext;
+      })
+      .catch((err) => {
+        inflight.delete(language);
+        throw err;
+      });
+    inflight.set(language, pending);
+  }
+  return pending;
 }

@@ -67,7 +67,7 @@ func TestFetchNpmLatestExecutesWin32CmdInPathWithSpaces(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("NOMI_NPM_BIN", fakeNpm)
-	got := FetchNpmLatest("@minimax-ai/code", 8000)
+	got := fixtureRunner(t, fakeNpm).fetchNpmLatest("@minimax-ai/code", 8000)
 	if got != "0.8.8" {
 		t.Fatalf("FetchNpmLatest = %q, want 0.8.8", got)
 	}

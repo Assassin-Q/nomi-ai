@@ -146,7 +146,11 @@ export const GitSummaryResult = loose({
   error: z.string().optional(),
 });
 
-export const GitBranchResult = loose({ branch: z.string().nullable() });
+export const GitBranchResult = loose({
+  branch: z.string().nullable(),
+  detached: z.string().optional(),
+  gitRoot: z.string().optional(),
+});
 
 /** 本地分支（按最近提交倒序，最多 200 个）；游离 HEAD 时 current 为 null、detached 是短提交号 */
 export const GitBranchList = loose({

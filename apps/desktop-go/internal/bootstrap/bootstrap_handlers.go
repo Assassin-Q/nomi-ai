@@ -340,6 +340,7 @@ func (a *bootstrapApp) initHandlers() {
 	})
 	a.addCleanup("side-terminal", sideTermMgr.CloseAll)
 	sideterminal.Register(a.router, sideTermMgr)
+	go sideTermMgr.ReapOrphanHelpers()
 	// 手机控制面（internal/core/app/mobilecp，见 docs/design/mobile-control-plane.md）：默认关闭。
 	// phoneCtl 要等会话适配器，在 procs.Install 之后才构造，所以这里只登记过程，
 	// 用 getter 拿到稍后填好的实例（没填好时回 UNAVAILABLE）。

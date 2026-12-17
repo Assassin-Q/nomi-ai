@@ -19,6 +19,8 @@ type ToolCallProvider struct {
 
 // ExecContext：ToolExecContext。signal 用 ctx 表达（ctx.Done() = abortSignal）。
 type ExecContext struct {
+	UserMessageID  string
+	ArtifactRefs   string
 	ToolCallID     string
 	Provider       *ToolCallProvider
 	ReqID          string

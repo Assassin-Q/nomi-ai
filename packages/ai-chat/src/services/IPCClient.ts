@@ -410,6 +410,9 @@ export class SdkIPCClient implements IPCClient {
                 conversationId,
                 ...(projectId ? { projectId } : {}),
                 ...(fixed?.userMessageId ? { userMessageId: fixed.userMessageId } : {}),
+                ...(streamOpts?.artifactRefs?.length
+                  ? { artifactRefs: JSON.stringify(streamOpts.artifactRefs) }
+                  : {}),
                 ...(reasoningEffort ? { reasoningEffort } : {}),
                 ...(longContext !== undefined ? { longContext } : {}),
                 ...(contextTokens !== undefined ? { contextTokens } : {}),

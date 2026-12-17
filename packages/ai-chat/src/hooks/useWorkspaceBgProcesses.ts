@@ -29,6 +29,7 @@ interface PollBucket {
 }
 
 const buckets = new Map<string, PollBucket>();
+const followUpTimers = new Set<number>();
 let visibilityHooked = false;
 
 function ensureVisibilityListener(): void {
@@ -177,8 +178,19 @@ function ensureBucket(
   };
 }
 
+async function refreshAllBuckets(): Promise<void> {
+  const targets = [...buckets.values()].filter((b) => b.listeners.size > 0);
+  await Promise.all(targets.map((b) => fetchBucket(b, true)));
+}
+
 /** 测试辅助：清理轮询池状态 */
 export function resetWorkspaceBgProcessesForTests(): void {
+  for (const timerId of followUpTimers) {
+    if (typeof window !== 'undefined') {
+      window.clearTimeout(timerId);
+    }
+  }
+  followUpTimers.clear();
   for (const b of buckets.values()) {
     if (b.timer !== null && typeof window !== 'undefined') {
       window.clearInterval(b.timer);
@@ -351,10 +363,21 @@ export function useWorkspaceBgProcesses(
         ...(explicitCwd ? { explicitCwd: true } : {}),
         ...(tabId ? { tabId } : {}),
       });
-      await refresh();
+      await refreshAllBuckets();
+      if (res.ok && key && typeof window !== 'undefined') {
+        // 优雅关闭超过内核 250ms 等待期的服务，延迟兜底重扫一次确认离表
+        const stillListed = buckets.get(key)?.processes.some((p) => p.pid === proc.pid);
+        if (stillListed) {
+          const timerId = window.setTimeout(() => {
+            followUpTimers.delete(timerId);
+            void refreshAllBuckets();
+          }, 1200);
+          followUpTimers.add(timerId);
+        }
+      }
       return res;
     },
-    [projectId, cwd, explicitCwd, tabId, refresh],
+    [projectId, cwd, explicitCwd, tabId, key],
   );
 
   return {

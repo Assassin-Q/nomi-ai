@@ -13,7 +13,7 @@ type Procedure struct {
 	Surfaces  []string
 }
 
-// 合计 703：mutation 500 / query 198 / stream 5
+// 合计 704：mutation 501 / query 198 / stream 5
 var Procedures = []Procedure{
 	{Name: "agents.scan", Kind: "mutation", Dangerous: false, Surfaces: []string{"chat", "settings"}},
 	{Name: "agents.setSettings", Kind: "mutation", Dangerous: false, Surfaces: []string{"chat", "settings"}},
@@ -583,6 +583,7 @@ var Procedures = []Procedure{
 	{Name: "studio.replyComment", Kind: "mutation", Dangerous: false, Surfaces: []string{"chat", "settings"}},
 	{Name: "studio.resolveComment", Kind: "mutation", Dangerous: false, Surfaces: []string{"chat", "settings"}},
 	{Name: "studio.restoreRevision", Kind: "mutation", Dangerous: true, Surfaces: []string{"chat", "settings"}},
+	{Name: "studio.saveAnswer", Kind: "mutation", Dangerous: true, Surfaces: []string{"chat", "settings"}},
 	{Name: "studio.summary", Kind: "query", Dangerous: false, Surfaces: []string{"chat", "settings"}},
 	{Name: "studio.updatePages", Kind: "mutation", Dangerous: false, Surfaces: []string{"chat", "settings"}},
 	{Name: "studio.upsertEdges", Kind: "mutation", Dangerous: false, Surfaces: []string{"chat", "settings"}},
@@ -1416,6 +1417,7 @@ var ProcStudioPatchItems = CallSpec[StudioPatchItemsInputT, StudioPatchItemsOutp
 var ProcStudioReplyComment = CallSpec[StudioReplyCommentInputT, StudioReplyCommentOutputT]{Name: "studio.replyComment"}
 var ProcStudioResolveComment = CallSpec[StudioResolveCommentInputT, StudioResolveCommentOutputT]{Name: "studio.resolveComment"}
 var ProcStudioRestoreRevision = CallSpec[StudioRestoreRevisionInputT, StudioRestoreRevisionOutputT]{Name: "studio.restoreRevision"}
+var ProcStudioSaveAnswer = CallSpec[StudioSaveAnswerInputT, StudioSaveAnswerOutputT]{Name: "studio.saveAnswer"}
 var ProcStudioSummary = CallSpec[StudioSummaryInputT, StudioSummaryOutputT]{Name: "studio.summary"}
 var ProcStudioUpdatePages = CallSpec[StudioUpdatePagesInputT, StudioUpdatePagesOutputT]{Name: "studio.updatePages"}
 var ProcStudioUpsertEdges = CallSpec[StudioUpsertEdgesInputT, StudioUpsertEdgesOutputT]{Name: "studio.upsertEdges"}
@@ -2122,6 +2124,7 @@ var SpecNames = map[string]string{
 	"ProcStudioReplyComment":                   "studio.replyComment",
 	"ProcStudioResolveComment":                 "studio.resolveComment",
 	"ProcStudioRestoreRevision":                "studio.restoreRevision",
+	"ProcStudioSaveAnswer":                     "studio.saveAnswer",
 	"ProcStudioSummary":                        "studio.summary",
 	"ProcStudioUpdatePages":                    "studio.updatePages",
 	"ProcStudioUpsertEdges":                    "studio.upsertEdges",

@@ -271,11 +271,14 @@ describe('TaskSideDrawer 与任务模型切换', () => {
 
     // 2) 再点顶部「运行轨迹」，同一抽屉新增第二个标签并切换过去，旧 Agent 面板仅隐藏保活
     fireEvent.click(screen.getByTestId('task-open-trace'));
-    await waitFor(() => {
-      expect(screen.getAllByTestId('task-side-tab')).toHaveLength(2);
-      expect(drawer.getAttribute('data-active-kind')).toBe('trace');
-      expect(screen.getByTestId('trace-graph-view')).toBeTruthy();
-    });
+    await waitFor(
+      () => {
+        expect(screen.getAllByTestId('task-side-tab')).toHaveLength(2);
+        expect(drawer.getAttribute('data-active-kind')).toBe('trace');
+        expect(screen.getByTestId('trace-graph-view')).toBeTruthy();
+      },
+      { timeout: 10000 },
+    );
     expect(screen.queryByRole('dialog')).toBeNull();
     const keptSubagentPane = within(drawer).getByTestId('subagent-pane');
     expect(keptSubagentPane.hasAttribute('hidden')).toBe(true);

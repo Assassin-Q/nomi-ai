@@ -113,6 +113,7 @@ type StudioEdge struct {
 }
 
 type StudioDocument struct {
+	ArtifactMeta
 	ID           string                `json:"id"`
 	StudioType   string                `json:"studioType"`
 	Title        string                `json:"title"`
@@ -134,6 +135,7 @@ type StudioDocView struct {
 }
 
 type StudioDocIndexEntry struct {
+	ArtifactMeta
 	ID           string `json:"id"`
 	StudioType   string `json:"studioType"`
 	Title        string `json:"title"`
@@ -149,6 +151,7 @@ type StudioDocIndexEntry struct {
 }
 
 type StudioRevision struct {
+	ContentVersion  int                   `json:"contentVersion,omitempty"`
 	Revision        int                   `json:"revision"`
 	Author          string                `json:"author"`
 	Summary         string                `json:"summary"`

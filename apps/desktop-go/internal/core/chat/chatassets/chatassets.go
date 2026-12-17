@@ -44,6 +44,8 @@ type Meta struct {
 	EditedFrom     string   `json:"editedFrom,omitempty"`
 	References     []string `json:"references,omitempty"`
 	ConversationID string   `json:"conversationId,omitempty"`
+	ProjectID      string   `json:"projectId,omitempty"`
+	MessageID      string   `json:"messageId,omitempty"`
 	// Category：分类（catalog.go 的 Categories）；生成后自动分，用户可以改。CategoryBy = ai | rule | user
 	Category   string   `json:"category,omitempty"`
 	CategoryBy string   `json:"categoryBy,omitempty"`
@@ -65,6 +67,8 @@ type Item struct {
 	EditedFrom     string   `json:"editedFrom,omitempty"`
 	References     []string `json:"references,omitempty"`
 	ConversationID string   `json:"conversationId,omitempty"`
+	ProjectID      string   `json:"projectId,omitempty"`
+	MessageID      string   `json:"messageId,omitempty"`
 	Category       string   `json:"category"`
 	CategoryBy     string   `json:"categoryBy,omitempty"`
 	Tags           []string `json:"tags"`
@@ -72,10 +76,10 @@ type Item struct {
 	Height         int      `json:"height,omitempty"`
 }
 
-// GenerateReq：重新生成要的参数（沿用原图的提示词 / 模型 / 画幅 / 改图来源 / 参考图）
+// GenerateReq：重新生成要的参数（沿用原图的提示词 / 模型 / 画幅 / 改图来源 / 参考图 / 归属会话与项目）
 type GenerateReq struct {
-	Prompt, Aspect, ModelRef, EditFrom string
-	References                         []string
+	Prompt, Aspect, ModelRef, EditFrom, ConversationID, ProjectID string
+	References                                                    []string
 }
 
 type Deps struct {
@@ -90,6 +94,8 @@ type Deps struct {
 	// Classify：按提示词给新生成的图分类（辅助模型；返回 Categories 之一，""/出错 = 用关键词规则）。
 	// 在后台 goroutine 里调用，可以慢
 	Classify func(prompt string) (string, error)
+	// SessionProject：按会话 id 反查项目 id（用于补全未记录 projectId 的历史生图）
+	SessionProject func(conversationID string) string
 }
 
 type Library struct {
@@ -208,9 +214,14 @@ func (l *Library) list(includeUser bool) []Item {
 		if tags == nil {
 			tags = []string{}
 		}
+		proj := strings.TrimSpace(mt.ProjectID)
+		if proj == "" && mt.ConversationID != "" && l.d.SessionProject != nil {
+			proj = strings.TrimSpace(l.d.SessionProject(mt.ConversationID))
+		}
 		out = append(out, Item{File: e.Name(), URL: "chat-asset://images/" + e.Name(), Source: src,
 			CreatedAt: createdAt(info), Bytes: info.Size(), Model: mt.Model, Prompt: mt.Prompt, Aspect: mt.Aspect,
 			EditedFrom: mt.EditedFrom, References: mt.References, ConversationID: mt.ConversationID,
+			ProjectID: proj, MessageID: mt.MessageID,
 			Category: cat, CategoryBy: by, Tags: tags, Width: mt.Width, Height: mt.Height})
 	}
 	if dirty {
@@ -286,7 +297,10 @@ func (l *Library) Regenerate(file string) (Item, error) {
 	if m.Prompt == "" {
 		return Item{}, noPrompt
 	}
-	next, err := l.d.Generate(GenerateReq{Prompt: m.Prompt, Aspect: m.Aspect, ModelRef: m.Model, EditFrom: m.EditedFrom, References: m.References})
+	next, err := l.d.Generate(GenerateReq{
+		Prompt: m.Prompt, Aspect: m.Aspect, ModelRef: m.Model, EditFrom: m.EditedFrom, References: m.References,
+		ConversationID: m.ConversationID, ProjectID: m.ProjectID,
+	})
 	if err != nil {
 		return Item{}, err
 	}

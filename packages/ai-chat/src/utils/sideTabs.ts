@@ -23,11 +23,19 @@ export const MAIN_SIDE_TAB = 'main';
 export const FILES_SIDE_TAB = 'files';
 export const CHANGES_SIDE_TAB = 'changes';
 export const OPEN_FILE_SIDE_TAB = 'open-file';
+export const ARTIFACTS_SIDE_TAB = 'artifacts';
 
 export type WorkspacePage =
   | { kind: 'new-tab'; id: string }
   | { kind: 'changes' }
   | { kind: 'open-file' }
+  | {
+      kind: 'artifacts';
+      docId?: string;
+      kindFilter?: string;
+      version?: number;
+      fromVersion?: number;
+    }
   | { kind: 'side-chat'; id: string }
   | { kind: 'browser'; id: string; url: string; title?: string }
   | { kind: 'trace'; id: string; title?: string; dedupeKey?: string }
@@ -113,6 +121,8 @@ export function pageKey(page: WorkspacePage): string {
       return CHANGES_SIDE_TAB;
     case 'open-file':
       return OPEN_FILE_SIDE_TAB;
+    case 'artifacts':
+      return ARTIFACTS_SIDE_TAB;
     case 'side-chat':
       return `side-chat:${page.id}`;
     case 'browser':
@@ -138,6 +148,7 @@ export function isPageKey(key: string | null | undefined): boolean {
   return (
     key === CHANGES_SIDE_TAB ||
     key === OPEN_FILE_SIDE_TAB ||
+    key === ARTIFACTS_SIDE_TAB ||
     isNewTabKey(key) ||
     isBrowserKey(key) ||
     isTraceKey(key) ||
@@ -192,7 +203,7 @@ export function openPage(
   opts?: { replace?: string },
 ): SideTabsState {
   const key = pageKey(page);
-  const unique = page.kind === 'changes' || page.kind === 'open-file';
+  const unique = page.kind === 'changes' || page.kind === 'open-file' || page.kind === 'artifacts';
   const exists = unique
     ? state.pages.some((p) => p.kind === page.kind)
     : state.pages.some((p) => pageKey(p) === key);
@@ -223,6 +234,28 @@ export function openChanges(state: SideTabsState, opts?: { replace?: string }): 
 
 export function openFileBrowser(state: SideTabsState, opts?: { replace?: string }): SideTabsState {
   return openPage(state, { kind: 'open-file' }, opts);
+}
+
+export function openArtifactsTab(
+  state: SideTabsState,
+  opts?: {
+    docId?: string;
+    kindFilter?: string;
+    replace?: string;
+    version?: number;
+    fromVersion?: number;
+  },
+): SideTabsState {
+  return openPage(
+    state,
+    {
+      kind: 'artifacts',
+      ...(opts?.docId ? { docId: opts.docId } : {}),
+      ...(opts?.kindFilter ? { kindFilter: opts.kindFilter } : {}),
+      ...(opts?.version ? { version: opts.version, fromVersion: opts.fromVersion } : {}),
+    },
+    opts,
+  );
 }
 
 export function openSideChatPage(
@@ -548,6 +581,7 @@ export type SideTabKind =
   | 'new-tab'
   | 'changes'
   | 'open-file'
+  | 'artifacts'
   | 'side-chat'
   | 'browser'
   | 'trace'
@@ -635,7 +669,7 @@ export function cycleTabKey(
 const isPage = (v: unknown): v is WorkspacePage => {
   if (!v || typeof v !== 'object') return false;
   const o = v as Record<string, unknown>;
-  if (o.kind === 'changes' || o.kind === 'open-file') return true;
+  if (o.kind === 'changes' || o.kind === 'open-file' || o.kind === 'artifacts') return true;
   if (o.kind === 'side-chat') return typeof o.id === 'string' && !!o.id;
   if (o.kind === 'new-tab') return typeof o.id === 'string' && !!o.id;
   if (o.kind === 'browser') return typeof o.id === 'string' && !!o.id && typeof o.url === 'string';

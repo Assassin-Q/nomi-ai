@@ -31,7 +31,7 @@ import { useTasks } from './useTasks';
 
 export { useTasks } from './useTasks';
 
-/** 任务页主体：首次打开时才加载（不进对话窗首屏 chunk；首屏空闲后会预取） */
+/** 任务页主体：首次打开时才加载（不进对话窗首屏 chunk） */
 const TasksPage = lazyComponent(() => import('./TasksPage').then((m) => m.TasksPage));
 
 export const TasksNav: React.FC<{

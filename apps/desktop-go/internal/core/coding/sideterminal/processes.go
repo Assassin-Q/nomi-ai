@@ -100,7 +100,10 @@ func (m *Manager) ListProcesses(in ListProcessesInput) ListProcessesResult {
 	if wsDir == "" && tabID == "" {
 		return ListProcessesResult{Processes: []bgproc.Process{}}
 	}
-	procs, _ := bgproc.Scan(m.scanInputFor(wsDir, tabID, 2*time.Second))
+	procs, stale, _ := bgproc.ScanAndCollectStale(m.scanInputFor(wsDir, tabID, 2*time.Second))
+	if len(stale) > 0 {
+		m.reapStaleAsync(stale)
+	}
 	if procs == nil {
 		procs = []bgproc.Process{}
 	}
@@ -116,6 +119,57 @@ func (m *Manager) ListProcesses(in ListProcessesInput) ListProcessesResult {
 		Cwd:       wsDir,
 		Processes: procs,
 	}
+}
+
+const reapCooldown = 10 * time.Second
+
+func (m *Manager) filterReapTargets(stale []bgproc.StaleHelper, now time.Time) []bgproc.StaleHelper {
+	if len(stale) == 0 {
+		return nil
+	}
+	m.reapMu.Lock()
+	defer m.reapMu.Unlock()
+	if m.recentReaped == nil {
+		m.recentReaped = map[int]time.Time{}
+	}
+	for pid, ts := range m.recentReaped {
+		if now.Sub(ts) >= reapCooldown {
+			delete(m.recentReaped, pid)
+		}
+	}
+	var out []bgproc.StaleHelper
+	for _, item := range stale {
+		if ts, ok := m.recentReaped[item.Pid]; ok && now.Sub(ts) < reapCooldown {
+			continue
+		}
+		m.recentReaped[item.Pid] = now
+		out = append(out, item)
+	}
+	return out
+}
+
+func (m *Manager) reapStaleAsync(stale []bgproc.StaleHelper) {
+	targets := m.filterReapTargets(stale, time.Now())
+	if len(targets) == 0 {
+		return
+	}
+	go bgproc.ReapStale(targets, bgproc.ReapOptions{
+		SelfPid: os.Getpid(),
+		KillFn:  m.deps.KillPid,
+	})
+}
+
+// ReapOrphanHelpers 在启动或空闲时清理残留的失效 MCP 桥接与孤儿 node_repl 辅助进程。
+func (m *Manager) ReapOrphanHelpers() {
+	stale := bgproc.FindGlobalStaleHelpers(m.scanInputFor("", "", 0))
+	targets := m.filterReapTargets(stale, time.Now())
+	if len(targets) == 0 {
+		return
+	}
+	bgproc.ReapStale(targets, bgproc.ReapOptions{
+		SelfPid: os.Getpid(),
+		KillFn:  m.deps.KillPid,
+	})
 }
 
 // StopProcess 安全校验后终止当前工作区 / 会话下的指定后台进程树。

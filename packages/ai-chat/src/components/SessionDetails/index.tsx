@@ -6,7 +6,7 @@
  * - 任务：从这个会话建的持续任务与状态，点开到任务页。
  * 两个列表最多先显示 5 个，「更多」展开其余的。开关与自动收起见 ./context。
  */
-import { Icon, t, Tooltip, useLocale, usePresence } from '@nomi-ai/ui';
+import { FloatingTip, Icon, t, Tooltip, useLocale, usePresence } from '@nomi-ai/ui';
 import {
   IconFileDiff as FileDiff,
   IconRobot as Bot,
@@ -20,7 +20,16 @@ import {
   IconTerminal2 as TerminalIcon,
   IconX as CloseIcon,
 } from '@tabler/icons-react';
-import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 
 import type { AiChatState } from '../../contexts/AiChatContext';
 import { selectBusyHere, selectIpcClient, useAiChatSelector } from '../../contexts/aiChatStore';
@@ -41,7 +50,11 @@ import {
 import type { ConversationStore } from '../../services/conversationStore';
 import type { HarnessTraceEvent } from '../../services/harnessClient';
 import { sideChatName, useSideChatsIn } from '../../services/sideChat';
-import { getTerminalStatus, useTerminalStatusVersion } from '../../services/sideTerminal';
+import {
+  getTerminalStatus,
+  type SideTerminalBgProcess,
+  useTerminalStatusVersion,
+} from '../../services/sideTerminal';
 import { groupOf, requestOpenTask, statusLabel, type TaskGroup } from '../../services/tasksClient';
 import type { ConvMessage } from '../../types/conversation';
 import type { IPCClient } from '../../types/ipc';
@@ -118,12 +131,14 @@ function Section<T>({
   count,
   items,
   render,
+  footer,
 }: {
   id: string;
   title: string;
   count: string;
   items: readonly T[];
   render: (item: T) => React.ReactNode;
+  footer?: React.ReactNode;
 }) {
   const [all, setAll] = useState(false);
   if (!items.length) return null;
@@ -154,6 +169,7 @@ function Section<T>({
         )}
       </div>
       <ul className={styles.list}>{shown.map(render)}</ul>
+      {footer}
     </section>
   );
 }
@@ -209,6 +225,125 @@ const AgentRow: React.FC<{
           </div>
         )}
       </AgentHoverCard>
+    </li>
+  );
+};
+
+const BgProcessRow: React.FC<{
+  proc: SideTerminalBgProcess;
+  stopping: boolean;
+  boundaryRef?: React.RefObject<HTMLElement | null>;
+  onOpen: () => void;
+  onStop: () => void;
+}> = ({ proc, stopping, boundaryRef, onOpen, onStop }) => {
+  const tipId = useId();
+  const [tip, setTip] = useState<{
+    target: 'open' | 'stop';
+    anchor: HTMLElement;
+    boundary: HTMLElement | null;
+    text: string;
+  } | null>(null);
+
+  const summary = summarizeBgProcessCmd(proc);
+  const mem = formatBgProcessMemory(proc.rssBytes);
+  const metaText = [
+    ...proc.ports.map((p) => `:${p}`),
+    `PID ${proc.pid}`,
+    ...(mem ? [mem] : []),
+  ].join(' · ');
+  const openTip = t('ui.session-workspace.terminal-bg-open-terminal-tip');
+  const stopLabel = t('ui.session-workspace.terminal-bg-stop-action', String(proc.pid));
+  const activeTip = tip && !(stopping && tip.target === 'stop') ? tip : null;
+
+  return (
+    <li className={styles.terminalRow} data-testid="session-details-bg-process">
+      <button
+        type="button"
+        className={styles.row}
+        aria-describedby={activeTip?.target === 'open' ? tipId : undefined}
+        data-testid="session-details-bg-process-open"
+        onMouseEnter={(e) =>
+          setTip({
+            target: 'open',
+            anchor: e.currentTarget,
+            boundary: boundaryRef?.current ?? null,
+            text: openTip,
+          })
+        }
+        onMouseLeave={() => setTip(null)}
+        onFocus={(e) => {
+          if (e.currentTarget.matches?.(':focus-visible')) {
+            setTip({
+              target: 'open',
+              anchor: e.currentTarget,
+              boundary: boundaryRef?.current ?? null,
+              text: openTip,
+            });
+          }
+        }}
+        onBlur={() => setTip(null)}
+        onMouseDown={() => setTip(null)}
+        onClick={() => {
+          setTip(null);
+          onOpen();
+        }}
+      >
+        <Icon icon={TerminalIcon} size={16} className={styles.rowIcon} />
+        <span className={styles.itemText}>
+          <span className={styles.itemName} title={proc.cmd}>
+            {summary}
+          </span>
+          <span className={styles.itemDetail} title={metaText}>
+            {metaText}
+          </span>
+        </span>
+        <span className={styles.itemStatus} data-state="running">
+          {t('ui.knowledge-local.running')}
+        </span>
+      </button>
+      <button
+        type="button"
+        className={styles.rowCloseBtn}
+        aria-label={stopLabel}
+        aria-describedby={activeTip?.target === 'stop' ? tipId : undefined}
+        disabled={stopping}
+        data-testid="session-details-bg-process-stop"
+        onMouseEnter={(e) =>
+          setTip({
+            target: 'stop',
+            anchor: e.currentTarget,
+            boundary: boundaryRef?.current ?? null,
+            text: stopLabel,
+          })
+        }
+        onMouseLeave={() => setTip(null)}
+        onFocus={(e) => {
+          if (e.currentTarget.matches?.(':focus-visible')) {
+            setTip({
+              target: 'stop',
+              anchor: e.currentTarget,
+              boundary: boundaryRef?.current ?? null,
+              text: stopLabel,
+            });
+          }
+        }}
+        onBlur={() => setTip(null)}
+        onMouseDown={() => setTip(null)}
+        onClick={() => {
+          setTip(null);
+          onStop();
+        }}
+      >
+        <Icon icon={CloseIcon} size={14} />
+      </button>
+      <FloatingTip
+        anchor={activeTip?.anchor ?? null}
+        placement="side"
+        boundary={activeTip?.boundary ?? null}
+        id={tipId}
+      >
+        {activeTip?.text}
+      </FloatingTip>
     </li>
   );
 };
@@ -271,8 +406,9 @@ const DetailsPanel: React.FC<
       if ((target as Element).closest?.('[data-testid="session-details-toggle"]')) return;
       // 悬停卡片 portal 在 body 上：点卡片去打开子任务时不提前关闭面板
       if ((target as Element).closest?.('[data-testid="agent-hover-card"]')) return;
-      // 应用内确认弹窗（关闭运行中终端时弹出）：操作弹窗时不收起浮层
-      if ((target as Element).closest?.('[role="dialog"][aria-modal="true"]')) return;
+      // 应用内确认弹窗（关闭运行中终端/后台进程时弹出）：操作弹窗或遮罩时不收起浮层
+      if ((target as Element).closest?.('[role="dialog"][aria-modal="true"], [data-confirm-host]'))
+        return;
       onClose();
     };
     window.addEventListener('pointerdown', onDown, true);
@@ -392,6 +528,35 @@ const DetailsPanel: React.FC<
     cwd,
     tabId,
   });
+  const [stoppingBgPids, setStoppingBgPids] = useState<ReadonlySet<number>>(() => new Set());
+  const stoppingBgPidsRef = useRef<Set<number>>(new Set());
+  const [bgStopError, setBgStopError] = useState<{ pid: number; message: string } | null>(null);
+  const visibleBgStopError =
+    bgStopError && bgProcesses.some((p) => p.pid === bgStopError.pid) ? bgStopError.message : null;
+  const handleStopBgProcess = useCallback(
+    async (proc: SideTerminalBgProcess) => {
+      if (stoppingBgPidsRef.current.has(proc.pid)) return;
+      setBgStopError(null);
+      stoppingBgPidsRef.current.add(proc.pid);
+      setStoppingBgPids(new Set(stoppingBgPidsRef.current));
+      try {
+        const res = await stopBgProcess(proc);
+        if (!res.ok && !res.cancelled) {
+          setBgStopError({
+            pid: proc.pid,
+            message: t(
+              'ui.session-workspace.terminal-bg-stop-failed',
+              res.message || t('ui.voice-mascot.unknown-error'),
+            ),
+          });
+        }
+      } finally {
+        stoppingBgPidsRef.current.delete(proc.pid);
+        setStoppingBgPids(new Set(stoppingBgPidsRef.current));
+      }
+    },
+    [stopBgProcess],
+  );
   const turnCount = useMemo(
     () => agentMessages.filter((m) => m.role === 'assistant').length,
     [agentMessages],
@@ -520,55 +685,30 @@ const DetailsPanel: React.FC<
         title={t('ui.session-workspace.terminal-bg-processes')}
         count={String(bgProcesses.length)}
         items={bgProcesses}
-        render={(proc) => {
-          const summary = summarizeBgProcessCmd(proc);
-          const mem = formatBgProcessMemory(proc.rssBytes);
-          const metaParts = [
-            ...proc.ports.map((p) => `:${p}`),
-            `PID ${proc.pid}`,
-            ...(mem ? [mem] : []),
-          ];
-          const tip = t('ui.session-workspace.terminal-bg-open-terminal-tip');
-          return (
-            <li
-              key={proc.pid}
-              className={styles.terminalRow}
-              data-testid="session-details-bg-process"
+        render={(proc) => (
+          <BgProcessRow
+            key={proc.pid}
+            proc={proc}
+            stopping={stoppingBgPids.has(proc.pid)}
+            boundaryRef={ref}
+            onOpen={() => {
+              focusOrOpenWorkspaceTerminal(pane, proc.cwd || cwd);
+              if (dismissible) onClose();
+            }}
+            onStop={() => void handleStopBgProcess(proc)}
+          />
+        )}
+        footer={
+          visibleBgStopError ? (
+            <div
+              className={styles.sectionError}
+              role="alert"
+              data-testid="session-details-bg-process-error"
             >
-              <Tooltip placement="left" content={tip}>
-                <button
-                  type="button"
-                  className={styles.row}
-                  data-testid="session-details-bg-process-open"
-                  onClick={() => {
-                    focusOrOpenWorkspaceTerminal(pane, proc.cwd || cwd);
-                    if (dismissible) onClose();
-                  }}
-                >
-                  <Icon icon={TerminalIcon} size={16} className={styles.rowIcon} />
-                  <span className={styles.itemText}>
-                    <span className={styles.itemName} title={proc.cmd}>
-                      {summary}
-                    </span>
-                    <span className={styles.itemDetail}>{metaParts.join(' · ')}</span>
-                  </span>
-                  <span className={styles.itemStatus} data-state="running">
-                    {t('ui.knowledge-local.running')}
-                  </span>
-                </button>
-              </Tooltip>
-              <button
-                type="button"
-                className={styles.rowCloseBtn}
-                aria-label={t('ui.session-workspace.terminal-bg-stop-action', String(proc.pid))}
-                data-testid="session-details-bg-process-stop"
-                onClick={() => void stopBgProcess(proc)}
-              >
-                <Icon icon={CloseIcon} size={14} />
-              </button>
-            </li>
-          );
-        }}
+              {visibleBgStopError}
+            </div>
+          ) : undefined
+        }
       />
       <Section
         id="terminals"

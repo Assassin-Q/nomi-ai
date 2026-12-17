@@ -57,9 +57,10 @@ type ScanInput struct {
 	MaxTableAge time.Duration
 	// ReadTable：测试可注入自定义进程表读取函数。
 	ReadTable func(platform string, maxAge time.Duration) *agents.ProcTable
-	// ReadMeta / ReadExtras：测试可注入自定义原生进程元信息读取函数。
+	// ReadMeta / ReadExtras / StatFile：测试可注入自定义原生进程元信息与文件存在性探测函数。
 	ReadMeta   func(pids []int) map[int]procBasicMeta
 	ReadExtras func(pid int) (ports []int, logPath string)
+	StatFile   func(path string) (os.FileInfo, error)
 }
 
 // StopInput 描述停止指定后台进程树所需的上下文。
@@ -99,6 +100,12 @@ var reBareInteractiveShell = regexp.MustCompile(`(?i)^(-)?(zsh|bash|sh|fish|pwsh
 
 // Scan 扫描当前归属工作区 / 会话的后台进程树（已去重、聚合子进程并过滤噪音）。
 func Scan(in ScanInput) ([]Process, *agents.ProcTable) {
+	procs, _, table := ScanAndCollectStale(in)
+	return procs, table
+}
+
+// ScanAndCollectStale 扫描当前归属工作区 / 会话的后台进程树，同时收集可安全回收的残留内部辅助进程。
+func ScanAndCollectStale(in ScanInput) ([]Process, []StaleHelper, *agents.ProcTable) {
 	platform := in.Platform
 	if platform == "" {
 		platform = osPlatform()
@@ -109,7 +116,7 @@ func Scan(in ScanInput) ([]Process, *agents.ProcTable) {
 	}
 	table := readTable(platform, in.MaxTableAge)
 	if table == nil {
-		return nil, nil
+		return nil, nil, nil
 	}
 
 	selfPid := in.SelfPid
@@ -154,7 +161,7 @@ func Scan(in ScanInput) ([]Process, *agents.ProcTable) {
 
 	// 若未提供工作区且没有任何活跃 CLI / 终端进程，直接返回空结果，避免读取全机进程的元信息。
 	if len(aliases) == 0 && len(sessionCliRoots) == 0 && len(in.SideTerminalShells) == 0 {
-		return nil, table
+		return nil, nil, table
 	}
 
 	// 读取元信息（macOS libproc/sysctl 每次全扫描约 <5ms；测试可注入 ReadMeta）
@@ -164,23 +171,54 @@ func Scan(in ScanInput) ([]Process, *agents.ProcTable) {
 	}
 	metaMap := readMeta(allPids)
 
+	statFile := in.StatFile
+	if statFile == nil {
+		statFile = os.Stat
+	}
+
 	type candidate struct {
 		raw    agents.RawProc
 		meta   procBasicMeta
 		source Source
 	}
 	candidates := map[float64]candidate{}
+	var stale []StaleHelper
 
 	for _, rp := range allProcs {
 		pid := int(rp.Pid)
 		if pid <= 1 || pid == selfPid {
 			continue
 		}
-		if shouldExcludeBase(rp, selfPid, table, allCliRoots, classifiedAgents, in.SideTerminalShells, metaMap[pid]) {
+		meta := metaMap[pid]
+		// Nomi MCP 桥接进程与 CLI 内部 node_repl 属于运行时内部组件：不展示给用户，若已残留为孤儿/失效则交由上层自动清理。
+		if helperKind, tokenFile := classifyInternalHelper(rp); helperKind != helperNone {
+			if isStaleInternalHelper(
+				rp,
+				helperKind,
+				tokenFile,
+				meta,
+				in,
+				table,
+				selfPid,
+				aliases,
+				classifiedAgents,
+				allCliRoots,
+				statFile,
+				false,
+			) {
+				stale = append(stale, StaleHelper{
+					Pid:       pid,
+					Cmd:       rp.Cmd,
+					Kind:      helperKind.String(),
+					StartTime: rp.StartTime,
+				})
+			}
+			continue
+		}
+		if shouldExcludeBase(rp, selfPid, table, allCliRoots, classifiedAgents, in.SideTerminalShells, meta) {
 			continue
 		}
 
-		meta := metaMap[pid]
 		src, ok := classifyOwnership(rp, meta, in, table, aliases, sessionCliRoots, allCliRoots)
 		if !ok {
 			continue
@@ -196,7 +234,7 @@ func Scan(in ScanInput) ([]Process, *agents.ProcTable) {
 	}
 
 	if len(candidates) == 0 {
-		return nil, table
+		return nil, stale, table
 	}
 
 	// 按进程树归并：若候选进程 C 的某个祖先 A 也在候选集合中，则将 C 归并到最高层候选祖先 A 下
@@ -311,7 +349,7 @@ func Scan(in ScanInput) ([]Process, *agents.ProcTable) {
 	if len(out) > maxProcessesReturned {
 		out = out[:maxProcessesReturned]
 	}
-	return out, table
+	return out, stale, table
 }
 
 // Stop 验证目标 pid 归属当前合法作用域后安全终止其整棵进程树（先子后父 SIGTERM，未退出再延迟 SIGKILL）。
@@ -444,6 +482,9 @@ func shouldExcludeBase(
 	meta procBasicMeta,
 ) bool {
 	if reTransientHelper.MatchString(strings.TrimSpace(rp.Name)) {
+		return true
+	}
+	if kind, _ := classifyInternalHelper(rp); kind != helperNone {
 		return true
 	}
 	if _, isShell := sideTermShells[int(rp.Pid)]; isShell {

@@ -162,7 +162,7 @@ func TestTestLauncherVersionDoesNotInvokeShell(t *testing.T) {
 		if err := os.WriteFile(script, []byte("console.log('2.1.300 (Claude Code)')\n"), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		v, err := TestLauncherVersion("claude", fmt.Sprintf("%q cli", script))
+		v, err := fixtureRunner(t, script).testLauncherVersion("claude", fmt.Sprintf(`"%s" cli`, script))
 		if err != nil || v != "2.1.300" {
 			t.Fatalf("mjs launcher test failed: v=%q err=%v", v, err)
 		}

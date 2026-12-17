@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-/** 素材库（主区整页）：列出生成的图片、按来源筛选、右侧看大图与提示词、删除（先确认）、在文件夹中显示 */
+/** 产物库（主区整页）：列出生成的图片、按来源筛选、右侧看大图与提示词、删除（先确认）、在文件夹中显示 */
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -77,13 +77,22 @@ async function open() {
   await act(() => fake.settle());
 }
 
-describe('素材库', () => {
-  it('列出全部生成的图片，标出来源与分类（在图片里）；按来源、分类、搜索筛选；已用空间', async () => {
+describe('产物库', () => {
+  it('默认在统一产物视图列出全部产物，切到「图片」标签后展示图片分类、来源、搜索筛选与已用空间', async () => {
     await open();
+    // 顶部始终展示主类型导航栏，默认「全部」下不混入图片二级分类
+    expect(screen.getByTestId('vault-kind-bar')).toBeTruthy();
+    expect(screen.getByTestId('vault-kind-all').textContent).toContain('2');
+    expect(screen.getByTestId('vault-kind-doc').textContent).toContain('0');
+    expect(screen.getByTestId('vault-kind-image').textContent).toContain('2');
+    expect(screen.queryByTestId('asset-category-all')).toBeNull();
+
     expect(screen.getByTestId('asset-nomi-b.png')).toBeTruthy();
     expect(screen.getByTestId('asset-grok-a.png').textContent).toContain('Grok');
     expect(screen.getByTestId('asset-nomi-b.png').textContent).toContain('动物');
-    // 分类标签上的数字是真实条数
+
+    // 切到「图片」标签后才出现分类、来源筛选和已用空间
+    fireEvent.click(screen.getByTestId('vault-kind-image'));
     expect(screen.getByTestId('asset-category-all').textContent).toContain('2');
     expect(screen.getByTestId('asset-category-animal').textContent).toContain('1');
     expect(screen.getByTestId('asset-category-people').textContent).toContain('0');
@@ -108,7 +117,7 @@ describe('素材库', () => {
     ];
     await open();
     fireEvent.click(screen.getByTestId('asset-nomi-b.png'));
-    // 同一分类（动物）的相关推荐；「查看更多」回到素材库按这个分类筛选
+    // 同一分类（动物）的相关推荐；「查看更多」回到产物库按这个分类筛选
     expect(screen.getByTestId('viewer-related')).toBeTruthy();
     fireEvent.click(screen.getByTestId('viewer-related-more'));
     expect(screen.queryByTestId('image-viewer')).toBeNull();
@@ -136,7 +145,7 @@ describe('素材库', () => {
     const onOpen = vi.fn();
     const r = render(<AssetLibraryNav collapsed={false} active count={2} onOpen={onOpen} />);
     const nav = r.getByTestId('asset-library-open');
-    expect(nav.textContent).toContain('素材库');
+    expect(nav.textContent).toContain('产物库');
     expect(nav.textContent).toContain('2');
     expect(nav.getAttribute('aria-current')).toBe('page');
     fireEvent.click(nav);
@@ -213,10 +222,16 @@ describe('素材库', () => {
     expect(screen.getByTestId('viewer-prompt').textContent).toContain('没有记下提示词');
   });
 
-  it('生成新图片后跟着刷新；没有图片时给出说明', async () => {
+  it('生成新图片后跟着刷新；空库时展示统一产物空状态与主类型导航栏', async () => {
     list = [];
     await open();
-    expect(screen.getByTestId('asset-empty')).toBeTruthy();
+    expect(screen.getByTestId('vault-kind-bar')).toBeTruthy();
+    expect(screen.getByTestId('vault-kind-doc')).toBeTruthy();
+    expect(screen.getByTestId('vault-kind-canvas')).toBeTruthy();
+    expect(screen.getByTestId('vault-kind-image')).toBeTruthy();
+    expect(screen.queryByTestId('asset-category-all')).toBeNull();
+    expect(screen.getByTestId('asset-empty').textContent).toContain('还没有任何产物');
+    expect(screen.getByTestId('asset-empty').textContent).not.toContain('还没有生成过图片');
     list = items;
     await act(() => fake.emit('chatAssets.changed', null));
     await act(() => fake.settle());

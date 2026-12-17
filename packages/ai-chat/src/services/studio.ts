@@ -12,6 +12,11 @@ const log = createLogger('studio');
 export type StudioSummaryState = Awaited<ReturnType<AppClient['studio']['summary']>>;
 export type StudioBucketSummary = StudioSummaryState['byProject'][string];
 export type StudioDocIndexEntry = Awaited<ReturnType<AppClient['studio']['listDocs']>>[number];
+export type StudioDocView = Awaited<ReturnType<AppClient['studio']['getDoc']>>;
+export type ArtifactRef = NonNullable<
+  Parameters<AppClient['conversations']['runtimeSend']>[0]['artifactRefs']
+>[number];
+export type StudioRevision = Awaited<ReturnType<AppClient['studio']['listRevisions']>>[number];
 export type StudioDocChangedEvent = AppContract['events']['studio.docChanged']['_output'];
 export type StudioHandoffRequestedEvent =
   AppContract['events']['studio.handoffRequested']['_output'];
@@ -149,6 +154,7 @@ export function resetStudioStoreForTests(): void {
 }
 
 export async function listStudioDocs(filter?: {
+  includeReferences?: boolean;
   projectId?: string;
   sessionId?: string;
   studioType?: string;
@@ -166,6 +172,31 @@ export async function createStudioDoc(input: {
   themePreset?: string;
 }): Promise<Awaited<ReturnType<AppClient['studio']['createDoc']>>> {
   return await api.studio.createDoc(input);
+}
+
+export async function getStudioDoc(docId: string, includePayloads = true): Promise<StudioDocView> {
+  return await api.studio.getDoc({ docId, includePayloads });
+}
+
+export async function deleteStudioDoc(docId: string): Promise<void> {
+  await api.studio.deleteDoc({ docId });
+}
+
+export async function listStudioRevisions(docId: string): Promise<StudioRevision[]> {
+  if (!hasTransport()) return [];
+  const res = await api.studio.listRevisions({ docId });
+  return res ?? [];
+}
+
+export async function restoreStudioRevision(docId: string, revision: number) {
+  return await api.studio.restoreRevision({ docId, revision, author: 'user' });
+}
+
+export async function acceptStudioRevision(docId: string, itemIds?: string[]) {
+  return await api.studio.acceptRevision({
+    docId,
+    ...(itemIds && itemIds.length > 0 ? { itemIds } : {}),
+  });
 }
 
 export async function handoffStudio(input: {

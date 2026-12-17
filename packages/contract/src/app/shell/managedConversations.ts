@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { ConversationId } from './schemas';
+import { ArtifactReference } from './studio';
 
 const id = z.object({ id: ConversationId });
 const backend = z.string().min(1).max(64);
@@ -243,6 +244,7 @@ export const managedConversationProcedures = {
       text: z.string().max(1048576),
       /** Optional system prompt extras (custom agents / prompt hooks) for managed API turns. */
       systemExtra: z.string().max(1048576).optional(),
+      artifactRefs: z.array(ArtifactReference).max(12).optional(),
       /** Optional custom agent ID resolved and applied by Go runtime (system prompt + variables + model/fallback). */
       customAgentId: z.string().max(128).optional(),
       /** Template variables expanded into customAgent system prompt. */

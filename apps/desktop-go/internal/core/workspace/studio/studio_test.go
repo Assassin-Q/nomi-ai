@@ -273,6 +273,7 @@ func TestBridgeMethodsAndTools(t *testing.T) {
 			}
 		},
 	})
+	svc.SetPluginStudios(psvc.ActiveStudioAssets())
 	exportTarget := filepath.Join(t.TempDir(), "out.png")
 	RegisterBridgeMethods(psvc.Bridge(), svc, psvc, func(_, _, _ string, _ []string) (string, error) {
 		return exportTarget, nil

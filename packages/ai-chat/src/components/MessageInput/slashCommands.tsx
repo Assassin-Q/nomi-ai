@@ -26,6 +26,7 @@ export interface SlashCommandItem {
 
 interface CommandCallbacks {
   onAttach: () => void;
+  onArtifacts?: () => void;
   onProvidersClick?: () => void;
   onDesktopClick?: () => void;
   onHubClick?: () => void;
@@ -54,6 +55,7 @@ export function buildAllCommands(
 ): SlashCommandItem[] {
   const {
     onAttach,
+    onArtifacts,
     onProvidersClick,
     onDesktopClick,
     onHubClick,
@@ -76,6 +78,15 @@ export function buildAllCommands(
       menu: true,
       run: onAttach,
       show: true,
+    },
+    {
+      id: 'artifacts',
+      icon: <AppIcon icon={FEATURE_ICONS.mention} />,
+      label: tr('ui.media.artifact-pick'),
+      testId: 'composer-artifacts',
+      menu: true,
+      run: () => onArtifacts?.(),
+      show: !!onArtifacts,
     },
     {
       id: 'mention',

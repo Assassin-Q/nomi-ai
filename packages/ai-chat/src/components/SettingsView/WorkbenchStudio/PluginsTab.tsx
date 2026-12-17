@@ -1,6 +1,7 @@
 import { t, useLocale } from '@nomi-ai/ui';
 import React, { useMemo, useState, useSyncExternalStore } from 'react';
 
+import { LIBRARY_ID } from '../../../contexts/ArtifactLibrary';
 import {
   getInstalledPlugins,
   grantPlugin,
@@ -117,17 +118,19 @@ export const PluginsTab: React.FC<Props> = ({ wb, go }) => {
     <div className={styles.cardList}>
       {errorMsg ? <p className={styles.errorText}>{errorMsg}</p> : null}
 
-      {plugins.map((p) => (
-        <InstalledPluginCard
-          key={p.id}
-          plugin={p}
-          name={localizedName(p)}
-          tierText={tierLabel(p.tier)}
-          onReload={(id) => void handleReload(id)}
-          onToggleEnabled={(item, en) => void handleToggleEnabled(item, en)}
-          onUninstall={(item) => void handleUninstall(item)}
-        />
-      ))}
+      {plugins
+        .filter((p) => !p.builtin || p.id !== LIBRARY_ID)
+        .map((p) => (
+          <InstalledPluginCard
+            key={p.id}
+            plugin={p}
+            name={localizedName(p)}
+            tierText={tierLabel(p.tier)}
+            onReload={(id) => void handleReload(id)}
+            onToggleEnabled={(item, en) => void handleToggleEnabled(item, en)}
+            onUninstall={(item) => void handleUninstall(item)}
+          />
+        ))}
 
       <WorkbenchMarketplaceGroup
         locale={locale}

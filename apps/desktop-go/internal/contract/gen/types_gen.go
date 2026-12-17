@@ -7302,6 +7302,8 @@ type ChatAssetsImportOutput struct {
 	EditedFrom     *string                           `json:"editedFrom,omitempty"`
 	References     []string                          `json:"references,omitempty"`
 	ConversationId *string                           `json:"conversationId,omitempty"`
+	ProjectId      *string                           `json:"projectId,omitempty"`
+	MessageId      *string                           `json:"messageId,omitempty"`
 	Category       ChatAssetsImportOutputCategory    `json:"category"`
 	CategoryBy     *ChatAssetsImportOutputCategoryBy `json:"categoryBy,omitempty"`
 	Tags           []string                          `json:"tags"`
@@ -7323,7 +7325,7 @@ func (x *ChatAssetsImportOutput) UnmarshalJSON(data []byte) error {
 	if err := json.Unmarshal(data, &raw); err == nil {
 		for k := range raw {
 			switch k {
-			case "file", "url", "source", "createdAt", "bytes", "model", "prompt", "aspect", "editedFrom", "references", "conversationId", "category", "categoryBy", "tags", "width", "height":
+			case "file", "url", "source", "createdAt", "bytes", "model", "prompt", "aspect", "editedFrom", "references", "conversationId", "projectId", "messageId", "category", "categoryBy", "tags", "width", "height":
 				delete(raw, k)
 			}
 		}
@@ -7388,6 +7390,8 @@ type ChatAssetsListOutputItem struct {
 	EditedFrom     *string                             `json:"editedFrom,omitempty"`
 	References     []string                            `json:"references,omitempty"`
 	ConversationId *string                             `json:"conversationId,omitempty"`
+	ProjectId      *string                             `json:"projectId,omitempty"`
+	MessageId      *string                             `json:"messageId,omitempty"`
 	Category       ChatAssetsListOutputItemCategory    `json:"category"`
 	CategoryBy     *ChatAssetsListOutputItemCategoryBy `json:"categoryBy,omitempty"`
 	Tags           []string                            `json:"tags"`
@@ -7409,7 +7413,7 @@ func (x *ChatAssetsListOutputItem) UnmarshalJSON(data []byte) error {
 	if err := json.Unmarshal(data, &raw); err == nil {
 		for k := range raw {
 			switch k {
-			case "file", "url", "source", "createdAt", "bytes", "model", "prompt", "aspect", "editedFrom", "references", "conversationId", "category", "categoryBy", "tags", "width", "height":
+			case "file", "url", "source", "createdAt", "bytes", "model", "prompt", "aspect", "editedFrom", "references", "conversationId", "projectId", "messageId", "category", "categoryBy", "tags", "width", "height":
 				delete(raw, k)
 			}
 		}
@@ -7486,6 +7490,8 @@ type ChatAssetsRegenerateOutput struct {
 	EditedFrom     *string                               `json:"editedFrom,omitempty"`
 	References     []string                              `json:"references,omitempty"`
 	ConversationId *string                               `json:"conversationId,omitempty"`
+	ProjectId      *string                               `json:"projectId,omitempty"`
+	MessageId      *string                               `json:"messageId,omitempty"`
 	Category       ChatAssetsRegenerateOutputCategory    `json:"category"`
 	CategoryBy     *ChatAssetsRegenerateOutputCategoryBy `json:"categoryBy,omitempty"`
 	Tags           []string                              `json:"tags"`
@@ -7507,7 +7513,7 @@ func (x *ChatAssetsRegenerateOutput) UnmarshalJSON(data []byte) error {
 	if err := json.Unmarshal(data, &raw); err == nil {
 		for k := range raw {
 			switch k {
-			case "file", "url", "source", "createdAt", "bytes", "model", "prompt", "aspect", "editedFrom", "references", "conversationId", "category", "categoryBy", "tags", "width", "height":
+			case "file", "url", "source", "createdAt", "bytes", "model", "prompt", "aspect", "editedFrom", "references", "conversationId", "projectId", "messageId", "category", "categoryBy", "tags", "width", "height":
 				delete(raw, k)
 			}
 		}
@@ -7605,6 +7611,8 @@ type ChatAssetsUpdateOutput struct {
 	EditedFrom     *string                           `json:"editedFrom,omitempty"`
 	References     []string                          `json:"references,omitempty"`
 	ConversationId *string                           `json:"conversationId,omitempty"`
+	ProjectId      *string                           `json:"projectId,omitempty"`
+	MessageId      *string                           `json:"messageId,omitempty"`
 	Category       ChatAssetsUpdateOutputCategory    `json:"category"`
 	CategoryBy     *ChatAssetsUpdateOutputCategoryBy `json:"categoryBy,omitempty"`
 	Tags           []string                          `json:"tags"`
@@ -7626,7 +7634,7 @@ func (x *ChatAssetsUpdateOutput) UnmarshalJSON(data []byte) error {
 	if err := json.Unmarshal(data, &raw); err == nil {
 		for k := range raw {
 			switch k {
-			case "file", "url", "source", "createdAt", "bytes", "model", "prompt", "aspect", "editedFrom", "references", "conversationId", "category", "categoryBy", "tags", "width", "height":
+			case "file", "url", "source", "createdAt", "bytes", "model", "prompt", "aspect", "editedFrom", "references", "conversationId", "projectId", "messageId", "category", "categoryBy", "tags", "width", "height":
 				delete(raw, k)
 			}
 		}
@@ -13593,6 +13601,21 @@ type ConversationsRuntimeSelectOutput struct {
 	Capabilities    ConversationsRuntimeSelectOutputCapabilities          `json:"capabilities"`
 }
 
+// ConversationsRuntimeSendInputArtifactRefsItemIntent 枚举：reference | edit | derive
+type ConversationsRuntimeSendInputArtifactRefsItemIntent = string
+
+const (
+	ConversationsRuntimeSendInputArtifactRefsItemIntentReference ConversationsRuntimeSendInputArtifactRefsItemIntent = "reference"
+	ConversationsRuntimeSendInputArtifactRefsItemIntentEdit      ConversationsRuntimeSendInputArtifactRefsItemIntent = "edit"
+	ConversationsRuntimeSendInputArtifactRefsItemIntentDerive    ConversationsRuntimeSendInputArtifactRefsItemIntent = "derive"
+)
+
+type ConversationsRuntimeSendInputArtifactRefsItem struct {
+	DocId   string                                              `json:"docId"`
+	Version int64                                               `json:"version"`
+	Intent  ConversationsRuntimeSendInputArtifactRefsItemIntent `json:"intent"`
+}
+
 type ConversationsRuntimeSendInputModelOverride struct {
 	ProviderId         *string  `json:"providerId,omitempty"`
 	ModelId            *string  `json:"modelId,omitempty"`
@@ -13603,17 +13626,18 @@ type ConversationsRuntimeSendInputModelOverride struct {
 }
 
 type ConversationsRuntimeSendInput struct {
-	Id                 string                                      `json:"id"`
-	ExpectedGeneration int64                                       `json:"expectedGeneration"`
-	MessageId          string                                      `json:"messageId"`
-	TurnId             string                                      `json:"turnId"`
-	Text               string                                      `json:"text"`
-	SystemExtra        *string                                     `json:"systemExtra,omitempty"`
-	CustomAgentId      *string                                     `json:"customAgentId,omitempty"`
-	CustomAgentVars    map[string]string                           `json:"customAgentVars,omitempty"`
-	ModelOverride      *ConversationsRuntimeSendInputModelOverride `json:"modelOverride,omitempty"`
-	Images             []string                                    `json:"images,omitempty"`
-	Retry              *bool                                       `json:"retry,omitempty"`
+	Id                 string                                          `json:"id"`
+	ExpectedGeneration int64                                           `json:"expectedGeneration"`
+	MessageId          string                                          `json:"messageId"`
+	TurnId             string                                          `json:"turnId"`
+	Text               string                                          `json:"text"`
+	SystemExtra        *string                                         `json:"systemExtra,omitempty"`
+	ArtifactRefs       []ConversationsRuntimeSendInputArtifactRefsItem `json:"artifactRefs,omitempty"`
+	CustomAgentId      *string                                         `json:"customAgentId,omitempty"`
+	CustomAgentVars    map[string]string                               `json:"customAgentVars,omitempty"`
+	ModelOverride      *ConversationsRuntimeSendInputModelOverride     `json:"modelOverride,omitempty"`
+	Images             []string                                        `json:"images,omitempty"`
+	Retry              *bool                                           `json:"retry,omitempty"`
 }
 
 type ConversationsRuntimeSendOutput struct {
@@ -32772,8 +32796,10 @@ type HarnessGitBranchInput struct {
 }
 
 type HarnessGitBranchOutput struct {
-	Branch *string                    `json:"branch"`
-	Extra  map[string]json.RawMessage `json:"-"`
+	Branch   *string                    `json:"branch"`
+	Detached *string                    `json:"detached,omitempty"`
+	GitRoot  *string                    `json:"gitRoot,omitempty"`
+	Extra    map[string]json.RawMessage `json:"-"`
 }
 
 func (x *HarnessGitBranchOutput) UnmarshalJSON(data []byte) error {
@@ -32789,7 +32815,7 @@ func (x *HarnessGitBranchOutput) UnmarshalJSON(data []byte) error {
 	if err := json.Unmarshal(data, &raw); err == nil {
 		for k := range raw {
 			switch k {
-			case "branch":
+			case "branch", "detached", "gitRoot":
 				delete(raw, k)
 			}
 		}
@@ -48943,6 +48969,7 @@ type PluginsGrantOutputResolvedStudiosItem struct {
 }
 
 type PluginsGrantOutput struct {
+	Builtin                    *bool                                   `json:"builtin,omitempty"`
 	Id                         string                                  `json:"id"`
 	Manifest                   PluginsGrantOutputManifest              `json:"manifest"`
 	Enabled                    bool                                    `json:"enabled"`
@@ -49085,6 +49112,7 @@ type PluginsInstallFromMarketplaceOutputResolvedStudiosItem struct {
 }
 
 type PluginsInstallFromMarketplaceOutput struct {
+	Builtin                    *bool                                                    `json:"builtin,omitempty"`
 	Id                         string                                                   `json:"id"`
 	Manifest                   PluginsInstallFromMarketplaceOutputManifest              `json:"manifest"`
 	Enabled                    bool                                                     `json:"enabled"`
@@ -49221,6 +49249,7 @@ type PluginsListOutputItemResolvedStudiosItem struct {
 }
 
 type PluginsListOutputItem struct {
+	Builtin                    *bool                                      `json:"builtin,omitempty"`
 	Id                         string                                     `json:"id"`
 	Manifest                   PluginsListOutputItemManifest              `json:"manifest"`
 	Enabled                    bool                                       `json:"enabled"`
@@ -49410,6 +49439,7 @@ type PluginsReloadOutputResolvedStudiosItem struct {
 }
 
 type PluginsReloadOutput struct {
+	Builtin                    *bool                                    `json:"builtin,omitempty"`
 	Id                         string                                   `json:"id"`
 	Manifest                   PluginsReloadOutputManifest              `json:"manifest"`
 	Enabled                    bool                                     `json:"enabled"`
@@ -49587,6 +49617,7 @@ type PluginsSetEnabledOutputResolvedStudiosItem struct {
 }
 
 type PluginsSetEnabledOutput struct {
+	Builtin                    *bool                                        `json:"builtin,omitempty"`
 	Id                         string                                       `json:"id"`
 	Manifest                   PluginsSetEnabledOutputManifest              `json:"manifest"`
 	Enabled                    bool                                         `json:"enabled"`
@@ -49728,6 +49759,7 @@ type PluginsSetSettingsOutputResolvedStudiosItem struct {
 }
 
 type PluginsSetSettingsOutput struct {
+	Builtin                    *bool                                         `json:"builtin,omitempty"`
 	Id                         string                                        `json:"id"`
 	Manifest                   PluginsSetSettingsOutputManifest              `json:"manifest"`
 	Enabled                    bool                                          `json:"enabled"`
@@ -53176,6 +53208,41 @@ type StudioAcceptRevisionInput struct {
 	ItemIds []string `json:"itemIds,omitempty"`
 }
 
+// StudioAcceptRevisionOutputDeliveriesItemAction 枚举：save | create | edit | reference | derive
+type StudioAcceptRevisionOutputDeliveriesItemAction = string
+
+const (
+	StudioAcceptRevisionOutputDeliveriesItemActionSave      StudioAcceptRevisionOutputDeliveriesItemAction = "save"
+	StudioAcceptRevisionOutputDeliveriesItemActionCreate    StudioAcceptRevisionOutputDeliveriesItemAction = "create"
+	StudioAcceptRevisionOutputDeliveriesItemActionEdit      StudioAcceptRevisionOutputDeliveriesItemAction = "edit"
+	StudioAcceptRevisionOutputDeliveriesItemActionReference StudioAcceptRevisionOutputDeliveriesItemAction = "reference"
+	StudioAcceptRevisionOutputDeliveriesItemActionDerive    StudioAcceptRevisionOutputDeliveriesItemAction = "derive"
+)
+
+// StudioAcceptRevisionOutputDeliveriesItemSourceIntent 枚举：reference | edit | derive
+type StudioAcceptRevisionOutputDeliveriesItemSourceIntent = string
+
+const (
+	StudioAcceptRevisionOutputDeliveriesItemSourceIntentReference StudioAcceptRevisionOutputDeliveriesItemSourceIntent = "reference"
+	StudioAcceptRevisionOutputDeliveriesItemSourceIntentEdit      StudioAcceptRevisionOutputDeliveriesItemSourceIntent = "edit"
+	StudioAcceptRevisionOutputDeliveriesItemSourceIntentDerive    StudioAcceptRevisionOutputDeliveriesItemSourceIntent = "derive"
+)
+
+type StudioAcceptRevisionOutputDeliveriesItemSource struct {
+	DocId   string                                               `json:"docId"`
+	Version int64                                                `json:"version"`
+	Intent  StudioAcceptRevisionOutputDeliveriesItemSourceIntent `json:"intent"`
+}
+
+type StudioAcceptRevisionOutputDeliveriesItem struct {
+	SessionId   string                                          `json:"sessionId"`
+	MessageId   string                                          `json:"messageId"`
+	Action      StudioAcceptRevisionOutputDeliveriesItemAction  `json:"action"`
+	FromVersion *int64                                          `json:"fromVersion,omitempty"`
+	Version     int64                                           `json:"version"`
+	Source      *StudioAcceptRevisionOutputDeliveriesItemSource `json:"source,omitempty"`
+}
+
 type StudioAcceptRevisionOutputPagesItem struct {
 	Id    string `json:"id"`
 	Title string `json:"title"`
@@ -53254,19 +53321,21 @@ type StudioAcceptRevisionOutputAnnotationsItem struct {
 }
 
 type StudioAcceptRevisionOutput struct {
-	Id           string                                          `json:"id"`
-	StudioType   string                                          `json:"studioType"`
-	Title        string                                          `json:"title"`
-	ProjectId    *string                                         `json:"projectId,omitempty"`
-	SessionId    *string                                         `json:"sessionId,omitempty"`
-	ThemePreset  *string                                         `json:"themePreset,omitempty"`
-	Pages        []StudioAcceptRevisionOutputPagesItem           `json:"pages"`
-	Items        map[string]StudioAcceptRevisionOutputItemsValue `json:"items"`
-	Edges        []StudioAcceptRevisionOutputEdgesItem           `json:"edges"`
-	Annotations  []StudioAcceptRevisionOutputAnnotationsItem     `json:"annotations"`
-	HeadRevision int64                                           `json:"headRevision"`
-	CreatedAt    float64                                         `json:"createdAt"`
-	UpdatedAt    float64                                         `json:"updatedAt"`
+	ContentVersion *int64                                          `json:"contentVersion,omitempty"`
+	Deliveries     []StudioAcceptRevisionOutputDeliveriesItem      `json:"deliveries,omitempty"`
+	Id             string                                          `json:"id"`
+	StudioType     string                                          `json:"studioType"`
+	Title          string                                          `json:"title"`
+	ProjectId      *string                                         `json:"projectId,omitempty"`
+	SessionId      *string                                         `json:"sessionId,omitempty"`
+	ThemePreset    *string                                         `json:"themePreset,omitempty"`
+	Pages          []StudioAcceptRevisionOutputPagesItem           `json:"pages"`
+	Items          map[string]StudioAcceptRevisionOutputItemsValue `json:"items"`
+	Edges          []StudioAcceptRevisionOutputEdgesItem           `json:"edges"`
+	Annotations    []StudioAcceptRevisionOutputAnnotationsItem     `json:"annotations"`
+	HeadRevision   int64                                           `json:"headRevision"`
+	CreatedAt      float64                                         `json:"createdAt"`
+	UpdatedAt      float64                                         `json:"updatedAt"`
 }
 
 type StudioAddCommentInputAnchor struct {
@@ -53310,6 +53379,41 @@ type StudioAddCommentOutputAnnotation struct {
 	ResolutionSummary *string                                       `json:"resolutionSummary,omitempty"`
 	CreatedAt         float64                                       `json:"createdAt"`
 	UpdatedAt         float64                                       `json:"updatedAt"`
+}
+
+// StudioAddCommentOutputDocumentDeliveriesItemAction 枚举：save | create | edit | reference | derive
+type StudioAddCommentOutputDocumentDeliveriesItemAction = string
+
+const (
+	StudioAddCommentOutputDocumentDeliveriesItemActionSave      StudioAddCommentOutputDocumentDeliveriesItemAction = "save"
+	StudioAddCommentOutputDocumentDeliveriesItemActionCreate    StudioAddCommentOutputDocumentDeliveriesItemAction = "create"
+	StudioAddCommentOutputDocumentDeliveriesItemActionEdit      StudioAddCommentOutputDocumentDeliveriesItemAction = "edit"
+	StudioAddCommentOutputDocumentDeliveriesItemActionReference StudioAddCommentOutputDocumentDeliveriesItemAction = "reference"
+	StudioAddCommentOutputDocumentDeliveriesItemActionDerive    StudioAddCommentOutputDocumentDeliveriesItemAction = "derive"
+)
+
+// StudioAddCommentOutputDocumentDeliveriesItemSourceIntent 枚举：reference | edit | derive
+type StudioAddCommentOutputDocumentDeliveriesItemSourceIntent = string
+
+const (
+	StudioAddCommentOutputDocumentDeliveriesItemSourceIntentReference StudioAddCommentOutputDocumentDeliveriesItemSourceIntent = "reference"
+	StudioAddCommentOutputDocumentDeliveriesItemSourceIntentEdit      StudioAddCommentOutputDocumentDeliveriesItemSourceIntent = "edit"
+	StudioAddCommentOutputDocumentDeliveriesItemSourceIntentDerive    StudioAddCommentOutputDocumentDeliveriesItemSourceIntent = "derive"
+)
+
+type StudioAddCommentOutputDocumentDeliveriesItemSource struct {
+	DocId   string                                                   `json:"docId"`
+	Version int64                                                    `json:"version"`
+	Intent  StudioAddCommentOutputDocumentDeliveriesItemSourceIntent `json:"intent"`
+}
+
+type StudioAddCommentOutputDocumentDeliveriesItem struct {
+	SessionId   string                                              `json:"sessionId"`
+	MessageId   string                                              `json:"messageId"`
+	Action      StudioAddCommentOutputDocumentDeliveriesItemAction  `json:"action"`
+	FromVersion *int64                                              `json:"fromVersion,omitempty"`
+	Version     int64                                               `json:"version"`
+	Source      *StudioAddCommentOutputDocumentDeliveriesItemSource `json:"source,omitempty"`
 }
 
 type StudioAddCommentOutputDocumentPagesItem struct {
@@ -53390,19 +53494,21 @@ type StudioAddCommentOutputDocumentAnnotationsItem struct {
 }
 
 type StudioAddCommentOutputDocument struct {
-	Id           string                                              `json:"id"`
-	StudioType   string                                              `json:"studioType"`
-	Title        string                                              `json:"title"`
-	ProjectId    *string                                             `json:"projectId,omitempty"`
-	SessionId    *string                                             `json:"sessionId,omitempty"`
-	ThemePreset  *string                                             `json:"themePreset,omitempty"`
-	Pages        []StudioAddCommentOutputDocumentPagesItem           `json:"pages"`
-	Items        map[string]StudioAddCommentOutputDocumentItemsValue `json:"items"`
-	Edges        []StudioAddCommentOutputDocumentEdgesItem           `json:"edges"`
-	Annotations  []StudioAddCommentOutputDocumentAnnotationsItem     `json:"annotations"`
-	HeadRevision int64                                               `json:"headRevision"`
-	CreatedAt    float64                                             `json:"createdAt"`
-	UpdatedAt    float64                                             `json:"updatedAt"`
+	ContentVersion *int64                                              `json:"contentVersion,omitempty"`
+	Deliveries     []StudioAddCommentOutputDocumentDeliveriesItem      `json:"deliveries,omitempty"`
+	Id             string                                              `json:"id"`
+	StudioType     string                                              `json:"studioType"`
+	Title          string                                              `json:"title"`
+	ProjectId      *string                                             `json:"projectId,omitempty"`
+	SessionId      *string                                             `json:"sessionId,omitempty"`
+	ThemePreset    *string                                             `json:"themePreset,omitempty"`
+	Pages          []StudioAddCommentOutputDocumentPagesItem           `json:"pages"`
+	Items          map[string]StudioAddCommentOutputDocumentItemsValue `json:"items"`
+	Edges          []StudioAddCommentOutputDocumentEdgesItem           `json:"edges"`
+	Annotations    []StudioAddCommentOutputDocumentAnnotationsItem     `json:"annotations"`
+	HeadRevision   int64                                               `json:"headRevision"`
+	CreatedAt      float64                                             `json:"createdAt"`
+	UpdatedAt      float64                                             `json:"updatedAt"`
 }
 
 type StudioAddCommentOutput struct {
@@ -53417,6 +53523,41 @@ type StudioArrangeLayoutInput struct {
 	Columns *int64   `json:"columns,omitempty"`
 	GapX    *float64 `json:"gapX,omitempty"`
 	GapY    *float64 `json:"gapY,omitempty"`
+}
+
+// StudioArrangeLayoutOutputDeliveriesItemAction 枚举：save | create | edit | reference | derive
+type StudioArrangeLayoutOutputDeliveriesItemAction = string
+
+const (
+	StudioArrangeLayoutOutputDeliveriesItemActionSave      StudioArrangeLayoutOutputDeliveriesItemAction = "save"
+	StudioArrangeLayoutOutputDeliveriesItemActionCreate    StudioArrangeLayoutOutputDeliveriesItemAction = "create"
+	StudioArrangeLayoutOutputDeliveriesItemActionEdit      StudioArrangeLayoutOutputDeliveriesItemAction = "edit"
+	StudioArrangeLayoutOutputDeliveriesItemActionReference StudioArrangeLayoutOutputDeliveriesItemAction = "reference"
+	StudioArrangeLayoutOutputDeliveriesItemActionDerive    StudioArrangeLayoutOutputDeliveriesItemAction = "derive"
+)
+
+// StudioArrangeLayoutOutputDeliveriesItemSourceIntent 枚举：reference | edit | derive
+type StudioArrangeLayoutOutputDeliveriesItemSourceIntent = string
+
+const (
+	StudioArrangeLayoutOutputDeliveriesItemSourceIntentReference StudioArrangeLayoutOutputDeliveriesItemSourceIntent = "reference"
+	StudioArrangeLayoutOutputDeliveriesItemSourceIntentEdit      StudioArrangeLayoutOutputDeliveriesItemSourceIntent = "edit"
+	StudioArrangeLayoutOutputDeliveriesItemSourceIntentDerive    StudioArrangeLayoutOutputDeliveriesItemSourceIntent = "derive"
+)
+
+type StudioArrangeLayoutOutputDeliveriesItemSource struct {
+	DocId   string                                              `json:"docId"`
+	Version int64                                               `json:"version"`
+	Intent  StudioArrangeLayoutOutputDeliveriesItemSourceIntent `json:"intent"`
+}
+
+type StudioArrangeLayoutOutputDeliveriesItem struct {
+	SessionId   string                                         `json:"sessionId"`
+	MessageId   string                                         `json:"messageId"`
+	Action      StudioArrangeLayoutOutputDeliveriesItemAction  `json:"action"`
+	FromVersion *int64                                         `json:"fromVersion,omitempty"`
+	Version     int64                                          `json:"version"`
+	Source      *StudioArrangeLayoutOutputDeliveriesItemSource `json:"source,omitempty"`
 }
 
 type StudioArrangeLayoutOutputPagesItem struct {
@@ -53497,19 +53638,21 @@ type StudioArrangeLayoutOutputAnnotationsItem struct {
 }
 
 type StudioArrangeLayoutOutput struct {
-	Id           string                                         `json:"id"`
-	StudioType   string                                         `json:"studioType"`
-	Title        string                                         `json:"title"`
-	ProjectId    *string                                        `json:"projectId,omitempty"`
-	SessionId    *string                                        `json:"sessionId,omitempty"`
-	ThemePreset  *string                                        `json:"themePreset,omitempty"`
-	Pages        []StudioArrangeLayoutOutputPagesItem           `json:"pages"`
-	Items        map[string]StudioArrangeLayoutOutputItemsValue `json:"items"`
-	Edges        []StudioArrangeLayoutOutputEdgesItem           `json:"edges"`
-	Annotations  []StudioArrangeLayoutOutputAnnotationsItem     `json:"annotations"`
-	HeadRevision int64                                          `json:"headRevision"`
-	CreatedAt    float64                                        `json:"createdAt"`
-	UpdatedAt    float64                                        `json:"updatedAt"`
+	ContentVersion *int64                                         `json:"contentVersion,omitempty"`
+	Deliveries     []StudioArrangeLayoutOutputDeliveriesItem      `json:"deliveries,omitempty"`
+	Id             string                                         `json:"id"`
+	StudioType     string                                         `json:"studioType"`
+	Title          string                                         `json:"title"`
+	ProjectId      *string                                        `json:"projectId,omitempty"`
+	SessionId      *string                                        `json:"sessionId,omitempty"`
+	ThemePreset    *string                                        `json:"themePreset,omitempty"`
+	Pages          []StudioArrangeLayoutOutputPagesItem           `json:"pages"`
+	Items          map[string]StudioArrangeLayoutOutputItemsValue `json:"items"`
+	Edges          []StudioArrangeLayoutOutputEdgesItem           `json:"edges"`
+	Annotations    []StudioArrangeLayoutOutputAnnotationsItem     `json:"annotations"`
+	HeadRevision   int64                                          `json:"headRevision"`
+	CreatedAt      float64                                        `json:"createdAt"`
+	UpdatedAt      float64                                        `json:"updatedAt"`
 }
 
 type StudioCreateDocInputPagesItem struct {
@@ -53525,6 +53668,41 @@ type StudioCreateDocInput struct {
 	SessionId   *string                         `json:"sessionId,omitempty"`
 	ThemePreset *string                         `json:"themePreset,omitempty"`
 	Pages       []StudioCreateDocInputPagesItem `json:"pages,omitempty"`
+}
+
+// StudioCreateDocOutputDeliveriesItemAction 枚举：save | create | edit | reference | derive
+type StudioCreateDocOutputDeliveriesItemAction = string
+
+const (
+	StudioCreateDocOutputDeliveriesItemActionSave      StudioCreateDocOutputDeliveriesItemAction = "save"
+	StudioCreateDocOutputDeliveriesItemActionCreate    StudioCreateDocOutputDeliveriesItemAction = "create"
+	StudioCreateDocOutputDeliveriesItemActionEdit      StudioCreateDocOutputDeliveriesItemAction = "edit"
+	StudioCreateDocOutputDeliveriesItemActionReference StudioCreateDocOutputDeliveriesItemAction = "reference"
+	StudioCreateDocOutputDeliveriesItemActionDerive    StudioCreateDocOutputDeliveriesItemAction = "derive"
+)
+
+// StudioCreateDocOutputDeliveriesItemSourceIntent 枚举：reference | edit | derive
+type StudioCreateDocOutputDeliveriesItemSourceIntent = string
+
+const (
+	StudioCreateDocOutputDeliveriesItemSourceIntentReference StudioCreateDocOutputDeliveriesItemSourceIntent = "reference"
+	StudioCreateDocOutputDeliveriesItemSourceIntentEdit      StudioCreateDocOutputDeliveriesItemSourceIntent = "edit"
+	StudioCreateDocOutputDeliveriesItemSourceIntentDerive    StudioCreateDocOutputDeliveriesItemSourceIntent = "derive"
+)
+
+type StudioCreateDocOutputDeliveriesItemSource struct {
+	DocId   string                                          `json:"docId"`
+	Version int64                                           `json:"version"`
+	Intent  StudioCreateDocOutputDeliveriesItemSourceIntent `json:"intent"`
+}
+
+type StudioCreateDocOutputDeliveriesItem struct {
+	SessionId   string                                     `json:"sessionId"`
+	MessageId   string                                     `json:"messageId"`
+	Action      StudioCreateDocOutputDeliveriesItemAction  `json:"action"`
+	FromVersion *int64                                     `json:"fromVersion,omitempty"`
+	Version     int64                                      `json:"version"`
+	Source      *StudioCreateDocOutputDeliveriesItemSource `json:"source,omitempty"`
 }
 
 type StudioCreateDocOutputPagesItem struct {
@@ -53605,19 +53783,21 @@ type StudioCreateDocOutputAnnotationsItem struct {
 }
 
 type StudioCreateDocOutput struct {
-	Id           string                                     `json:"id"`
-	StudioType   string                                     `json:"studioType"`
-	Title        string                                     `json:"title"`
-	ProjectId    *string                                    `json:"projectId,omitempty"`
-	SessionId    *string                                    `json:"sessionId,omitempty"`
-	ThemePreset  *string                                    `json:"themePreset,omitempty"`
-	Pages        []StudioCreateDocOutputPagesItem           `json:"pages"`
-	Items        map[string]StudioCreateDocOutputItemsValue `json:"items"`
-	Edges        []StudioCreateDocOutputEdgesItem           `json:"edges"`
-	Annotations  []StudioCreateDocOutputAnnotationsItem     `json:"annotations"`
-	HeadRevision int64                                      `json:"headRevision"`
-	CreatedAt    float64                                    `json:"createdAt"`
-	UpdatedAt    float64                                    `json:"updatedAt"`
+	ContentVersion *int64                                     `json:"contentVersion,omitempty"`
+	Deliveries     []StudioCreateDocOutputDeliveriesItem      `json:"deliveries,omitempty"`
+	Id             string                                     `json:"id"`
+	StudioType     string                                     `json:"studioType"`
+	Title          string                                     `json:"title"`
+	ProjectId      *string                                    `json:"projectId,omitempty"`
+	SessionId      *string                                    `json:"sessionId,omitempty"`
+	ThemePreset    *string                                    `json:"themePreset,omitempty"`
+	Pages          []StudioCreateDocOutputPagesItem           `json:"pages"`
+	Items          map[string]StudioCreateDocOutputItemsValue `json:"items"`
+	Edges          []StudioCreateDocOutputEdgesItem           `json:"edges"`
+	Annotations    []StudioCreateDocOutputAnnotationsItem     `json:"annotations"`
+	HeadRevision   int64                                      `json:"headRevision"`
+	CreatedAt      float64                                    `json:"createdAt"`
+	UpdatedAt      float64                                    `json:"updatedAt"`
 }
 
 type StudioDeleteDocInput struct {
@@ -53627,6 +53807,42 @@ type StudioDeleteDocInput struct {
 type StudioGetDocInput struct {
 	DocId           string `json:"docId"`
 	IncludePayloads *bool  `json:"includePayloads,omitempty"`
+	Version         *int64 `json:"version,omitempty"`
+}
+
+// StudioGetDocOutputDocumentDeliveriesItemAction 枚举：save | create | edit | reference | derive
+type StudioGetDocOutputDocumentDeliveriesItemAction = string
+
+const (
+	StudioGetDocOutputDocumentDeliveriesItemActionSave      StudioGetDocOutputDocumentDeliveriesItemAction = "save"
+	StudioGetDocOutputDocumentDeliveriesItemActionCreate    StudioGetDocOutputDocumentDeliveriesItemAction = "create"
+	StudioGetDocOutputDocumentDeliveriesItemActionEdit      StudioGetDocOutputDocumentDeliveriesItemAction = "edit"
+	StudioGetDocOutputDocumentDeliveriesItemActionReference StudioGetDocOutputDocumentDeliveriesItemAction = "reference"
+	StudioGetDocOutputDocumentDeliveriesItemActionDerive    StudioGetDocOutputDocumentDeliveriesItemAction = "derive"
+)
+
+// StudioGetDocOutputDocumentDeliveriesItemSourceIntent 枚举：reference | edit | derive
+type StudioGetDocOutputDocumentDeliveriesItemSourceIntent = string
+
+const (
+	StudioGetDocOutputDocumentDeliveriesItemSourceIntentReference StudioGetDocOutputDocumentDeliveriesItemSourceIntent = "reference"
+	StudioGetDocOutputDocumentDeliveriesItemSourceIntentEdit      StudioGetDocOutputDocumentDeliveriesItemSourceIntent = "edit"
+	StudioGetDocOutputDocumentDeliveriesItemSourceIntentDerive    StudioGetDocOutputDocumentDeliveriesItemSourceIntent = "derive"
+)
+
+type StudioGetDocOutputDocumentDeliveriesItemSource struct {
+	DocId   string                                               `json:"docId"`
+	Version int64                                                `json:"version"`
+	Intent  StudioGetDocOutputDocumentDeliveriesItemSourceIntent `json:"intent"`
+}
+
+type StudioGetDocOutputDocumentDeliveriesItem struct {
+	SessionId   string                                          `json:"sessionId"`
+	MessageId   string                                          `json:"messageId"`
+	Action      StudioGetDocOutputDocumentDeliveriesItemAction  `json:"action"`
+	FromVersion *int64                                          `json:"fromVersion,omitempty"`
+	Version     int64                                           `json:"version"`
+	Source      *StudioGetDocOutputDocumentDeliveriesItemSource `json:"source,omitempty"`
 }
 
 type StudioGetDocOutputDocumentPagesItem struct {
@@ -53707,19 +53923,21 @@ type StudioGetDocOutputDocumentAnnotationsItem struct {
 }
 
 type StudioGetDocOutputDocument struct {
-	Id           string                                          `json:"id"`
-	StudioType   string                                          `json:"studioType"`
-	Title        string                                          `json:"title"`
-	ProjectId    *string                                         `json:"projectId,omitempty"`
-	SessionId    *string                                         `json:"sessionId,omitempty"`
-	ThemePreset  *string                                         `json:"themePreset,omitempty"`
-	Pages        []StudioGetDocOutputDocumentPagesItem           `json:"pages"`
-	Items        map[string]StudioGetDocOutputDocumentItemsValue `json:"items"`
-	Edges        []StudioGetDocOutputDocumentEdgesItem           `json:"edges"`
-	Annotations  []StudioGetDocOutputDocumentAnnotationsItem     `json:"annotations"`
-	HeadRevision int64                                           `json:"headRevision"`
-	CreatedAt    float64                                         `json:"createdAt"`
-	UpdatedAt    float64                                         `json:"updatedAt"`
+	ContentVersion *int64                                          `json:"contentVersion,omitempty"`
+	Deliveries     []StudioGetDocOutputDocumentDeliveriesItem      `json:"deliveries,omitempty"`
+	Id             string                                          `json:"id"`
+	StudioType     string                                          `json:"studioType"`
+	Title          string                                          `json:"title"`
+	ProjectId      *string                                         `json:"projectId,omitempty"`
+	SessionId      *string                                         `json:"sessionId,omitempty"`
+	ThemePreset    *string                                         `json:"themePreset,omitempty"`
+	Pages          []StudioGetDocOutputDocumentPagesItem           `json:"pages"`
+	Items          map[string]StudioGetDocOutputDocumentItemsValue `json:"items"`
+	Edges          []StudioGetDocOutputDocumentEdgesItem           `json:"edges"`
+	Annotations    []StudioGetDocOutputDocumentAnnotationsItem     `json:"annotations"`
+	HeadRevision   int64                                           `json:"headRevision"`
+	CreatedAt      float64                                         `json:"createdAt"`
+	UpdatedAt      float64                                         `json:"updatedAt"`
 }
 
 type StudioGetDocOutput struct {
@@ -53879,6 +54097,41 @@ type StudioHandoffInput struct {
 	ItemIds          []string `json:"itemIds,omitempty"`
 }
 
+// StudioHandoffOutputTargetDocDeliveriesItemAction 枚举：save | create | edit | reference | derive
+type StudioHandoffOutputTargetDocDeliveriesItemAction = string
+
+const (
+	StudioHandoffOutputTargetDocDeliveriesItemActionSave      StudioHandoffOutputTargetDocDeliveriesItemAction = "save"
+	StudioHandoffOutputTargetDocDeliveriesItemActionCreate    StudioHandoffOutputTargetDocDeliveriesItemAction = "create"
+	StudioHandoffOutputTargetDocDeliveriesItemActionEdit      StudioHandoffOutputTargetDocDeliveriesItemAction = "edit"
+	StudioHandoffOutputTargetDocDeliveriesItemActionReference StudioHandoffOutputTargetDocDeliveriesItemAction = "reference"
+	StudioHandoffOutputTargetDocDeliveriesItemActionDerive    StudioHandoffOutputTargetDocDeliveriesItemAction = "derive"
+)
+
+// StudioHandoffOutputTargetDocDeliveriesItemSourceIntent 枚举：reference | edit | derive
+type StudioHandoffOutputTargetDocDeliveriesItemSourceIntent = string
+
+const (
+	StudioHandoffOutputTargetDocDeliveriesItemSourceIntentReference StudioHandoffOutputTargetDocDeliveriesItemSourceIntent = "reference"
+	StudioHandoffOutputTargetDocDeliveriesItemSourceIntentEdit      StudioHandoffOutputTargetDocDeliveriesItemSourceIntent = "edit"
+	StudioHandoffOutputTargetDocDeliveriesItemSourceIntentDerive    StudioHandoffOutputTargetDocDeliveriesItemSourceIntent = "derive"
+)
+
+type StudioHandoffOutputTargetDocDeliveriesItemSource struct {
+	DocId   string                                                 `json:"docId"`
+	Version int64                                                  `json:"version"`
+	Intent  StudioHandoffOutputTargetDocDeliveriesItemSourceIntent `json:"intent"`
+}
+
+type StudioHandoffOutputTargetDocDeliveriesItem struct {
+	SessionId   string                                            `json:"sessionId"`
+	MessageId   string                                            `json:"messageId"`
+	Action      StudioHandoffOutputTargetDocDeliveriesItemAction  `json:"action"`
+	FromVersion *int64                                            `json:"fromVersion,omitempty"`
+	Version     int64                                             `json:"version"`
+	Source      *StudioHandoffOutputTargetDocDeliveriesItemSource `json:"source,omitempty"`
+}
+
 type StudioHandoffOutputTargetDocPagesItem struct {
 	Id    string `json:"id"`
 	Title string `json:"title"`
@@ -53957,19 +54210,21 @@ type StudioHandoffOutputTargetDocAnnotationsItem struct {
 }
 
 type StudioHandoffOutputTargetDoc struct {
-	Id           string                                            `json:"id"`
-	StudioType   string                                            `json:"studioType"`
-	Title        string                                            `json:"title"`
-	ProjectId    *string                                           `json:"projectId,omitempty"`
-	SessionId    *string                                           `json:"sessionId,omitempty"`
-	ThemePreset  *string                                           `json:"themePreset,omitempty"`
-	Pages        []StudioHandoffOutputTargetDocPagesItem           `json:"pages"`
-	Items        map[string]StudioHandoffOutputTargetDocItemsValue `json:"items"`
-	Edges        []StudioHandoffOutputTargetDocEdgesItem           `json:"edges"`
-	Annotations  []StudioHandoffOutputTargetDocAnnotationsItem     `json:"annotations"`
-	HeadRevision int64                                             `json:"headRevision"`
-	CreatedAt    float64                                           `json:"createdAt"`
-	UpdatedAt    float64                                           `json:"updatedAt"`
+	ContentVersion *int64                                            `json:"contentVersion,omitempty"`
+	Deliveries     []StudioHandoffOutputTargetDocDeliveriesItem      `json:"deliveries,omitempty"`
+	Id             string                                            `json:"id"`
+	StudioType     string                                            `json:"studioType"`
+	Title          string                                            `json:"title"`
+	ProjectId      *string                                           `json:"projectId,omitempty"`
+	SessionId      *string                                           `json:"sessionId,omitempty"`
+	ThemePreset    *string                                           `json:"themePreset,omitempty"`
+	Pages          []StudioHandoffOutputTargetDocPagesItem           `json:"pages"`
+	Items          map[string]StudioHandoffOutputTargetDocItemsValue `json:"items"`
+	Edges          []StudioHandoffOutputTargetDocEdgesItem           `json:"edges"`
+	Annotations    []StudioHandoffOutputTargetDocAnnotationsItem     `json:"annotations"`
+	HeadRevision   int64                                             `json:"headRevision"`
+	CreatedAt      float64                                           `json:"createdAt"`
+	UpdatedAt      float64                                           `json:"updatedAt"`
 }
 
 type StudioHandoffOutput struct {
@@ -53980,23 +54235,61 @@ type StudioHandoffOutput struct {
 }
 
 type StudioListDocsInput struct {
-	ProjectId  *string `json:"projectId,omitempty"`
-	SessionId  *string `json:"sessionId,omitempty"`
-	StudioType *string `json:"studioType,omitempty"`
+	ProjectId         *string `json:"projectId,omitempty"`
+	SessionId         *string `json:"sessionId,omitempty"`
+	StudioType        *string `json:"studioType,omitempty"`
+	IncludeReferences *bool   `json:"includeReferences,omitempty"`
+}
+
+// StudioListDocsOutputItemDeliveriesItemAction 枚举：save | create | edit | reference | derive
+type StudioListDocsOutputItemDeliveriesItemAction = string
+
+const (
+	StudioListDocsOutputItemDeliveriesItemActionSave      StudioListDocsOutputItemDeliveriesItemAction = "save"
+	StudioListDocsOutputItemDeliveriesItemActionCreate    StudioListDocsOutputItemDeliveriesItemAction = "create"
+	StudioListDocsOutputItemDeliveriesItemActionEdit      StudioListDocsOutputItemDeliveriesItemAction = "edit"
+	StudioListDocsOutputItemDeliveriesItemActionReference StudioListDocsOutputItemDeliveriesItemAction = "reference"
+	StudioListDocsOutputItemDeliveriesItemActionDerive    StudioListDocsOutputItemDeliveriesItemAction = "derive"
+)
+
+// StudioListDocsOutputItemDeliveriesItemSourceIntent 枚举：reference | edit | derive
+type StudioListDocsOutputItemDeliveriesItemSourceIntent = string
+
+const (
+	StudioListDocsOutputItemDeliveriesItemSourceIntentReference StudioListDocsOutputItemDeliveriesItemSourceIntent = "reference"
+	StudioListDocsOutputItemDeliveriesItemSourceIntentEdit      StudioListDocsOutputItemDeliveriesItemSourceIntent = "edit"
+	StudioListDocsOutputItemDeliveriesItemSourceIntentDerive    StudioListDocsOutputItemDeliveriesItemSourceIntent = "derive"
+)
+
+type StudioListDocsOutputItemDeliveriesItemSource struct {
+	DocId   string                                             `json:"docId"`
+	Version int64                                              `json:"version"`
+	Intent  StudioListDocsOutputItemDeliveriesItemSourceIntent `json:"intent"`
+}
+
+type StudioListDocsOutputItemDeliveriesItem struct {
+	SessionId   string                                        `json:"sessionId"`
+	MessageId   string                                        `json:"messageId"`
+	Action      StudioListDocsOutputItemDeliveriesItemAction  `json:"action"`
+	FromVersion *int64                                        `json:"fromVersion,omitempty"`
+	Version     int64                                         `json:"version"`
+	Source      *StudioListDocsOutputItemDeliveriesItemSource `json:"source,omitempty"`
 }
 
 type StudioListDocsOutputItem struct {
-	Id           string  `json:"id"`
-	StudioType   string  `json:"studioType"`
-	Title        string  `json:"title"`
-	ProjectId    *string `json:"projectId,omitempty"`
-	SessionId    *string `json:"sessionId,omitempty"`
-	PageCount    int64   `json:"pageCount"`
-	ItemCount    int64   `json:"itemCount"`
-	ChangedCount int64   `json:"changedCount"`
-	OpenComments int64   `json:"openComments"`
-	HeadRevision int64   `json:"headRevision"`
-	UpdatedAt    float64 `json:"updatedAt"`
+	ContentVersion *int64                                   `json:"contentVersion,omitempty"`
+	Deliveries     []StudioListDocsOutputItemDeliveriesItem `json:"deliveries,omitempty"`
+	Id             string                                   `json:"id"`
+	StudioType     string                                   `json:"studioType"`
+	Title          string                                   `json:"title"`
+	ProjectId      *string                                  `json:"projectId,omitempty"`
+	SessionId      *string                                  `json:"sessionId,omitempty"`
+	PageCount      int64                                    `json:"pageCount"`
+	ItemCount      int64                                    `json:"itemCount"`
+	ChangedCount   int64                                    `json:"changedCount"`
+	OpenComments   int64                                    `json:"openComments"`
+	HeadRevision   int64                                    `json:"headRevision"`
+	UpdatedAt      float64                                  `json:"updatedAt"`
 }
 
 type StudioListRevisionsInput struct {
@@ -54039,6 +54332,7 @@ type StudioListRevisionsOutputItemItemSnapshotsValue struct {
 }
 
 type StudioListRevisionsOutputItem struct {
+	ContentVersion  *int64                                                     `json:"contentVersion,omitempty"`
 	Revision        int64                                                      `json:"revision"`
 	Author          string                                                     `json:"author"`
 	Summary         string                                                     `json:"summary"`
@@ -54073,6 +54367,41 @@ type StudioPatchItemsInput struct {
 	Summary          *string                            `json:"summary,omitempty"`
 	Patches          []StudioPatchItemsInputPatchesItem `json:"patches,omitempty"`
 	DeleteItemIds    []string                           `json:"deleteItemIds,omitempty"`
+}
+
+// StudioPatchItemsOutputDeliveriesItemAction 枚举：save | create | edit | reference | derive
+type StudioPatchItemsOutputDeliveriesItemAction = string
+
+const (
+	StudioPatchItemsOutputDeliveriesItemActionSave      StudioPatchItemsOutputDeliveriesItemAction = "save"
+	StudioPatchItemsOutputDeliveriesItemActionCreate    StudioPatchItemsOutputDeliveriesItemAction = "create"
+	StudioPatchItemsOutputDeliveriesItemActionEdit      StudioPatchItemsOutputDeliveriesItemAction = "edit"
+	StudioPatchItemsOutputDeliveriesItemActionReference StudioPatchItemsOutputDeliveriesItemAction = "reference"
+	StudioPatchItemsOutputDeliveriesItemActionDerive    StudioPatchItemsOutputDeliveriesItemAction = "derive"
+)
+
+// StudioPatchItemsOutputDeliveriesItemSourceIntent 枚举：reference | edit | derive
+type StudioPatchItemsOutputDeliveriesItemSourceIntent = string
+
+const (
+	StudioPatchItemsOutputDeliveriesItemSourceIntentReference StudioPatchItemsOutputDeliveriesItemSourceIntent = "reference"
+	StudioPatchItemsOutputDeliveriesItemSourceIntentEdit      StudioPatchItemsOutputDeliveriesItemSourceIntent = "edit"
+	StudioPatchItemsOutputDeliveriesItemSourceIntentDerive    StudioPatchItemsOutputDeliveriesItemSourceIntent = "derive"
+)
+
+type StudioPatchItemsOutputDeliveriesItemSource struct {
+	DocId   string                                           `json:"docId"`
+	Version int64                                            `json:"version"`
+	Intent  StudioPatchItemsOutputDeliveriesItemSourceIntent `json:"intent"`
+}
+
+type StudioPatchItemsOutputDeliveriesItem struct {
+	SessionId   string                                      `json:"sessionId"`
+	MessageId   string                                      `json:"messageId"`
+	Action      StudioPatchItemsOutputDeliveriesItemAction  `json:"action"`
+	FromVersion *int64                                      `json:"fromVersion,omitempty"`
+	Version     int64                                       `json:"version"`
+	Source      *StudioPatchItemsOutputDeliveriesItemSource `json:"source,omitempty"`
 }
 
 type StudioPatchItemsOutputPagesItem struct {
@@ -54153,19 +54482,21 @@ type StudioPatchItemsOutputAnnotationsItem struct {
 }
 
 type StudioPatchItemsOutput struct {
-	Id           string                                      `json:"id"`
-	StudioType   string                                      `json:"studioType"`
-	Title        string                                      `json:"title"`
-	ProjectId    *string                                     `json:"projectId,omitempty"`
-	SessionId    *string                                     `json:"sessionId,omitempty"`
-	ThemePreset  *string                                     `json:"themePreset,omitempty"`
-	Pages        []StudioPatchItemsOutputPagesItem           `json:"pages"`
-	Items        map[string]StudioPatchItemsOutputItemsValue `json:"items"`
-	Edges        []StudioPatchItemsOutputEdgesItem           `json:"edges"`
-	Annotations  []StudioPatchItemsOutputAnnotationsItem     `json:"annotations"`
-	HeadRevision int64                                       `json:"headRevision"`
-	CreatedAt    float64                                     `json:"createdAt"`
-	UpdatedAt    float64                                     `json:"updatedAt"`
+	ContentVersion *int64                                      `json:"contentVersion,omitempty"`
+	Deliveries     []StudioPatchItemsOutputDeliveriesItem      `json:"deliveries,omitempty"`
+	Id             string                                      `json:"id"`
+	StudioType     string                                      `json:"studioType"`
+	Title          string                                      `json:"title"`
+	ProjectId      *string                                     `json:"projectId,omitempty"`
+	SessionId      *string                                     `json:"sessionId,omitempty"`
+	ThemePreset    *string                                     `json:"themePreset,omitempty"`
+	Pages          []StudioPatchItemsOutputPagesItem           `json:"pages"`
+	Items          map[string]StudioPatchItemsOutputItemsValue `json:"items"`
+	Edges          []StudioPatchItemsOutputEdgesItem           `json:"edges"`
+	Annotations    []StudioPatchItemsOutputAnnotationsItem     `json:"annotations"`
+	HeadRevision   int64                                       `json:"headRevision"`
+	CreatedAt      float64                                     `json:"createdAt"`
+	UpdatedAt      float64                                     `json:"updatedAt"`
 }
 
 type StudioReplyCommentInput struct {
@@ -54201,6 +54532,41 @@ type StudioReplyCommentOutputAnnotation struct {
 	ResolutionSummary *string                                         `json:"resolutionSummary,omitempty"`
 	CreatedAt         float64                                         `json:"createdAt"`
 	UpdatedAt         float64                                         `json:"updatedAt"`
+}
+
+// StudioReplyCommentOutputDocumentDeliveriesItemAction 枚举：save | create | edit | reference | derive
+type StudioReplyCommentOutputDocumentDeliveriesItemAction = string
+
+const (
+	StudioReplyCommentOutputDocumentDeliveriesItemActionSave      StudioReplyCommentOutputDocumentDeliveriesItemAction = "save"
+	StudioReplyCommentOutputDocumentDeliveriesItemActionCreate    StudioReplyCommentOutputDocumentDeliveriesItemAction = "create"
+	StudioReplyCommentOutputDocumentDeliveriesItemActionEdit      StudioReplyCommentOutputDocumentDeliveriesItemAction = "edit"
+	StudioReplyCommentOutputDocumentDeliveriesItemActionReference StudioReplyCommentOutputDocumentDeliveriesItemAction = "reference"
+	StudioReplyCommentOutputDocumentDeliveriesItemActionDerive    StudioReplyCommentOutputDocumentDeliveriesItemAction = "derive"
+)
+
+// StudioReplyCommentOutputDocumentDeliveriesItemSourceIntent 枚举：reference | edit | derive
+type StudioReplyCommentOutputDocumentDeliveriesItemSourceIntent = string
+
+const (
+	StudioReplyCommentOutputDocumentDeliveriesItemSourceIntentReference StudioReplyCommentOutputDocumentDeliveriesItemSourceIntent = "reference"
+	StudioReplyCommentOutputDocumentDeliveriesItemSourceIntentEdit      StudioReplyCommentOutputDocumentDeliveriesItemSourceIntent = "edit"
+	StudioReplyCommentOutputDocumentDeliveriesItemSourceIntentDerive    StudioReplyCommentOutputDocumentDeliveriesItemSourceIntent = "derive"
+)
+
+type StudioReplyCommentOutputDocumentDeliveriesItemSource struct {
+	DocId   string                                                     `json:"docId"`
+	Version int64                                                      `json:"version"`
+	Intent  StudioReplyCommentOutputDocumentDeliveriesItemSourceIntent `json:"intent"`
+}
+
+type StudioReplyCommentOutputDocumentDeliveriesItem struct {
+	SessionId   string                                                `json:"sessionId"`
+	MessageId   string                                                `json:"messageId"`
+	Action      StudioReplyCommentOutputDocumentDeliveriesItemAction  `json:"action"`
+	FromVersion *int64                                                `json:"fromVersion,omitempty"`
+	Version     int64                                                 `json:"version"`
+	Source      *StudioReplyCommentOutputDocumentDeliveriesItemSource `json:"source,omitempty"`
 }
 
 type StudioReplyCommentOutputDocumentPagesItem struct {
@@ -54281,19 +54647,21 @@ type StudioReplyCommentOutputDocumentAnnotationsItem struct {
 }
 
 type StudioReplyCommentOutputDocument struct {
-	Id           string                                                `json:"id"`
-	StudioType   string                                                `json:"studioType"`
-	Title        string                                                `json:"title"`
-	ProjectId    *string                                               `json:"projectId,omitempty"`
-	SessionId    *string                                               `json:"sessionId,omitempty"`
-	ThemePreset  *string                                               `json:"themePreset,omitempty"`
-	Pages        []StudioReplyCommentOutputDocumentPagesItem           `json:"pages"`
-	Items        map[string]StudioReplyCommentOutputDocumentItemsValue `json:"items"`
-	Edges        []StudioReplyCommentOutputDocumentEdgesItem           `json:"edges"`
-	Annotations  []StudioReplyCommentOutputDocumentAnnotationsItem     `json:"annotations"`
-	HeadRevision int64                                                 `json:"headRevision"`
-	CreatedAt    float64                                               `json:"createdAt"`
-	UpdatedAt    float64                                               `json:"updatedAt"`
+	ContentVersion *int64                                                `json:"contentVersion,omitempty"`
+	Deliveries     []StudioReplyCommentOutputDocumentDeliveriesItem      `json:"deliveries,omitempty"`
+	Id             string                                                `json:"id"`
+	StudioType     string                                                `json:"studioType"`
+	Title          string                                                `json:"title"`
+	ProjectId      *string                                               `json:"projectId,omitempty"`
+	SessionId      *string                                               `json:"sessionId,omitempty"`
+	ThemePreset    *string                                               `json:"themePreset,omitempty"`
+	Pages          []StudioReplyCommentOutputDocumentPagesItem           `json:"pages"`
+	Items          map[string]StudioReplyCommentOutputDocumentItemsValue `json:"items"`
+	Edges          []StudioReplyCommentOutputDocumentEdgesItem           `json:"edges"`
+	Annotations    []StudioReplyCommentOutputDocumentAnnotationsItem     `json:"annotations"`
+	HeadRevision   int64                                                 `json:"headRevision"`
+	CreatedAt      float64                                               `json:"createdAt"`
+	UpdatedAt      float64                                               `json:"updatedAt"`
 }
 
 type StudioReplyCommentOutput struct {
@@ -54335,6 +54703,41 @@ type StudioResolveCommentOutputAnnotation struct {
 	ResolutionSummary *string                                           `json:"resolutionSummary,omitempty"`
 	CreatedAt         float64                                           `json:"createdAt"`
 	UpdatedAt         float64                                           `json:"updatedAt"`
+}
+
+// StudioResolveCommentOutputDocumentDeliveriesItemAction 枚举：save | create | edit | reference | derive
+type StudioResolveCommentOutputDocumentDeliveriesItemAction = string
+
+const (
+	StudioResolveCommentOutputDocumentDeliveriesItemActionSave      StudioResolveCommentOutputDocumentDeliveriesItemAction = "save"
+	StudioResolveCommentOutputDocumentDeliveriesItemActionCreate    StudioResolveCommentOutputDocumentDeliveriesItemAction = "create"
+	StudioResolveCommentOutputDocumentDeliveriesItemActionEdit      StudioResolveCommentOutputDocumentDeliveriesItemAction = "edit"
+	StudioResolveCommentOutputDocumentDeliveriesItemActionReference StudioResolveCommentOutputDocumentDeliveriesItemAction = "reference"
+	StudioResolveCommentOutputDocumentDeliveriesItemActionDerive    StudioResolveCommentOutputDocumentDeliveriesItemAction = "derive"
+)
+
+// StudioResolveCommentOutputDocumentDeliveriesItemSourceIntent 枚举：reference | edit | derive
+type StudioResolveCommentOutputDocumentDeliveriesItemSourceIntent = string
+
+const (
+	StudioResolveCommentOutputDocumentDeliveriesItemSourceIntentReference StudioResolveCommentOutputDocumentDeliveriesItemSourceIntent = "reference"
+	StudioResolveCommentOutputDocumentDeliveriesItemSourceIntentEdit      StudioResolveCommentOutputDocumentDeliveriesItemSourceIntent = "edit"
+	StudioResolveCommentOutputDocumentDeliveriesItemSourceIntentDerive    StudioResolveCommentOutputDocumentDeliveriesItemSourceIntent = "derive"
+)
+
+type StudioResolveCommentOutputDocumentDeliveriesItemSource struct {
+	DocId   string                                                       `json:"docId"`
+	Version int64                                                        `json:"version"`
+	Intent  StudioResolveCommentOutputDocumentDeliveriesItemSourceIntent `json:"intent"`
+}
+
+type StudioResolveCommentOutputDocumentDeliveriesItem struct {
+	SessionId   string                                                  `json:"sessionId"`
+	MessageId   string                                                  `json:"messageId"`
+	Action      StudioResolveCommentOutputDocumentDeliveriesItemAction  `json:"action"`
+	FromVersion *int64                                                  `json:"fromVersion,omitempty"`
+	Version     int64                                                   `json:"version"`
+	Source      *StudioResolveCommentOutputDocumentDeliveriesItemSource `json:"source,omitempty"`
 }
 
 type StudioResolveCommentOutputDocumentPagesItem struct {
@@ -54415,19 +54818,21 @@ type StudioResolveCommentOutputDocumentAnnotationsItem struct {
 }
 
 type StudioResolveCommentOutputDocument struct {
-	Id           string                                                  `json:"id"`
-	StudioType   string                                                  `json:"studioType"`
-	Title        string                                                  `json:"title"`
-	ProjectId    *string                                                 `json:"projectId,omitempty"`
-	SessionId    *string                                                 `json:"sessionId,omitempty"`
-	ThemePreset  *string                                                 `json:"themePreset,omitempty"`
-	Pages        []StudioResolveCommentOutputDocumentPagesItem           `json:"pages"`
-	Items        map[string]StudioResolveCommentOutputDocumentItemsValue `json:"items"`
-	Edges        []StudioResolveCommentOutputDocumentEdgesItem           `json:"edges"`
-	Annotations  []StudioResolveCommentOutputDocumentAnnotationsItem     `json:"annotations"`
-	HeadRevision int64                                                   `json:"headRevision"`
-	CreatedAt    float64                                                 `json:"createdAt"`
-	UpdatedAt    float64                                                 `json:"updatedAt"`
+	ContentVersion *int64                                                  `json:"contentVersion,omitempty"`
+	Deliveries     []StudioResolveCommentOutputDocumentDeliveriesItem      `json:"deliveries,omitempty"`
+	Id             string                                                  `json:"id"`
+	StudioType     string                                                  `json:"studioType"`
+	Title          string                                                  `json:"title"`
+	ProjectId      *string                                                 `json:"projectId,omitempty"`
+	SessionId      *string                                                 `json:"sessionId,omitempty"`
+	ThemePreset    *string                                                 `json:"themePreset,omitempty"`
+	Pages          []StudioResolveCommentOutputDocumentPagesItem           `json:"pages"`
+	Items          map[string]StudioResolveCommentOutputDocumentItemsValue `json:"items"`
+	Edges          []StudioResolveCommentOutputDocumentEdgesItem           `json:"edges"`
+	Annotations    []StudioResolveCommentOutputDocumentAnnotationsItem     `json:"annotations"`
+	HeadRevision   int64                                                   `json:"headRevision"`
+	CreatedAt      float64                                                 `json:"createdAt"`
+	UpdatedAt      float64                                                 `json:"updatedAt"`
 }
 
 type StudioResolveCommentOutput struct {
@@ -54439,6 +54844,41 @@ type StudioRestoreRevisionInput struct {
 	DocId    string  `json:"docId"`
 	Revision int64   `json:"revision"`
 	Author   *string `json:"author,omitempty"`
+}
+
+// StudioRestoreRevisionOutputDeliveriesItemAction 枚举：save | create | edit | reference | derive
+type StudioRestoreRevisionOutputDeliveriesItemAction = string
+
+const (
+	StudioRestoreRevisionOutputDeliveriesItemActionSave      StudioRestoreRevisionOutputDeliveriesItemAction = "save"
+	StudioRestoreRevisionOutputDeliveriesItemActionCreate    StudioRestoreRevisionOutputDeliveriesItemAction = "create"
+	StudioRestoreRevisionOutputDeliveriesItemActionEdit      StudioRestoreRevisionOutputDeliveriesItemAction = "edit"
+	StudioRestoreRevisionOutputDeliveriesItemActionReference StudioRestoreRevisionOutputDeliveriesItemAction = "reference"
+	StudioRestoreRevisionOutputDeliveriesItemActionDerive    StudioRestoreRevisionOutputDeliveriesItemAction = "derive"
+)
+
+// StudioRestoreRevisionOutputDeliveriesItemSourceIntent 枚举：reference | edit | derive
+type StudioRestoreRevisionOutputDeliveriesItemSourceIntent = string
+
+const (
+	StudioRestoreRevisionOutputDeliveriesItemSourceIntentReference StudioRestoreRevisionOutputDeliveriesItemSourceIntent = "reference"
+	StudioRestoreRevisionOutputDeliveriesItemSourceIntentEdit      StudioRestoreRevisionOutputDeliveriesItemSourceIntent = "edit"
+	StudioRestoreRevisionOutputDeliveriesItemSourceIntentDerive    StudioRestoreRevisionOutputDeliveriesItemSourceIntent = "derive"
+)
+
+type StudioRestoreRevisionOutputDeliveriesItemSource struct {
+	DocId   string                                                `json:"docId"`
+	Version int64                                                 `json:"version"`
+	Intent  StudioRestoreRevisionOutputDeliveriesItemSourceIntent `json:"intent"`
+}
+
+type StudioRestoreRevisionOutputDeliveriesItem struct {
+	SessionId   string                                           `json:"sessionId"`
+	MessageId   string                                           `json:"messageId"`
+	Action      StudioRestoreRevisionOutputDeliveriesItemAction  `json:"action"`
+	FromVersion *int64                                           `json:"fromVersion,omitempty"`
+	Version     int64                                            `json:"version"`
+	Source      *StudioRestoreRevisionOutputDeliveriesItemSource `json:"source,omitempty"`
 }
 
 type StudioRestoreRevisionOutputPagesItem struct {
@@ -54519,19 +54959,158 @@ type StudioRestoreRevisionOutputAnnotationsItem struct {
 }
 
 type StudioRestoreRevisionOutput struct {
-	Id           string                                           `json:"id"`
-	StudioType   string                                           `json:"studioType"`
-	Title        string                                           `json:"title"`
-	ProjectId    *string                                          `json:"projectId,omitempty"`
-	SessionId    *string                                          `json:"sessionId,omitempty"`
-	ThemePreset  *string                                          `json:"themePreset,omitempty"`
-	Pages        []StudioRestoreRevisionOutputPagesItem           `json:"pages"`
-	Items        map[string]StudioRestoreRevisionOutputItemsValue `json:"items"`
-	Edges        []StudioRestoreRevisionOutputEdgesItem           `json:"edges"`
-	Annotations  []StudioRestoreRevisionOutputAnnotationsItem     `json:"annotations"`
-	HeadRevision int64                                            `json:"headRevision"`
-	CreatedAt    float64                                          `json:"createdAt"`
-	UpdatedAt    float64                                          `json:"updatedAt"`
+	ContentVersion *int64                                           `json:"contentVersion,omitempty"`
+	Deliveries     []StudioRestoreRevisionOutputDeliveriesItem      `json:"deliveries,omitempty"`
+	Id             string                                           `json:"id"`
+	StudioType     string                                           `json:"studioType"`
+	Title          string                                           `json:"title"`
+	ProjectId      *string                                          `json:"projectId,omitempty"`
+	SessionId      *string                                          `json:"sessionId,omitempty"`
+	ThemePreset    *string                                          `json:"themePreset,omitempty"`
+	Pages          []StudioRestoreRevisionOutputPagesItem           `json:"pages"`
+	Items          map[string]StudioRestoreRevisionOutputItemsValue `json:"items"`
+	Edges          []StudioRestoreRevisionOutputEdgesItem           `json:"edges"`
+	Annotations    []StudioRestoreRevisionOutputAnnotationsItem     `json:"annotations"`
+	HeadRevision   int64                                            `json:"headRevision"`
+	CreatedAt      float64                                          `json:"createdAt"`
+	UpdatedAt      float64                                          `json:"updatedAt"`
+}
+
+type StudioSaveAnswerInput struct {
+	SessionId string `json:"sessionId"`
+	MessageId string `json:"messageId"`
+	Markdown  string `json:"markdown"`
+	Title     string `json:"title"`
+}
+
+// StudioSaveAnswerOutputDeliveriesItemAction 枚举：save | create | edit | reference | derive
+type StudioSaveAnswerOutputDeliveriesItemAction = string
+
+const (
+	StudioSaveAnswerOutputDeliveriesItemActionSave      StudioSaveAnswerOutputDeliveriesItemAction = "save"
+	StudioSaveAnswerOutputDeliveriesItemActionCreate    StudioSaveAnswerOutputDeliveriesItemAction = "create"
+	StudioSaveAnswerOutputDeliveriesItemActionEdit      StudioSaveAnswerOutputDeliveriesItemAction = "edit"
+	StudioSaveAnswerOutputDeliveriesItemActionReference StudioSaveAnswerOutputDeliveriesItemAction = "reference"
+	StudioSaveAnswerOutputDeliveriesItemActionDerive    StudioSaveAnswerOutputDeliveriesItemAction = "derive"
+)
+
+// StudioSaveAnswerOutputDeliveriesItemSourceIntent 枚举：reference | edit | derive
+type StudioSaveAnswerOutputDeliveriesItemSourceIntent = string
+
+const (
+	StudioSaveAnswerOutputDeliveriesItemSourceIntentReference StudioSaveAnswerOutputDeliveriesItemSourceIntent = "reference"
+	StudioSaveAnswerOutputDeliveriesItemSourceIntentEdit      StudioSaveAnswerOutputDeliveriesItemSourceIntent = "edit"
+	StudioSaveAnswerOutputDeliveriesItemSourceIntentDerive    StudioSaveAnswerOutputDeliveriesItemSourceIntent = "derive"
+)
+
+type StudioSaveAnswerOutputDeliveriesItemSource struct {
+	DocId   string                                           `json:"docId"`
+	Version int64                                            `json:"version"`
+	Intent  StudioSaveAnswerOutputDeliveriesItemSourceIntent `json:"intent"`
+}
+
+type StudioSaveAnswerOutputDeliveriesItem struct {
+	SessionId   string                                      `json:"sessionId"`
+	MessageId   string                                      `json:"messageId"`
+	Action      StudioSaveAnswerOutputDeliveriesItemAction  `json:"action"`
+	FromVersion *int64                                      `json:"fromVersion,omitempty"`
+	Version     int64                                       `json:"version"`
+	Source      *StudioSaveAnswerOutputDeliveriesItemSource `json:"source,omitempty"`
+}
+
+type StudioSaveAnswerOutputPagesItem struct {
+	Id    string `json:"id"`
+	Title string `json:"title"`
+	Order int64  `json:"order"`
+}
+
+type StudioSaveAnswerOutputItemsValueLayout struct {
+	X      float64 `json:"x"`
+	Y      float64 `json:"y"`
+	W      float64 `json:"w"`
+	H      float64 `json:"h"`
+	Order  int64   `json:"order"`
+	ZIndex int64   `json:"zIndex"`
+}
+
+type StudioSaveAnswerOutputItemsValueProvenance struct {
+	SessionId          *string  `json:"sessionId,omitempty"`
+	MessageId          *string  `json:"messageId,omitempty"`
+	BotRunId           *string  `json:"botRunId,omitempty"`
+	DerivedFromItemIds []string `json:"derivedFromItemIds,omitempty"`
+	Tainted            *bool    `json:"tainted,omitempty"`
+}
+
+type StudioSaveAnswerOutputItemsValue struct {
+	Id           string                                      `json:"id"`
+	PageId       string                                      `json:"pageId"`
+	Title        string                                      `json:"title"`
+	Group        *string                                     `json:"group,omitempty"`
+	Variant      *string                                     `json:"variant,omitempty"`
+	Layout       StudioSaveAnswerOutputItemsValueLayout      `json:"layout"`
+	ContentType  string                                      `json:"contentType"`
+	PayloadRef   string                                      `json:"payloadRef"`
+	ThumbnailRef *string                                     `json:"thumbnailRef,omitempty"`
+	CurrentHash  string                                      `json:"currentHash"`
+	BaselineHash string                                      `json:"baselineHash"`
+	Changed      bool                                        `json:"changed"`
+	Provenance   *StudioSaveAnswerOutputItemsValueProvenance `json:"provenance,omitempty"`
+	Meta         map[string]any                              `json:"meta,omitempty"`
+	UpdatedAt    float64                                     `json:"updatedAt"`
+}
+
+type StudioSaveAnswerOutputEdgesItem struct {
+	Id         string  `json:"id"`
+	FromItemId string  `json:"fromItemId"`
+	ToItemId   string  `json:"toItemId"`
+	Kind       string  `json:"kind"`
+	Label      *string `json:"label,omitempty"`
+}
+
+type StudioSaveAnswerOutputAnnotationsItemAnchor struct {
+	XPct        float64 `json:"xPct"`
+	YPct        float64 `json:"yPct"`
+	Selector    *string `json:"selector,omitempty"`
+	ElementText *string `json:"elementText,omitempty"`
+}
+
+type StudioSaveAnswerOutputAnnotationsItemRepliesItem struct {
+	Id        string  `json:"id"`
+	Author    string  `json:"author"`
+	Body      string  `json:"body"`
+	CreatedAt float64 `json:"createdAt"`
+}
+
+type StudioSaveAnswerOutputAnnotationsItem struct {
+	Id                string                                             `json:"id"`
+	ItemId            string                                             `json:"itemId"`
+	Author            string                                             `json:"author"`
+	Anchor            *StudioSaveAnswerOutputAnnotationsItemAnchor       `json:"anchor,omitempty"`
+	Body              string                                             `json:"body"`
+	Status            string                                             `json:"status"`
+	Replies           []StudioSaveAnswerOutputAnnotationsItemRepliesItem `json:"replies"`
+	ResolvedByRunId   *string                                            `json:"resolvedByRunId,omitempty"`
+	ResolutionSummary *string                                            `json:"resolutionSummary,omitempty"`
+	CreatedAt         float64                                            `json:"createdAt"`
+	UpdatedAt         float64                                            `json:"updatedAt"`
+}
+
+type StudioSaveAnswerOutput struct {
+	ContentVersion *int64                                      `json:"contentVersion,omitempty"`
+	Deliveries     []StudioSaveAnswerOutputDeliveriesItem      `json:"deliveries,omitempty"`
+	Id             string                                      `json:"id"`
+	StudioType     string                                      `json:"studioType"`
+	Title          string                                      `json:"title"`
+	ProjectId      *string                                     `json:"projectId,omitempty"`
+	SessionId      *string                                     `json:"sessionId,omitempty"`
+	ThemePreset    *string                                     `json:"themePreset,omitempty"`
+	Pages          []StudioSaveAnswerOutputPagesItem           `json:"pages"`
+	Items          map[string]StudioSaveAnswerOutputItemsValue `json:"items"`
+	Edges          []StudioSaveAnswerOutputEdgesItem           `json:"edges"`
+	Annotations    []StudioSaveAnswerOutputAnnotationsItem     `json:"annotations"`
+	HeadRevision   int64                                       `json:"headRevision"`
+	CreatedAt      float64                                     `json:"createdAt"`
+	UpdatedAt      float64                                     `json:"updatedAt"`
 }
 
 type StudioSummaryOutputByProjectValue struct {
@@ -54570,6 +55149,41 @@ type StudioUpdatePagesInput struct {
 	DocId            string                            `json:"docId"`
 	ExpectedRevision *int64                            `json:"expectedRevision,omitempty"`
 	Pages            []StudioUpdatePagesInputPagesItem `json:"pages"`
+}
+
+// StudioUpdatePagesOutputDeliveriesItemAction 枚举：save | create | edit | reference | derive
+type StudioUpdatePagesOutputDeliveriesItemAction = string
+
+const (
+	StudioUpdatePagesOutputDeliveriesItemActionSave      StudioUpdatePagesOutputDeliveriesItemAction = "save"
+	StudioUpdatePagesOutputDeliveriesItemActionCreate    StudioUpdatePagesOutputDeliveriesItemAction = "create"
+	StudioUpdatePagesOutputDeliveriesItemActionEdit      StudioUpdatePagesOutputDeliveriesItemAction = "edit"
+	StudioUpdatePagesOutputDeliveriesItemActionReference StudioUpdatePagesOutputDeliveriesItemAction = "reference"
+	StudioUpdatePagesOutputDeliveriesItemActionDerive    StudioUpdatePagesOutputDeliveriesItemAction = "derive"
+)
+
+// StudioUpdatePagesOutputDeliveriesItemSourceIntent 枚举：reference | edit | derive
+type StudioUpdatePagesOutputDeliveriesItemSourceIntent = string
+
+const (
+	StudioUpdatePagesOutputDeliveriesItemSourceIntentReference StudioUpdatePagesOutputDeliveriesItemSourceIntent = "reference"
+	StudioUpdatePagesOutputDeliveriesItemSourceIntentEdit      StudioUpdatePagesOutputDeliveriesItemSourceIntent = "edit"
+	StudioUpdatePagesOutputDeliveriesItemSourceIntentDerive    StudioUpdatePagesOutputDeliveriesItemSourceIntent = "derive"
+)
+
+type StudioUpdatePagesOutputDeliveriesItemSource struct {
+	DocId   string                                            `json:"docId"`
+	Version int64                                             `json:"version"`
+	Intent  StudioUpdatePagesOutputDeliveriesItemSourceIntent `json:"intent"`
+}
+
+type StudioUpdatePagesOutputDeliveriesItem struct {
+	SessionId   string                                       `json:"sessionId"`
+	MessageId   string                                       `json:"messageId"`
+	Action      StudioUpdatePagesOutputDeliveriesItemAction  `json:"action"`
+	FromVersion *int64                                       `json:"fromVersion,omitempty"`
+	Version     int64                                        `json:"version"`
+	Source      *StudioUpdatePagesOutputDeliveriesItemSource `json:"source,omitempty"`
 }
 
 type StudioUpdatePagesOutputPagesItem struct {
@@ -54650,19 +55264,21 @@ type StudioUpdatePagesOutputAnnotationsItem struct {
 }
 
 type StudioUpdatePagesOutput struct {
-	Id           string                                       `json:"id"`
-	StudioType   string                                       `json:"studioType"`
-	Title        string                                       `json:"title"`
-	ProjectId    *string                                      `json:"projectId,omitempty"`
-	SessionId    *string                                      `json:"sessionId,omitempty"`
-	ThemePreset  *string                                      `json:"themePreset,omitempty"`
-	Pages        []StudioUpdatePagesOutputPagesItem           `json:"pages"`
-	Items        map[string]StudioUpdatePagesOutputItemsValue `json:"items"`
-	Edges        []StudioUpdatePagesOutputEdgesItem           `json:"edges"`
-	Annotations  []StudioUpdatePagesOutputAnnotationsItem     `json:"annotations"`
-	HeadRevision int64                                        `json:"headRevision"`
-	CreatedAt    float64                                      `json:"createdAt"`
-	UpdatedAt    float64                                      `json:"updatedAt"`
+	ContentVersion *int64                                       `json:"contentVersion,omitempty"`
+	Deliveries     []StudioUpdatePagesOutputDeliveriesItem      `json:"deliveries,omitempty"`
+	Id             string                                       `json:"id"`
+	StudioType     string                                       `json:"studioType"`
+	Title          string                                       `json:"title"`
+	ProjectId      *string                                      `json:"projectId,omitempty"`
+	SessionId      *string                                      `json:"sessionId,omitempty"`
+	ThemePreset    *string                                      `json:"themePreset,omitempty"`
+	Pages          []StudioUpdatePagesOutputPagesItem           `json:"pages"`
+	Items          map[string]StudioUpdatePagesOutputItemsValue `json:"items"`
+	Edges          []StudioUpdatePagesOutputEdgesItem           `json:"edges"`
+	Annotations    []StudioUpdatePagesOutputAnnotationsItem     `json:"annotations"`
+	HeadRevision   int64                                        `json:"headRevision"`
+	CreatedAt      float64                                      `json:"createdAt"`
+	UpdatedAt      float64                                      `json:"updatedAt"`
 }
 
 type StudioUpsertEdgesInputEdgesItem struct {
@@ -54678,6 +55294,41 @@ type StudioUpsertEdgesInput struct {
 	ExpectedRevision *int64                            `json:"expectedRevision,omitempty"`
 	Edges            []StudioUpsertEdgesInputEdgesItem `json:"edges"`
 	Replace          *bool                             `json:"replace,omitempty"`
+}
+
+// StudioUpsertEdgesOutputDeliveriesItemAction 枚举：save | create | edit | reference | derive
+type StudioUpsertEdgesOutputDeliveriesItemAction = string
+
+const (
+	StudioUpsertEdgesOutputDeliveriesItemActionSave      StudioUpsertEdgesOutputDeliveriesItemAction = "save"
+	StudioUpsertEdgesOutputDeliveriesItemActionCreate    StudioUpsertEdgesOutputDeliveriesItemAction = "create"
+	StudioUpsertEdgesOutputDeliveriesItemActionEdit      StudioUpsertEdgesOutputDeliveriesItemAction = "edit"
+	StudioUpsertEdgesOutputDeliveriesItemActionReference StudioUpsertEdgesOutputDeliveriesItemAction = "reference"
+	StudioUpsertEdgesOutputDeliveriesItemActionDerive    StudioUpsertEdgesOutputDeliveriesItemAction = "derive"
+)
+
+// StudioUpsertEdgesOutputDeliveriesItemSourceIntent 枚举：reference | edit | derive
+type StudioUpsertEdgesOutputDeliveriesItemSourceIntent = string
+
+const (
+	StudioUpsertEdgesOutputDeliveriesItemSourceIntentReference StudioUpsertEdgesOutputDeliveriesItemSourceIntent = "reference"
+	StudioUpsertEdgesOutputDeliveriesItemSourceIntentEdit      StudioUpsertEdgesOutputDeliveriesItemSourceIntent = "edit"
+	StudioUpsertEdgesOutputDeliveriesItemSourceIntentDerive    StudioUpsertEdgesOutputDeliveriesItemSourceIntent = "derive"
+)
+
+type StudioUpsertEdgesOutputDeliveriesItemSource struct {
+	DocId   string                                            `json:"docId"`
+	Version int64                                             `json:"version"`
+	Intent  StudioUpsertEdgesOutputDeliveriesItemSourceIntent `json:"intent"`
+}
+
+type StudioUpsertEdgesOutputDeliveriesItem struct {
+	SessionId   string                                       `json:"sessionId"`
+	MessageId   string                                       `json:"messageId"`
+	Action      StudioUpsertEdgesOutputDeliveriesItemAction  `json:"action"`
+	FromVersion *int64                                       `json:"fromVersion,omitempty"`
+	Version     int64                                        `json:"version"`
+	Source      *StudioUpsertEdgesOutputDeliveriesItemSource `json:"source,omitempty"`
 }
 
 type StudioUpsertEdgesOutputPagesItem struct {
@@ -54758,19 +55409,21 @@ type StudioUpsertEdgesOutputAnnotationsItem struct {
 }
 
 type StudioUpsertEdgesOutput struct {
-	Id           string                                       `json:"id"`
-	StudioType   string                                       `json:"studioType"`
-	Title        string                                       `json:"title"`
-	ProjectId    *string                                      `json:"projectId,omitempty"`
-	SessionId    *string                                      `json:"sessionId,omitempty"`
-	ThemePreset  *string                                      `json:"themePreset,omitempty"`
-	Pages        []StudioUpsertEdgesOutputPagesItem           `json:"pages"`
-	Items        map[string]StudioUpsertEdgesOutputItemsValue `json:"items"`
-	Edges        []StudioUpsertEdgesOutputEdgesItem           `json:"edges"`
-	Annotations  []StudioUpsertEdgesOutputAnnotationsItem     `json:"annotations"`
-	HeadRevision int64                                        `json:"headRevision"`
-	CreatedAt    float64                                      `json:"createdAt"`
-	UpdatedAt    float64                                      `json:"updatedAt"`
+	ContentVersion *int64                                       `json:"contentVersion,omitempty"`
+	Deliveries     []StudioUpsertEdgesOutputDeliveriesItem      `json:"deliveries,omitempty"`
+	Id             string                                       `json:"id"`
+	StudioType     string                                       `json:"studioType"`
+	Title          string                                       `json:"title"`
+	ProjectId      *string                                      `json:"projectId,omitempty"`
+	SessionId      *string                                      `json:"sessionId,omitempty"`
+	ThemePreset    *string                                      `json:"themePreset,omitempty"`
+	Pages          []StudioUpsertEdgesOutputPagesItem           `json:"pages"`
+	Items          map[string]StudioUpsertEdgesOutputItemsValue `json:"items"`
+	Edges          []StudioUpsertEdgesOutputEdgesItem           `json:"edges"`
+	Annotations    []StudioUpsertEdgesOutputAnnotationsItem     `json:"annotations"`
+	HeadRevision   int64                                        `json:"headRevision"`
+	CreatedAt      float64                                      `json:"createdAt"`
+	UpdatedAt      float64                                      `json:"updatedAt"`
 }
 
 type StudioUpsertItemsInputItemsItemLayout struct {
@@ -54811,6 +55464,41 @@ type StudioUpsertItemsInput struct {
 	Author           *string                           `json:"author,omitempty"`
 	Summary          *string                           `json:"summary,omitempty"`
 	Items            []StudioUpsertItemsInputItemsItem `json:"items"`
+}
+
+// StudioUpsertItemsOutputDocumentDeliveriesItemAction 枚举：save | create | edit | reference | derive
+type StudioUpsertItemsOutputDocumentDeliveriesItemAction = string
+
+const (
+	StudioUpsertItemsOutputDocumentDeliveriesItemActionSave      StudioUpsertItemsOutputDocumentDeliveriesItemAction = "save"
+	StudioUpsertItemsOutputDocumentDeliveriesItemActionCreate    StudioUpsertItemsOutputDocumentDeliveriesItemAction = "create"
+	StudioUpsertItemsOutputDocumentDeliveriesItemActionEdit      StudioUpsertItemsOutputDocumentDeliveriesItemAction = "edit"
+	StudioUpsertItemsOutputDocumentDeliveriesItemActionReference StudioUpsertItemsOutputDocumentDeliveriesItemAction = "reference"
+	StudioUpsertItemsOutputDocumentDeliveriesItemActionDerive    StudioUpsertItemsOutputDocumentDeliveriesItemAction = "derive"
+)
+
+// StudioUpsertItemsOutputDocumentDeliveriesItemSourceIntent 枚举：reference | edit | derive
+type StudioUpsertItemsOutputDocumentDeliveriesItemSourceIntent = string
+
+const (
+	StudioUpsertItemsOutputDocumentDeliveriesItemSourceIntentReference StudioUpsertItemsOutputDocumentDeliveriesItemSourceIntent = "reference"
+	StudioUpsertItemsOutputDocumentDeliveriesItemSourceIntentEdit      StudioUpsertItemsOutputDocumentDeliveriesItemSourceIntent = "edit"
+	StudioUpsertItemsOutputDocumentDeliveriesItemSourceIntentDerive    StudioUpsertItemsOutputDocumentDeliveriesItemSourceIntent = "derive"
+)
+
+type StudioUpsertItemsOutputDocumentDeliveriesItemSource struct {
+	DocId   string                                                    `json:"docId"`
+	Version int64                                                     `json:"version"`
+	Intent  StudioUpsertItemsOutputDocumentDeliveriesItemSourceIntent `json:"intent"`
+}
+
+type StudioUpsertItemsOutputDocumentDeliveriesItem struct {
+	SessionId   string                                               `json:"sessionId"`
+	MessageId   string                                               `json:"messageId"`
+	Action      StudioUpsertItemsOutputDocumentDeliveriesItemAction  `json:"action"`
+	FromVersion *int64                                               `json:"fromVersion,omitempty"`
+	Version     int64                                                `json:"version"`
+	Source      *StudioUpsertItemsOutputDocumentDeliveriesItemSource `json:"source,omitempty"`
 }
 
 type StudioUpsertItemsOutputDocumentPagesItem struct {
@@ -54891,19 +55579,21 @@ type StudioUpsertItemsOutputDocumentAnnotationsItem struct {
 }
 
 type StudioUpsertItemsOutputDocument struct {
-	Id           string                                               `json:"id"`
-	StudioType   string                                               `json:"studioType"`
-	Title        string                                               `json:"title"`
-	ProjectId    *string                                              `json:"projectId,omitempty"`
-	SessionId    *string                                              `json:"sessionId,omitempty"`
-	ThemePreset  *string                                              `json:"themePreset,omitempty"`
-	Pages        []StudioUpsertItemsOutputDocumentPagesItem           `json:"pages"`
-	Items        map[string]StudioUpsertItemsOutputDocumentItemsValue `json:"items"`
-	Edges        []StudioUpsertItemsOutputDocumentEdgesItem           `json:"edges"`
-	Annotations  []StudioUpsertItemsOutputDocumentAnnotationsItem     `json:"annotations"`
-	HeadRevision int64                                                `json:"headRevision"`
-	CreatedAt    float64                                              `json:"createdAt"`
-	UpdatedAt    float64                                              `json:"updatedAt"`
+	ContentVersion *int64                                               `json:"contentVersion,omitempty"`
+	Deliveries     []StudioUpsertItemsOutputDocumentDeliveriesItem      `json:"deliveries,omitempty"`
+	Id             string                                               `json:"id"`
+	StudioType     string                                               `json:"studioType"`
+	Title          string                                               `json:"title"`
+	ProjectId      *string                                              `json:"projectId,omitempty"`
+	SessionId      *string                                              `json:"sessionId,omitempty"`
+	ThemePreset    *string                                              `json:"themePreset,omitempty"`
+	Pages          []StudioUpsertItemsOutputDocumentPagesItem           `json:"pages"`
+	Items          map[string]StudioUpsertItemsOutputDocumentItemsValue `json:"items"`
+	Edges          []StudioUpsertItemsOutputDocumentEdgesItem           `json:"edges"`
+	Annotations    []StudioUpsertItemsOutputDocumentAnnotationsItem     `json:"annotations"`
+	HeadRevision   int64                                                `json:"headRevision"`
+	CreatedAt      float64                                              `json:"createdAt"`
+	UpdatedAt      float64                                              `json:"updatedAt"`
 }
 
 type StudioUpsertItemsOutput struct {
@@ -76298,6 +76988,7 @@ type EventPluginsChangedItemResolvedStudiosItem struct {
 }
 
 type EventPluginsChangedItem struct {
+	Builtin                    *bool                                        `json:"builtin,omitempty"`
 	Id                         string                                       `json:"id"`
 	Manifest                   EventPluginsChangedItemManifest              `json:"manifest"`
 	Enabled                    bool                                         `json:"enabled"`
@@ -80894,6 +81585,10 @@ type StudioResolveCommentOutputT = StudioResolveCommentOutput
 // StudioRestoreRevisionInputT 是 studio.restoreRevision 的入参
 type StudioRestoreRevisionInputT = StudioRestoreRevisionInput
 type StudioRestoreRevisionOutputT = StudioRestoreRevisionOutput
+
+// StudioSaveAnswerInputT 是 studio.saveAnswer 的入参
+type StudioSaveAnswerInputT = StudioSaveAnswerInput
+type StudioSaveAnswerOutputT = StudioSaveAnswerOutput
 
 // StudioSummaryInputT 是 studio.summary 的入参
 type StudioSummaryInputT = any

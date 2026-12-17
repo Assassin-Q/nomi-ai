@@ -22,6 +22,7 @@ import { scheduleManagedDefaultApply } from '../services/managedDefaultRuntime';
 import { isActiveManagedPhase, type ManagedRuntimeState } from '../services/managedMainChat';
 import { stopReplySpeech } from '../services/replySpeech';
 import type { ImageAttachment } from '../services/screenClient';
+import type { ArtifactRef } from '../services/studio';
 import type { ChatConfig, ChatMessage } from '../types/chat';
 import { perfTrace } from '../utils/perfTrace';
 
@@ -67,6 +68,7 @@ export interface AiChatActions {
     content: string,
     images?: ImageAttachment[],
     override?: { history: ChatMessage[] },
+    artifactRefs?: ArtifactRef[],
   ) => Promise<void>;
   /** 跨对话蜂群异步续接：按目标会话 id 在前台/后台直接触发一轮续接 */
   sendSwarmHandoffMessage?: (targetConvoId: string, content: string) => Promise<void>;

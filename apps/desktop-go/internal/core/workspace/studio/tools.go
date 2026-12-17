@@ -40,11 +40,60 @@ func decodeToolInput[T any](in any) (T, error) {
 	return out, nil
 }
 
-// ToolDefinitions returns the 9 unified Studio tools exposed to Nomi Agents, Bot nodes, and CLI Context MCP.
+// Check availability both on discovery and invocation. A long-lived CLI connection
+// may still hold definitions after the user disables an editor.
 func ToolDefinitions(svc *Service) []tools.Definition {
 	if svc == nil {
 		return nil
 	}
+	return append(EditorToolDefinitions(svc), svc.documentTool())
+}
+
+// CLI sessions do not carry the user message ID or document selection.
+func EditorToolDefinitions(svc *Service) []tools.Definition {
+	defs := editorTools(svc)
+	for i := range defs {
+		run := defs[i].Execute
+		name := defs[i].Name
+		defs[i].Available = func() bool {
+			return len(svc.ListPluginStudios()) > 0
+		}
+		defs[i].Execute = func(ctx context.Context, input any, ec tools.ExecContext) (any, error) {
+			if ec.ConversationID == "" || len(svc.ListPluginStudios()) == 0 {
+				return nil, ErrEscape
+			}
+			if name != "studio_list_docs" && name != "studio_create_doc" {
+				in, err := decodeToolInput[struct{ DocID string }](input)
+				if err != nil {
+					return nil, err
+				}
+				doc, err := svc.AuthorizeDocScope(in.DocID, ec.ProjectID, ec.ConversationID)
+				if err != nil {
+					return nil, err
+				}
+				if !svc.editorEnabled(doc.StudioType) {
+					return nil, ErrEscape
+				}
+			}
+			return run(ctx, input, ec)
+		}
+	}
+	return defs
+}
+
+func (s *Service) editorEnabled(kind string) bool {
+	if kind == "markdown" {
+		return false
+	}
+	for _, editor := range s.ListPluginStudios() {
+		if editor.StudioType == kind {
+			return true
+		}
+	}
+	return false
+}
+
+func editorTools(svc *Service) []tools.Definition {
 	return []tools.Definition{
 		{
 			Name:           "studio_list_docs",
@@ -67,16 +116,15 @@ func ToolDefinitions(svc *Service) []tools.Definition {
 					}
 					f.ProjectID = ec.ProjectID
 				}
-				docs := svc.ListDocs(f)
-				if ec.ProjectID == "" {
-					filtered := make([]StudioDocIndexEntry, 0, len(docs))
-					for _, d := range docs {
-						if d.ProjectID != "" && (ec.ConversationID == "" || d.SessionID != ec.ConversationID) {
-							continue
-						}
-						filtered = append(filtered, d)
+				if f.SessionID != "" && !sameSession(f.SessionID, ec.ConversationID) {
+					return nil, ErrEscape
+				}
+				f.SessionID = ec.ConversationID
+				docs := []StudioDocIndexEntry{}
+				for _, d := range svc.ListDocs(f) {
+					if d.ProjectID == ec.ProjectID && sameSession(d.SessionID, ec.ConversationID) && svc.editorEnabled(d.StudioType) {
+						docs = append(docs, d)
 					}
-					docs = filtered
 				}
 				return map[string]any{"docs": docs}, nil
 			},
@@ -106,9 +154,10 @@ func ToolDefinitions(svc *Service) []tools.Definition {
 				} else if strings.TrimSpace(in.ProjectID) != "" {
 					return nil, fmt.Errorf("%w: unbound session cannot create project doc", ErrEscape)
 				}
-				if in.SessionID == "" {
-					in.SessionID = ec.ConversationID
+				if !svc.editorEnabled(strings.TrimSpace(in.StudioType)) || (in.SessionID != "" && !sameSession(in.SessionID, ec.ConversationID)) {
+					return nil, ErrEscape
 				}
+				in.SessionID = ec.ConversationID
 				doc, err := svc.CreateDoc(in)
 				if err != nil {
 					return nil, err

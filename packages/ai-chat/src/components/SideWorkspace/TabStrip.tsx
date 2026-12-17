@@ -24,6 +24,7 @@ import {
   IconPlus as Plus,
   IconRoute as RouteIcon,
   IconExternalLink as SquareArrowOutUpRight,
+  IconStack2 as Stack2,
   IconTerminal2 as TerminalIcon,
   IconX as X,
 } from '@tabler/icons-react';
@@ -73,6 +74,7 @@ const TabIcon: React.FC<{
   if (item.kind === 'new-tab') return <Icon icon={AppWindow} size={14} />;
   if (item.kind === 'changes') return <Icon icon={GitCompareArrows} size={14} />;
   if (item.kind === 'open-file') return <Icon icon={FolderOpen} size={14} />;
+  if (item.kind === 'artifacts') return <Icon icon={Stack2} size={14} />;
   if (item.kind === 'side-chat') return <Icon icon={MessageCirclePlus} size={14} />;
   if (item.kind === 'browser') return <Icon icon={Globe} size={14} />;
   if (item.kind === 'trace') return <Icon icon={RouteIcon} size={14} />;
@@ -246,6 +248,7 @@ export const SideTabStrip: React.FC<{
     if (item.kind === 'new-tab') return t('ui.session-workspace.new-tab');
     if (item.kind === 'changes') return t('ui.session-workspace.changed');
     if (item.kind === 'open-file') return t('ui.providers-schedule.open-file');
+    if (item.kind === 'artifacts') return t('ui.session-workspace.artifacts-tab');
     if (item.kind === 'side-chat') return t('ui.session-workspace.side-chat-title');
     if (item.kind === 'browser') {
       const page = item.page && item.page.kind === 'browser' ? item.page : undefined;

@@ -708,7 +708,7 @@ func (p *Provider) toolsFor(defs []tools.Definition, r *llm.ChatRequest) []Tool 
 				}
 				// 权限按对话记授权（desktop.PermissionBroker）：把对话 id 带进 ctx
 				ctx = tools.WithConversation(ctx, conv)
-				res, err := d.Execute(ctx, input, tools.ExecContext{ToolCallID: id, Provider: recv, ReqID: r.ReqID, CallerTabID: caller, ConversationID: conv, Cwd: cwd, ProjectID: project, UserText: userText})
+				res, err := d.Execute(ctx, input, tools.ExecContext{ToolCallID: id, Provider: recv, ReqID: r.ReqID, CallerTabID: caller, ConversationID: conv, Cwd: cwd, ProjectID: project, UserText: userText, UserMessageID: str("userMessageId"), ArtifactRefs: str("artifactRefs")})
 				if err != nil {
 					return res, err
 				}

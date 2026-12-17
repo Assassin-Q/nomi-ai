@@ -28,6 +28,13 @@ func studioError(err error) error {
 }
 
 func installStudio(r *contract.Router, svc *studio.Service) {
+	contract.CallTyped(r, gen.ProcStudioSaveAnswer, func(_ context.Context, _ contract.Caller, in gen.StudioSaveAnswerInputT) (gen.StudioSaveAnswerOutputT, error) {
+		doc, err := svc.SaveAnswer(in.SessionId, in.MessageId, in.Title, in.Markdown)
+		if err != nil {
+			return gen.StudioSaveAnswerOutputT{}, studioError(err)
+		}
+		return contract.Transcode[gen.StudioSaveAnswerOutputT](doc)
+	})
 	contract.CallTyped(r, gen.ProcStudioListDocs, func(_ context.Context, _ contract.Caller, in gen.StudioListDocsInputT) (gen.StudioListDocsOutputT, error) {
 		f, err := contract.Transcode[studio.ListFilter](in)
 		if err != nil {
@@ -42,7 +49,11 @@ func installStudio(r *contract.Router, svc *studio.Service) {
 
 	contract.CallTyped(r, gen.ProcStudioGetDoc, func(_ context.Context, _ contract.Caller, in gen.StudioGetDocInputT) (gen.StudioGetDocOutputT, error) {
 		inc := in.IncludePayloads != nil && *in.IncludePayloads
-		view, err := svc.GetDoc(in.DocId, inc)
+		version := 0
+		if in.Version != nil {
+			version = int(*in.Version)
+		}
+		view, err := svc.GetVersion(in.DocId, version, inc)
 		if err != nil {
 			return gen.StudioGetDocOutputT{}, studioError(err)
 		}

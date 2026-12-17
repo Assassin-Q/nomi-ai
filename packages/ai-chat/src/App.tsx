@@ -98,6 +98,7 @@ import {
   useAiChatActions,
   useAiChatSelector,
 } from './contexts/aiChatStore';
+import { ArtifactLibraryProvider } from './contexts/ArtifactLibrary';
 import {
   HarnessTabsProvider,
   useHarnessTabMessages,
@@ -429,7 +430,6 @@ const AiChatContent: React.FC = () => {
     toggleTabs: pane?.togglePane,
   });
 
-  // 主区整页（任务 / Agent 看板 / 素材库）：入口在左侧导航栏，三个互斥
   const mainPages = useMainPages(
     () => panels.openSettings('knowledge', 'schedule'),
     closeSettings,
@@ -710,7 +710,7 @@ const AiChatContent: React.FC = () => {
     />
   );
 
-  return (
+  const workspace = (
     <SelectionActionsContext.Provider value={selectionActions}>
       <ResourceScopeProvider value={resourcePreview.value}>
         {/* 文件右键菜单（文件列表 / 顶栏共用）：全应用只挂一次浮层 */}
@@ -1047,6 +1047,25 @@ const AiChatContent: React.FC = () => {
         </FileMenuProvider>
       </ResourceScopeProvider>
     </SelectionActionsContext.Provider>
+  );
+  return (
+    <ArtifactLibraryProvider
+      sessionId={nomiSessionId ?? undefined}
+      bindSession={() => {
+        const id = ipcClient.ensureConversationId?.();
+        if (id) notifyConversationsChanged();
+        return id;
+      }}
+      projectId={rail.projectId ?? undefined}
+      active={!activeCliTab}
+      market={panels.settings === 'marketplace'}
+      openMarket={() => panels.openSettings('marketplace')}
+      openLibrary={mainPages.openLibrary}
+      leave={leaveSettingsPage}
+      toast={setToast}
+    >
+      {workspace}
+    </ArtifactLibraryProvider>
   );
 };
 

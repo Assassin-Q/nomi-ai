@@ -2,7 +2,9 @@ package bootstrap
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"io/fs"
 	"log"
 	"os"
 	"path/filepath"
@@ -75,9 +77,11 @@ func (a *bootstrapApp) initFoundation() {
 	a.router = contract.NewRouter()
 
 	a.bundle = shellhandlers.Install(shellhandlers.Deps{
-		UserData:        a.userData,
-		Router:          a.router,
-		DeferPluginSync: true,
+		UserData:          a.userData,
+		Router:            a.router,
+		DeferPluginSync:   true,
+		BuiltinPluginDirs: a.discoverBuiltinPluginDirs(),
+		BuiltinPluginFS:   a.discoverBuiltinPluginFS(),
 		OpenChat: func() {
 			if a.sh != nil {
 				a.sh.Show(shell.Chat)
@@ -215,6 +219,23 @@ func (a *bootstrapApp) initFoundation() {
 			home, _ := os.UserHomeDir()
 			p, _ := hostPorts{sh: &a.sh}.SaveFile(context.Background(), "", filepath.Join(home, "Downloads", name), nil)
 			return p
+		},
+		SessionProject: func(convID string) string {
+			if a.bundle == nil || a.bundle.Conversations == nil {
+				return ""
+			}
+			clean := strings.TrimPrefix(strings.TrimSpace(convID), "nomi:")
+			raw, ok, err := a.bundle.Conversations.ConversationMeta(clean)
+			if err != nil || !ok {
+				return ""
+			}
+			var meta struct {
+				ProjectID string `json:"projectId"`
+			}
+			if json.Unmarshal(raw, &meta) == nil {
+				return meta.ProjectID
+			}
+			return ""
 		},
 	})
 	if err := a.chatAssetsLib.PruneMissing(); err != nil {
@@ -428,4 +449,59 @@ func setupCrashOutput(logDir string) {
 		log.Printf("[bootstrap] warn: SetCrashOutput failed: %v", err)
 	}
 	_ = f.Close()
+}
+
+func (a *bootstrapApp) discoverBuiltinPluginDirs() []string {
+	var out []string
+	seen := make(map[string]bool)
+	addIfPlugin := func(dir string) {
+		if dir == "" {
+			return
+		}
+		abs, err := filepath.Abs(dir)
+		if err != nil || seen[abs] {
+			return
+		}
+		if st, err := os.Stat(filepath.Join(abs, "manifest.json")); err == nil && !st.IsDir() {
+			seen[abs] = true
+			out = append(out, abs)
+		}
+	}
+	if wd, err := os.Getwd(); err == nil {
+		for cur := wd; cur != "" && cur != filepath.Dir(cur); cur = filepath.Dir(cur) {
+			addIfPlugin(filepath.Join(cur, "packages", "studio-canvas", "dist"))
+			if _, err := os.Stat(filepath.Join(cur, "pnpm-workspace.yaml")); err == nil {
+				break
+			}
+		}
+	}
+	return out
+}
+
+func (a *bootstrapApp) discoverBuiltinPluginFS() []fs.FS {
+	if a.opts.Dist == nil {
+		return nil
+	}
+	root, err := fs.Sub(a.opts.Dist, "frontend/dist/builtin-plugins")
+	if err != nil {
+		return nil
+	}
+	entries, err := fs.ReadDir(root, ".")
+	if err != nil {
+		return nil
+	}
+	var out []fs.FS
+	for _, ent := range entries {
+		if !ent.IsDir() {
+			continue
+		}
+		sub, err := fs.Sub(root, ent.Name())
+		if err != nil {
+			continue
+		}
+		if _, err := fs.Stat(sub, "manifest.json"); err == nil {
+			out = append(out, sub)
+		}
+	}
+	return out
 }

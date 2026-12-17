@@ -7,6 +7,21 @@ All notable changes to Nomi. Generated from [changesets](.changeset/) by
 
 ### Maintenance
 
+- **release:** empty changeset after archiving 2.6.4
+
+## 2.6.4 — 2026-12-16
+
+### Features
+
+- 插件市场新增可选的产物库，重做统一产物库与右侧会话产物面板，支持文档、空间画板与生成图片按会话或项目同库管理；普通会话可保存回答、引用指定版本、继续修改原件并对比版本差异。 (`@nomi-ai/contract` minor, `@nomi-ai/i18n` patch)
+- 新会话支持按项目仓库查看改动、切换或新建分支，同一工作树的多个文件夹合并显示。产物保存失败可重试，历史预览校验版本，自动清理辅助进程前复核进程身份。 (`@nomi-ai/contract` patch, `@nomi-ai/i18n` patch)
+
+### Fixes
+
+- 修复插件 SDK 构建时客户端类型声明丢失、导致空间画板无法编译的问题。 (`@nomi-ai/plugin-sdk` patch)
+
+### Maintenance
+
 - **release:** empty changeset after archiving 2.6.3
 
 ## 2.6.3 — 2026-12-15

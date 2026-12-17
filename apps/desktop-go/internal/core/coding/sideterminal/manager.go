@@ -102,6 +102,9 @@ type Manager struct {
 
 	watchMu sync.Mutex
 	watched map[int]bool
+
+	reapMu       sync.Mutex
+	recentReaped map[int]time.Time
 }
 
 type termSlot struct {

@@ -10,6 +10,7 @@ import {
   LoadingState,
   SegmentedControl,
   Switch,
+  useLocale,
   t as tr,
   type BadgeTone,
 } from '@nomi-ai/ui';
@@ -18,11 +19,13 @@ import {
   IconFolderOpen as FolderOpen,
   IconLoader2 as Loader2,
   IconPuzzle as Puzzle,
+  IconStack2,
   IconRefresh as RefreshCw,
   IconTrash as Trash2,
 } from '@tabler/icons-react';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 
+import { useLibrary, useLibraryPlugin } from '../../contexts/ArtifactLibrary';
 import {
   extClient,
   type PluginCatalogItem,
@@ -30,12 +33,121 @@ import {
   type PluginKind,
   type PluginTier,
 } from '../../services/extClient';
+import { setPluginEnabled, setPluginSettings } from '../../services/plugins';
 import { confirmDialog } from '../ConfirmDialog';
 
 import styles from './PluginMarketplaceTab.module.css';
 
 const PLUGIN_GUIDE_URL =
   'https://github.com/Cookieboty/nomi/blob/main/docs/integrations/provider-plugins.md';
+
+function LibraryCard({ query = '' }: { query?: string }) {
+  const { plugin, enabled, safeMode } = useLibraryPlugin();
+  const library = useLibrary();
+  const locale = useLocale();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  if (
+    !plugin ||
+    ![plugin.id, ...Object.values(plugin.manifest.name)]
+      .join(' ')
+      .toLowerCase()
+      .includes(query.trim().toLowerCase())
+  )
+    return null;
+  async function change(action: () => Promise<void>) {
+    setBusy(true);
+    setError('');
+    try {
+      await action();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  const toggle = (on: boolean) =>
+    void change(async () => {
+      await setPluginEnabled(plugin.id, on);
+      if (on) await library?.enabledFromMarket();
+    });
+  return (
+    <section className={styles.card} data-testid="library-market">
+      <div className={styles.cardHead}>
+        <Icon icon={IconStack2} size={20} />
+        <div className={styles.titleWrap}>
+          <div className={styles.titleRow}>
+            <span className={styles.name}>{tr('ui.media.asset-library')}</span>
+            <Badge tone="accent">{tr('ui.media.artifact-builtin')}</Badge>
+          </div>
+          <p className={styles.desc}>
+            {plugin.manifest.description?.[locale] ?? plugin.manifest.description?.en}
+          </p>
+        </div>
+        {enabled && library?.pending ? (
+          <Button
+            size="sm"
+            variant="primary"
+            disabled={busy}
+            onClick={() => void change(library.enabledFromMarket)}
+          >
+            {tr('ui.media.artifact-save')}
+          </Button>
+        ) : (
+          enabled &&
+          library && (
+            <Button size="sm" onClick={library.openLibrary}>
+              {tr('ui.media.artifact-open')}
+            </Button>
+          )
+        )}
+        {safeMode ? (
+          <span className={styles.hint}>{tr('ui.session-workspace.studio-safe-mode')}</span>
+        ) : enabled ? (
+          <Switch
+            checked
+            disabled={busy}
+            onChange={toggle}
+            aria-label={tr('ui.media.asset-library')}
+          />
+        ) : (
+          <Button size="sm" variant="primary" disabled={busy} onClick={() => toggle(true)}>
+            {tr(library?.pending ? 'ui.media.artifact-enable-save' : 'ui.media.artifact-enable')}
+          </Button>
+        )}
+      </div>
+      {enabled && (
+        <div className={styles.actions}>
+          <Switch
+            disabled={busy}
+            aria-label={tr('ui.media.artifact-auto')}
+            checked={plugin.settings?.manualOnly !== true}
+            onChange={(value) =>
+              void change(() =>
+                setPluginSettings(plugin.id, { ...plugin.settings, manualOnly: !value }),
+              )
+            }
+          />
+          <span className={styles.desc}>{tr('ui.media.artifact-auto')}</span>
+          <Switch
+            disabled={busy}
+            aria-label={tr('ui.media.artifact-pin')}
+            checked={plugin.settings?.pinned !== false}
+            onChange={(value) =>
+              void change(() => setPluginSettings(plugin.id, { ...plugin.settings, pinned: value }))
+            }
+          />
+          <span className={styles.desc}>{tr('ui.media.artifact-pin')}</span>
+        </div>
+      )}
+      {error && (
+        <span className={styles.err} role="alert">
+          {error}
+        </span>
+      )}
+    </section>
+  );
+}
 
 const TIER_BADGE: Record<PluginTier, { tone: BadgeTone; label: string }> = {
   official: { tone: 'accent', label: 'ui.models.official' },
@@ -126,11 +238,23 @@ export const PluginMarketplaceTab: React.FC<PluginMarketplaceTabProps> = ({
 
   if (err && !state) {
     return (
-      <ErrorState detail={err} onRetry={() => void load()} data-testid="plugin-marketplace-error" />
+      <>
+        <LibraryCard />
+        <ErrorState
+          detail={err}
+          onRetry={() => void load()}
+          data-testid="plugin-marketplace-error"
+        />
+      </>
     );
   }
   if (!state) {
-    return <LoadingState rows={3} />;
+    return (
+      <>
+        <LibraryCard />
+        <LoadingState rows={3} />
+      </>
+    );
   }
 
   return (
@@ -209,6 +333,7 @@ export const PluginMarketplaceTab: React.FC<PluginMarketplaceTabProps> = ({
         </div>
       </div>
 
+      <LibraryCard query={query} />
       <div className={styles.subbar}>
         <p className={styles.hint}>{tr('ui.foundation.plugin-marketplace-hint')}</p>
         <a

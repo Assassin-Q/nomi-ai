@@ -16,6 +16,7 @@ import { maybeStartNomiSmartTitle } from '../../services/nomiSmartTitle';
 import { startReplySpeech, type ReplySpeaker } from '../../services/replySpeech';
 import { schedClient } from '../../services/schedClient';
 import type { ImageAttachment } from '../../services/screenClient';
+import type { ArtifactRef } from '../../services/studio';
 import type { ChatMessage } from '../../types/chat';
 import type { IPCClient } from '../../types/ipc';
 import { appendTraceEvent, closeOpenCalls } from '../../utils/toolTrace';
@@ -76,6 +77,7 @@ export function fullSteerText(
 }
 
 export interface NomiStreamTurnParams {
+  artifactRefs?: ArtifactRef[];
   client: IPCClient;
   turn: ConversationTurn;
   reqId: string;
@@ -99,6 +101,7 @@ export interface NomiStreamTurnParams {
 
 /** 执行 Nomi 原生流式回合，返回本轮最终状态 */
 export async function runNomiStreamTurn({
+  artifactRefs,
   client,
   turn,
   reqId,
@@ -347,6 +350,7 @@ export async function runNomiStreamTurn({
       {
         reqId,
         memory: mem.text,
+        ...(artifactRefs?.length ? { artifactRefs } : {}),
         onSteps: (s) => {
           steps = s;
         },

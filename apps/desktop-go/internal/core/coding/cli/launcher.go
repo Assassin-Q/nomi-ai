@@ -331,6 +331,10 @@ func launcherProbeInvocation(kind, bin string, args []string, platform string, e
 // version. Return only a version number, never arbitrary stdout or credentials.
 // Spawns via ResolveCliLaunch / nodeproc.RunSync so no shell is invoked outside safe Windows .cmd shims.
 func TestLauncherVersion(kind, command string) (string, error) {
+	return probeRunner(nodeproc.RunSync).testLauncherVersion(kind, command)
+}
+
+func (run probeRunner) testLauncherVersion(kind, command string) (string, error) {
 	if !builtin.WithAccounts(kind) {
 		return "", errors.New(i18n.T("electron.common.cli-launcher-invalid"))
 	}
@@ -363,7 +367,7 @@ func TestLauncherVersion(kind, command string) (string, error) {
 			if node == "" {
 				return ""
 			}
-			out, runErr := nodeproc.RunSync(node, append([]string{resolved}, args...), nodeproc.Options{Env: usage.EnvSlice(env), IgnoreStdin: true}, 8*time.Second)
+			out, runErr := run(node, append([]string{resolved}, args...), nodeproc.Options{Env: usage.EnvSlice(env), IgnoreStdin: true}, 8*time.Second)
 			if runErr != nil {
 				return ""
 			}
@@ -382,7 +386,7 @@ func TestLauncherVersion(kind, command string) (string, error) {
 				}
 			}
 		}
-		out, runErr := nodeproc.RunSync(file, launch.Args, nodeproc.Options{
+		out, runErr := run(file, launch.Args, nodeproc.Options{
 			Env:         usage.EnvSlice(runEnv),
 			Verbatim:    launch.Via == usage.ViaCmdShim,
 			IgnoreStdin: true,

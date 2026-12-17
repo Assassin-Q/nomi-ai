@@ -140,6 +140,8 @@
 }
 .top {
   display: flex;
+  flex-direction: column;
+  gap: var(--cd-space-1);
   flex: none;
   padding: 0 var(--cd-space-1);
 }
@@ -159,6 +161,7 @@
   text-align: left;
   cursor: pointer;
 }
+.searchTrigger[aria-pressed='true'],
 .searchTrigger:hover {
   background: var(--cd-color-hover);
   color: var(--cd-color-text);

@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-/** 搜索窗底部标签：全部 / 对话 / 任务 / 素材库；任务与素材可以搜，点开交给对应页面 */
+/** 搜索窗底部标签：全部 / 对话 / 任务 / 产物库；任务与素材可以搜，点开交给对应页面 */
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import React, { createRef } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -62,13 +62,13 @@ const mount = (query = '', extra: Partial<React.ComponentProps<typeof SearchDial
 };
 
 describe('搜索窗标签', () => {
-  it('底部有全部 / 对话 / 任务 / 素材库；「全部」没输入时只有快捷操作与最近对话', () => {
+  it('底部有全部 / 对话 / 任务 / 产物库；「全部」没输入时只有快捷操作与最近对话', () => {
     mount();
     expect(screen.getAllByRole('tab').map((x) => x.textContent)).toEqual([
       '全部',
       '对话',
       '任务',
-      '素材库',
+      '产物库',
     ]);
     expect(screen.getByTestId('search-tab-all').getAttribute('aria-selected')).toBe('true');
     expect(screen.getByTestId('search-new-chat')).toBeTruthy();

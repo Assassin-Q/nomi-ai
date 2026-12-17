@@ -3,6 +3,7 @@ import { t } from '@nomi-ai/ui';
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { resetConfirmDialogForTest } from '../src/components/ConfirmDialog';
 import {
   EndpointControls,
   SessionControls,
@@ -80,6 +81,7 @@ const state = (cli: Partial<HarnessTabMeta> = {}): HarnessTabsState => ({
 beforeEach(() => setChatMode('dev'));
 afterEach(() => {
   cleanup();
+  resetConfirmDialogForTest();
   vi.restoreAllMocks();
   localStorage.clear();
   resetFakeApi();
@@ -135,6 +137,84 @@ describe('EndpointControls project for new chats', () => {
     ]),
   );
 
+  it('groups worktrees, loads status on demand and switches only the chosen project folder', async () => {
+    __setProjectsForTest([
+      proj('p_two', 'two', '/w/ui/src', ['/w/ui/docs', '/other/ui/api', '/notes']),
+    ]);
+    const invoke = mockIpc(state({ projectId: 'p_two', cwd: '/w/ui/src' }));
+    let other = 'feature';
+    const fake = installFakeApi((ch, input) => {
+      const cwd = input?.cwd;
+      if (ch === 'harness.gitBranch') {
+        if (cwd === '/notes') return null;
+        return cwd === '/other/ui/api'
+          ? { branch: other, gitRoot: '/other/ui' }
+          : { branch: 'main', gitRoot: '/w/ui' };
+      }
+      if (ch === 'harness.gitRepos') return [];
+      if (ch === 'harness.gitSummary')
+        return { ok: true, status: cwd === '/other/ui/api' ? ' M a.txt' : '' };
+      if (ch === 'harness.gitBranches') return { current: other, branches: [other, 'release'] };
+      if (ch === 'harness.gitCheckout') {
+        other = input.branch;
+        return { ok: true };
+      }
+      return invoke(ch);
+    });
+    const r = mount();
+    const button = await r.findByTestId('new-chat-branch-button');
+    expect(button.textContent).toContain('main');
+    expect(button.textContent).toContain(t('ui.session-workspace.branch-more', 1));
+    expect(fake.inputs('harness.gitSummary')).toEqual([]);
+    fireEvent.click(button);
+    const rows = await r.findAllByTestId('branch-repo');
+    expect(rows).toHaveLength(3);
+    expect(rows[0]!.textContent).toContain('/w/ui');
+    expect(rows[1]!.textContent).toContain('/other/ui');
+    expect(rows[2]!.hasAttribute('disabled')).toBe(true);
+    await r.findByText(t('ui.session-workspace.branch-dirty'));
+    expect(fake.inputs('harness.gitSummary')).toEqual([
+      { cwd: '/w/ui/src' },
+      { cwd: '/other/ui/api' },
+    ]);
+    fireEvent.click(rows[1]!);
+    fireEvent.click(await r.findByText('release'));
+    await waitFor(() =>
+      expect(fake.inputs('harness.gitCheckout')).toEqual([
+        { cwd: '/other/ui/api', branch: 'release', create: false },
+      ]),
+    );
+    await waitFor(() => expect(r.queryByTestId('new-chat-branch-menu')).toBeNull());
+    expect(button.textContent).toContain('main');
+    fireEvent.click(button);
+    await waitFor(() =>
+      expect(r.getAllByTestId('branch-repo')[1]!.textContent).toContain('release'),
+    );
+  });
+
+  it('keeps the single picker for two Windows paths in one worktree', async () => {
+    __setProjectsForTest([proj('p_two', 'two', 'D:/UI/src', ['d:/ui/docs'])]);
+    const invoke = mockIpc(state({ projectId: 'p_two', cwd: 'D:/UI/src' }));
+    const fake = installFakeApi((ch, input) => {
+      if (ch === 'harness.gitBranch')
+        return {
+          branch: null,
+          detached: 'abc1234',
+          gitRoot: input.cwd === 'D:/UI/src' ? 'D:\\UI' : 'd:/ui/',
+        };
+      if (ch === 'harness.gitBranches')
+        return { current: null, detached: 'abc1234', branches: ['main'] };
+      return invoke(ch);
+    });
+    const r = mount();
+    const button = await r.findByTestId('new-chat-branch-button');
+    expect(button.textContent).toBe('abc1234');
+    fireEvent.click(button);
+    await r.findByTestId('branch-item');
+    expect(fake.inputs('harness.gitBranches')).toEqual([{ cwd: 'D:/UI/src' }]);
+    expect(fake.inputs('harness.gitRepos')).toEqual([]);
+  });
+
   it('is shown for a CLI tab with the tab project (all folders in the tooltip)', async () => {
     mockIpc(state({ projectId: 'p_two' }));
     const r = mount();
@@ -168,6 +248,35 @@ describe('EndpointControls project for new chats', () => {
     };
     afterEach(() => {
       chatIpc = undefined;
+    });
+
+    it('creates a branch in a nested repository even when the main folder is not Git', async () => {
+      nomiStore().create({ projectId: 'p_two' });
+      const invoke = mockIpc({ ...state(), activeTabId: 'main' });
+      const fake = installFakeApi((ch, input) => {
+        if (ch === 'harness.gitBranch')
+          return input.cwd === '/recent/two' ? null : { branch: 'main', gitRoot: input.cwd };
+        if (ch === 'harness.gitRepos') return ['/recent/two/client', '/recent/two/server'];
+        if (ch === 'harness.gitSummary') return { ok: true, status: '' };
+        if (ch === 'harness.gitBranches') return { current: 'main', branches: ['main'] };
+        if (ch === 'harness.gitCheckout') return { ok: true };
+        return invoke(ch);
+      });
+      const r = mount();
+      fireEvent.click(await r.findByTestId('new-chat-branch-button'));
+      const rows = await r.findAllByTestId('branch-repo');
+      expect(rows[0]!.textContent).toContain(t('ui.session-workspace.branch-non-git'));
+      fireEvent.click(rows[2]!);
+      fireEvent.change(await r.findByTestId('new-chat-branch-search'), {
+        target: { value: 'feature/api' },
+      });
+      fireEvent.click(r.getByTestId('new-chat-branch-create'));
+      fireEvent.click(await r.findByTestId('confirm-dialog-ok'));
+      await waitFor(() =>
+        expect(fake.inputs('harness.gitCheckout')).toEqual([
+          { cwd: '/recent/two/server', branch: 'feature/api', create: true },
+        ]),
+      );
     });
 
     it('is stored per conversation (only the id; no main-tab cwd sync)', async () => {

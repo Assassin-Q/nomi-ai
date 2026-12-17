@@ -3,15 +3,19 @@ package cli
 import (
 	"bytes"
 	"encoding/base64"
+	"errors"
 	"image"
 	"image/color"
 	"image/png"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
+	"syscall"
 	"testing"
 
 	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/clisdk"
+	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/clisdk/launch"
 	"github.com/Cookieboty/nomi-ai/apps/desktop-go/internal/jsutil"
 )
 
@@ -105,7 +109,9 @@ func TestImageStoreValidatesCacheAndFallsBackToPath(t *testing.T) {
 	raw := imageFixture(t)
 	store := MessageImageStore{ChatRoot: t.TempDir()}
 	file := filepath.Join(t.TempDir(), "source.png")
-	os.WriteFile(file, raw, 0600)
+	if err := os.WriteFile(file, raw, 0600); err != nil {
+		t.Fatal(err)
+	}
 	fallback := clisdk.ImageReference("data:image/png;base64,invalid", "source.png")
 	fallback.Set("fallback", file)
 	got := store.Images([]any{fallback}, "user")
@@ -115,11 +121,22 @@ func TestImageStoreValidatesCacheAndFallsBackToPath(t *testing.T) {
 	}
 	name := strings.TrimPrefix(util.Str(item.Get("url")), "chat-asset://images/")
 	dest := filepath.Join(store.ChatRoot, "images", name)
-	os.Remove(dest)
-	os.Symlink(file, dest)
+	if err := os.Remove(dest); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(file, dest); err != nil {
+		if runtime.GOOS != "windows" || !errors.Is(err, syscall.Errno(1314)) { // ERROR_PRIVILEGE_NOT_HELD
+			t.Fatal(err)
+		}
+		// 没有创建符号链接的权限时，仍以真实的 Windows 重解析点覆盖非普通缓存项。
+		if problem := launch.LinkShared(filepath.Dir(file), dest, true, "win32"); problem != "" {
+			t.Fatal(problem)
+		}
+		t.Log("file symlink privilege unavailable; testing a directory junction")
+	}
 	got = store.Images([]any{clisdk.ImageReference("data:image/png;base64,"+base64.StdEncoding.EncodeToString(raw), "source.png")}, "user")
 	if util.AsObj(got[0]).Get("unavailable") != true {
-		t.Fatal("symlink cache accepted")
+		t.Fatal("linked cache entry accepted")
 	}
 }
 

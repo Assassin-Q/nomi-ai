@@ -23,21 +23,45 @@ func pidAlive(t *testing.T, node string, pid int) bool {
 	return string(out) == "1"
 }
 
+type fixtureChild struct{ *os.Process }
+
+func (c fixtureChild) PID() int         { return c.Pid }
+func (c fixtureChild) Kill(string) bool { return c.Process.Kill() == nil }
+
+func startTreeFixture(t *testing.T, node, script, pidFile string) TreeChild {
+	t.Helper()
+	if fixtureNeedsExec(t) {
+		cmd := exec.Command(node, script, pidFile)
+		hideWindow(cmd)
+		if err := cmd.Start(); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() {
+			_ = cmd.Process.Kill()
+			_ = cmd.Wait()
+		})
+		return fixtureChild{cmd.Process}
+	}
+	child := nodeproc.Spawn(node, []string{script, pidFile}, nodeproc.Options{IgnoreStdin: true, IgnoreStderr: true})
+	if child.Pid == 0 {
+		t.Fatal("spawn failed")
+	}
+	t.Cleanup(func() { child.Kill("SIGKILL") })
+	return NodeChild{child}
+}
+
 func TestKillProcessTreeLive(t *testing.T) {
 	node := findNode(t)
 	dir := t.TempDir()
 	pidFile := filepath.Join(dir, "grandchild.pid")
 	script := filepath.Join(dir, "parent.js")
 	src := `const {spawn}=require('child_process');const fs=require('fs');
-const c=spawn(process.execPath,['-e','setInterval(()=>{},1000)'],{stdio:'ignore'});
-fs.writeFileSync(process.argv[2],String(c.pid));setInterval(()=>{},1000);`
+const c=spawn(process.execPath,['-e','setTimeout(()=>{},60000)'],{stdio:'ignore'});
+fs.writeFileSync(process.argv[2],String(c.pid));setTimeout(()=>{},60000);`
 	if err := os.WriteFile(script, []byte(src), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	child := nodeproc.Spawn(node, []string{script, pidFile}, nodeproc.Options{IgnoreStdin: true, IgnoreStderr: true})
-	if child.Pid == 0 {
-		t.Fatal("spawn failed")
-	}
+	child := startTreeFixture(t, node, script, pidFile)
 	var gpid int
 	deadline := time.Now().Add(10 * time.Second)
 	for time.Now().Before(deadline) {
@@ -53,13 +77,13 @@ fs.writeFileSync(process.argv[2],String(c.pid));setInterval(()=>{},1000);`
 	if !pidAlive(t, node, gpid) {
 		t.Fatal("grandchild not running before kill")
 	}
-	KillProcessTree(NodeChild{child})
+	KillProcessTree(child)
 	deadline = time.Now().Add(10 * time.Second)
 	for time.Now().Before(deadline) {
-		if !pidAlive(t, node, gpid) && !pidAlive(t, node, child.Pid) {
+		if !pidAlive(t, node, gpid) && !pidAlive(t, node, child.PID()) {
 			return
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
-	t.Fatalf("process tree survived: parent %d alive=%v grandchild %d alive=%v", child.Pid, pidAlive(t, node, child.Pid), gpid, pidAlive(t, node, gpid))
+	t.Fatalf("process tree survived: parent %d alive=%v grandchild %d alive=%v", child.PID(), pidAlive(t, node, child.PID()), gpid, pidAlive(t, node, gpid))
 }

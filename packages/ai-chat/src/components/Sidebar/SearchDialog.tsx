@@ -6,14 +6,19 @@
 import { Icon, t, useLocale } from '@nomi-ai/ui';
 import {
   IconListCheck as ListChecks,
+  IconFileText,
+  IconStack2,
   IconEdit as SquarePen,
   IconX as X,
 } from '@tabler/icons-react';
 import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 
+import { useLibrary } from '../../contexts/ArtifactLibrary';
+import { useSubagentPane } from '../../contexts/SubagentPaneContext';
 import { usePrismRim } from '../../hooks/usePrismRim';
 import { hostAssetUrl } from '../../services/api';
+import { useSessionArtifacts } from '../../services/artifacts';
 import type { HarnessTabMeta } from '../../services/harnessClient';
 import type { HistorySession } from '../../services/historyClient';
 import { sessionPlace } from '../../services/projects';
@@ -173,6 +178,36 @@ export const SearchDialog: React.FC<{
   // 「全部」里任务 / 素材只在有输入时出现（没输入时是快捷操作 + 最近对话），各取前几条
   const showTasks = !!onOpenTask && (tab === 'tasks' || (tab === 'all' && !!q));
   const showAssets = !!onOpenAsset && (tab === 'assets' || (tab === 'all' && !!q));
+  const library = useLibrary();
+  const pane = useSubagentPane();
+  const { studioDocs } = useSessionArtifacts({
+    scopeMode: 'all',
+    includeImages: false,
+    active: showAssets && !!library?.enabled,
+  });
+  const docs = useMemo(
+    () =>
+      showAssets && pane
+        ? rankItems(
+            studioDocs,
+            q,
+            (doc) => [{ text: doc.title, weight: 3, highlight: true }],
+            tab === 'all' ? 5 : 50,
+          )
+        : [],
+    [studioDocs, q, tab, showAssets, pane],
+  );
+  const libraryMatch =
+    !!library &&
+    tab === 'all' &&
+    !!q &&
+    t('ui.media.asset-library').toLowerCase().includes(q.toLowerCase());
+  const openLibraryResult = (docId?: string) => {
+    onClose();
+    if (docId) pane?.openArtifacts({ docId });
+    else if (library?.enabled) library.openLibrary();
+    else library?.openMarket();
+  };
   const cap = <T,>(list: T[]) => (tab === 'all' ? list.slice(0, 5) : list.slice(0, 50));
   const {
     ref: rimRef,
@@ -183,7 +218,9 @@ export const SearchDialog: React.FC<{
   const showRecent = showChats && !q;
   const showChatResults = showChats && searching;
   const chatCount = showChatResults ? shown.length : 0;
-  const resultCount = showRecent ? 1 + recent.length : chatCount + botResults.length;
+  const libraryStart = chatCount + botResults.length;
+  const docsStart = libraryStart + Number(libraryMatch);
+  const resultCount = showRecent ? 1 + recent.length : docsStart + docs.length;
   const selected = Math.min(activeIdx, Math.max(resultCount - 1, 0));
   useEffect(() => {
     inputRef.current?.focus();
@@ -220,6 +257,7 @@ export const SearchDialog: React.FC<{
     else {
       const bot = botResults[selected - chatCount]?.item;
       if (bot) openBot(bot.id);
+      else if (selected >= libraryStart) openLibraryResult(docs[selected - docsStart]?.item.id);
     }
   };
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -570,10 +608,44 @@ export const SearchDialog: React.FC<{
               ))}
             </>
           )}
+          {libraryMatch && (
+            <button
+              type="button"
+              className={`${styles.row} ${selected === libraryStart ? styles.rowActive : ''}`}
+              id={`sb-result-${libraryStart}`}
+              onMouseMove={() => setActiveIdx(libraryStart)}
+              onClick={() => openLibraryResult()}
+            >
+              <Icon icon={IconStack2} size={14} />
+              {t(library?.enabled ? 'ui.media.artifact-open' : 'ui.media.artifact-enable')}
+            </button>
+          )}
           {showAssets && (
             <>
               <div className={styles.groupLabel}>{t('ui.media.asset-library')}</div>
-              {assets.length === 0 && (
+              {docs.map(({ item, ranges }, i) => (
+                <button
+                  type="button"
+                  key={item.id}
+                  id={`sb-result-${docsStart + i}`}
+                  className={`${styles.row} ${selected === docsStart + i ? styles.rowActive : ''}`}
+                  onMouseMove={() => setActiveIdx(docsStart + i)}
+                  onClick={() => openLibraryResult(item.id)}
+                >
+                  <span className={styles.iconBadge}>
+                    <Icon icon={IconFileText} size={14} />
+                  </span>
+                  <span className={styles.rowMain}>
+                    <span className={styles.rowTitle}>
+                      <Highlight text={item.title} ranges={ranges} />
+                    </span>
+                  </span>
+                  <span className={styles.rowMeta}>
+                    v{item.contentVersion ?? item.headRevision}
+                  </span>
+                </button>
+              ))}
+              {assets.length === 0 && !docs.length && !libraryMatch && (
                 <div className={styles.empty}>{t('ui.cli-monitor.no-matching-assets')}</div>
               )}
               {tab === 'assets' ? (

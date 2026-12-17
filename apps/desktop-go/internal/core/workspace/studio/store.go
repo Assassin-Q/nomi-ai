@@ -314,7 +314,7 @@ func (s *Store) loadRevisions(docDir string, headRevision int) []StudioRevision 
 
 const maxRetainedRevisions = 20
 
-// pruneRevisionsAndPayloads keeps at most `keep` newest revisions and removes
+// Keep the newest revisions plus recent content snapshots (comments do not evict them). Remove
 // item payloads no longer referenced by either the head document or retained revisions.
 func (s *Store) pruneRevisionsAndPayloads(docDir string, head StudioDocument, keep int) {
 	if keep <= 0 {
@@ -330,8 +330,16 @@ func (s *Store) pruneRevisionsAndPayloads(docDir string, head StudioDocument, ke
 		}
 		sort.Strings(names)
 		if len(names) > keep {
+			protected := make(map[string]bool)
+			for _, r := range s.loadRevisions(docDir, head.HeadRevision) {
+				if r.ContentVersion > 0 && r.ContentVersion > head.ContentVersion-keep {
+					protected[fmt.Sprintf("%06d.json", r.Revision)] = true
+				}
+			}
 			for _, old := range names[:len(names)-keep] {
-				_ = os.Remove(filepath.Join(revDir, old))
+				if !protected[old] {
+					_ = os.Remove(filepath.Join(revDir, old))
+				}
 			}
 		}
 	}

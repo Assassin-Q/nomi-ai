@@ -16,6 +16,7 @@ import {
 import { nomiModelLabel } from '../services/nomiModel';
 import { stopReplySpeech } from '../services/replySpeech';
 import { screenClient, type ImageAttachment } from '../services/screenClient';
+import type { ArtifactRef } from '../services/studio';
 import type { ChatMessage } from '../types/chat';
 
 import { convoKey, errorMessage, type ConvoOutcome } from './aiChatState';
@@ -73,6 +74,7 @@ export function useChatSends(options: SendsOptions) {
       content: string,
       images?: ImageAttachment[],
       override?: { history: ChatMessage[]; backgroundFollowUp?: boolean },
+      artifactRefs?: ArtifactRef[],
     ) => {
       const bgFollow = override?.backgroundFollowUp === true;
       const s = stateRef.current;
@@ -110,6 +112,7 @@ export function useChatSends(options: SendsOptions) {
             }
           }
           await runManagedStreamSend({
+            artifactRefs,
             client,
             turn: { ...turn, convoId: turn.convoId },
             reqId,
@@ -137,6 +140,7 @@ export function useChatSends(options: SendsOptions) {
 
         // `/agent`：按会话 chip → 按 turnId 钉到主进程；钉住失败则中止发送（后台自动跟进不消费用户的 pin）
         const delegateTo = await resolveDelegatePin(turn.convoId, reqId, bgFollow);
+        if (delegateTo && artifactRefs?.length) throw new Error(t('ui.media.artifact-api-only'));
         const swarmPin = delegateTo ? null : resolveSwarmPin(turn.convoId, bgFollow);
         if (swarmPin && turn.convoId) {
           await activateSwarmBeforeTurn({
@@ -182,6 +186,7 @@ export function useChatSends(options: SendsOptions) {
         }
 
         outcome = await runNomiStreamTurn({
+          artifactRefs,
           client,
           turn,
           reqId,
@@ -202,9 +207,12 @@ export function useChatSends(options: SendsOptions) {
           saveUser,
           markOwned,
         });
+        if (artifactRefs?.length && outcome !== 'done')
+          throw new Error(t('ui.media.artifact-send-failed'));
       } catch (error) {
         outcome = controller.signal.aborted || isAbortError(error) ? 'stopped' : 'error';
         dispatch({ type: 'SET_ERROR', payload: errorMessage(error) });
+        if (artifactRefs?.length) throw error;
       } finally {
         // 本轮未委派时清掉主进程 turn pin，避免泄漏到下一轮
         if (!managed) void clearTurnPin(reqId);
