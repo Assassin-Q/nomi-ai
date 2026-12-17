@@ -53,7 +53,7 @@ pnpm changeset           # 用户可见的改动加 changeset；pnpm changelog:c
 - **弹窗**：不用系统弹窗（`window.confirm` / `alert` / `prompt`，eslint 会拦）；确认与输入用 `packages/ai-chat/src/components/ConfirmDialog` 的 `confirmDialog` / `promptDialog`，macOS / Windows 样式一致、文案跟界面语言。
 - **样式一致性**：同一行的控件用同一个高度令牌（`--cd-control-h-*`：2xs 20 / xs 24 / sm 28 / ms 32 / md 36 / lg 40；对话区右上角 sm，输入栏工具行与对话头部 ms），同一行同一种形状与字号；尺寸 / 外观通过组件的 `size` / `variant` 改（如 `Select variant="ghost" | "chip"`），不在外部用 `:global(.cd-*)` 覆盖共享组件；hover 用 `--cd-color-hover`，键盘焦点用 `2px solid var(--cd-color-accent-strong)` 描边；字号、颜色、圆角、间距只用令牌（`pnpm check:frontend` 会拦下未定义的 `--cd-*`）。
 - **提交**：Conventional Commits（commitlint，标题与正文每行 ≤ 100 字符）；pre-commit 跑 lint-staged。
-- **Git**：不 force-push、不改写已推送的历史；不打 release tag，不自行合并 PR。
+- **Git**：以用户明确授权为第一前提；未经用户明确授权，不 force-push、不改写已推送的历史、不打 release tag、不合并 PR。
 - **发布**：见 [docs/RELEASE.md](docs/RELEASE.md)。
 
 <!-- BEGIN:turborepo-agent-rules -->
