@@ -105,6 +105,11 @@ func TestProbeFindsBundledCliWithoutPath(t *testing.T) {
 	t.Setenv("LOCALAPPDATA", local)
 	t.Setenv("APPDATA", roaming)
 	t.Setenv("HOME", home)
+	// CliSearchDirs 还会从这些环境变量派生额外的安装目录；清掉它们，
+	// 避免开发机上真实的 pnpm / npm 目录提前命中。
+	for _, k := range []string{"NPM_CONFIG_PREFIX", "PNPM_HOME", "VOLTA_HOME", "NVM_BIN", "NVM_DIR"} {
+		t.Setenv(k, "")
+	}
 	for _, k := range []string{"codex", "claude"} {
 		t.Setenv(envBin[k], "")
 	}
